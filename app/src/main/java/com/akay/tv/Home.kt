@@ -27,6 +27,7 @@ private fun kindLabel(k: Kind) = when (k) { Kind.LIVE -> "CANLI"; Kind.MOVIE -> 
 
 @Composable
 fun HomeScreen(st: AppState, profile: Profile, cat: Catalog, account: Account?, onOpen: (Item) -> Unit, onNav: (Int) -> Unit) {
+    val pf = st.prefs
     val recents = st.recents[profile.id].orEmpty()
     val favKeys = st.favs[profile.id].orEmpty().toSet()
     val movies = cat.items[Kind.MOVIE].orEmpty()
@@ -49,8 +50,8 @@ fun HomeScreen(st: AppState, profile: Profile, cat: Catalog, account: Account?, 
         item {
             Text("Merhaba, ${profile.name} 👋", Modifier.padding(horizontal = 16.dp), fontSize = 22.sp, fontWeight = FontWeight.Bold)
         }
-        if (featured.isNotEmpty()) item { Hero(featured, onOpen) }
-        item {
+        if (featured.isNotEmpty() && pf.bool("showHero", true)) item { Hero(featured, onOpen) }
+        if (pf.bool("showShortcuts", true)) item {
             Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 listOf(Triple("📺", "Canlı TV", 1), Triple("🎬", "Filmler", 2), Triple("🎞", "Diziler", 3), Triple("📻", "Radyo", 4)).forEach { (ic, lb, idx) ->
                     Column(
@@ -61,9 +62,9 @@ fun HomeScreen(st: AppState, profile: Profile, cat: Catalog, account: Account?, 
                 }
             }
         }
-        if (recents.isNotEmpty()) item { Shelf("▶ Devam et", recents, onOpen) }
-        if (favs.isNotEmpty()) item { Shelf("★ Favorilerim", favs, onOpen) }
-        if (live.isNotEmpty()) item {
+        if (recents.isNotEmpty() && pf.bool("sec_continue", true)) item { Shelf("▶ Devam et", recents, onOpen) }
+        if (favs.isNotEmpty() && pf.bool("sec_fav", true)) item { Shelf("★ Favorilerim", favs, onOpen) }
+        if (live.isNotEmpty() && pf.bool("sec_live", true)) item {
             Column {
                 SectionTitle("🔴 Şimdi canlıda", Modifier.padding(horizontal = 16.dp))
                 Spacer(Modifier.height(10.dp))
@@ -72,11 +73,11 @@ fun HomeScreen(st: AppState, profile: Profile, cat: Catalog, account: Account?, 
                 }
             }
         }
-        if (newMovies.isNotEmpty()) item { Shelf("🎬 Yeni eklenen filmler", newMovies, onOpen) }
-        movieShelves.forEach { c -> item(key = "m" + c.id) { Shelf(c.name, moviesByCat[c.id].orEmpty().take(20), onOpen) } }
-        if (newSeries.isNotEmpty()) item { Shelf("🎞 Yeni eklenen diziler", newSeries, onOpen) }
-        seriesShelves.forEach { c -> item(key = "s" + c.id) { Shelf(c.name, seriesByCat[c.id].orEmpty().take(20), onOpen) } }
-        if (account != null) item {
+        if (newMovies.isNotEmpty() && pf.bool("sec_newmovies", true)) item { Shelf("🎬 Yeni eklenen filmler", newMovies, onOpen) }
+        if (pf.bool("sec_cats", true)) movieShelves.forEach { c -> item(key = "m" + c.id) { Shelf(c.name, moviesByCat[c.id].orEmpty().take(20), onOpen) } }
+        if (newSeries.isNotEmpty() && pf.bool("sec_newseries", true)) item { Shelf("🎞 Yeni eklenen diziler", newSeries, onOpen) }
+        if (pf.bool("sec_cats", true)) seriesShelves.forEach { c -> item(key = "s" + c.id) { Shelf(c.name, seriesByCat[c.id].orEmpty().take(20), onOpen) } }
+        if (account != null && pf.bool("showAccountCard", true)) item {
             AkayCard(Modifier.padding(horizontal = 16.dp)) {
                 SectionTitle("Hesap durumu")
                 Spacer(Modifier.height(8.dp))
@@ -146,11 +147,12 @@ fun ChannelTile(item: Item, onClick: () -> Unit) {
 
 @Composable
 fun PosterCard(item: Item, onClick: () -> Unit) {
-    Column(Modifier.width(116.dp).clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick)) {
+    val pf = LocalPrefs.current
+    Column(Modifier.width(pf.int("posterW", 116).dp).clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick)) {
         Box {
             AsyncImage(item.image.ifEmpty { null }, null, Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(14.dp)).background(Color(0xFF23253B)), contentScale = ContentScale.Crop)
             val r = item.rating.toDoubleOrNull()
-            if (r != null && r > 0) Text("★ %.1f".format(r), Modifier.align(Alignment.TopEnd).padding(6.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xCC07070F)).padding(horizontal = 6.dp, vertical = 2.dp),
+            if (r != null && r > 0 && pf.bool("showRating", true)) Text("★ %.1f".format(r), Modifier.align(Alignment.TopEnd).padding(6.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xCC07070F)).padding(horizontal = 6.dp, vertical = 2.dp),
                 fontSize = 11.sp, color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.Bold)
         }
         Text(item.title, Modifier.padding(top = 6.dp, start = 2.dp, end = 2.dp), maxLines = 2, overflow = TextOverflow.Ellipsis, fontSize = 12.sp)

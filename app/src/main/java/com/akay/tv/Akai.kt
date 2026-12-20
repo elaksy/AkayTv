@@ -27,10 +27,10 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-val Violet = Color(0xFF8B7CFF)
-val Pink = Color(0xFFFF7AC6)
+val Violet: Color get() = Accents[Theme.idx.coerceIn(0, Accents.lastIndex)].a
+val Pink: Color get() = Accents[Theme.idx.coerceIn(0, Accents.lastIndex)].b
 val Ink = Color(0xFF0E0F1A)
-val AkaiGradient = Brush.horizontalGradient(listOf(Violet, Pink))
+val AkaiGradient: Brush get() = Brush.horizontalGradient(listOf(Violet, Pink))
 
 /** Açılış animasyonu: harfler tek tek yukarıdan süzülür, TV rozeti yaylanarak gelir, ışık çizgisi dolar. */
 @Composable

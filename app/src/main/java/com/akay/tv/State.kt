@@ -30,6 +30,7 @@ private data class Backup(
 class AppState(ctx: Context) {
     private val sp = ctx.applicationContext.getSharedPreferences("akay", Context.MODE_PRIVATE)
     private val g = Gson()
+    val prefs = Prefs(ctx)
 
     private inline fun <reified T> load(k: String, def: T): T = try {
         sp.getString(k, null)?.let { g.fromJson<T>(it, object : TypeToken<T>() {}.type) } ?: def
@@ -67,6 +68,27 @@ class AppState(ctx: Context) {
     fun removeProfile(id: String) {
         if (profiles.size <= 1) return
         profiles = profiles.filterNot { it.id == id }; save("profiles", profiles)
+    }
+
+    fun moveAccount(id: String, dir: Int) {
+        val i = accounts.indexOfFirst { it.id == id }; val j = i + dir
+        if (i < 0 || j !in accounts.indices) return
+        val l = accounts.toMutableList(); val t = l[i]; l[i] = l[j]; l[j] = t
+        accounts = l; save("accounts", accounts)
+    }
+    fun clearRecents(pid: String) { recents = recents + (pid to emptyList()); save("recents", recents) }
+    fun clearFavs(pid: String) { favs = favs + (pid to emptyList()); save("favs", favs) }
+    fun clearProgress() { progress = emptyMap(); save("progress", progress) }
+
+    /** Haftalık otomatik yedek: uygulama dosyalarına yazılır. */
+    fun autoBackup(ctx: Context) {
+        if (!prefs.bool("autoBackup", false)) return
+        val last = prefs.str("lastBackup", "0").toLongOrNull() ?: 0L
+        if (System.currentTimeMillis() - last < 7L * 24 * 3600 * 1000) return
+        try {
+            java.io.File(ctx.filesDir, "auto-backup.json").writeText(exportJson())
+            prefs.set("lastBackup", System.currentTimeMillis())
+        } catch (e: Exception) { }
     }
 
     fun isFav(pid: String, it: Item) = favs[pid].orEmpty().contains(it.key)

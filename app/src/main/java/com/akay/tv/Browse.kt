@@ -23,10 +23,11 @@ import coil.compose.AsyncImage
 
 @Composable
 fun ContentScreen(kind: Kind, cat: Catalog, st: AppState, profile: Profile, radio: Boolean, onOpen: (Item) -> Unit) {
+    val pf = st.prefs
     var sel by rememberSaveable(kind, radio) { mutableStateOf("all") }
     var q by rememberSaveable(kind, radio) { mutableStateOf("") }
-    var grid by rememberSaveable(kind, radio) { mutableStateOf(kind != Kind.LIVE) }
-    var sort by rememberSaveable(kind, radio) { mutableIntStateOf(0) }
+    var grid by rememberSaveable(kind, radio) { mutableStateOf(if (kind == Kind.LIVE) pf.bool("liveGrid", false) else pf.bool("gridDefault", true)) }
+    var sort by rememberSaveable(kind, radio) { mutableIntStateOf(pf.int("sortDef", 0)) }
 
     val cats = remember(cat, kind, radio) {
         cat.cats[kind].orEmpty().filter { if (kind != Kind.LIVE) true else radioRx.containsMatchIn(it.name) == radio }
@@ -34,12 +35,14 @@ fun ContentScreen(kind: Kind, cat: Catalog, st: AppState, profile: Profile, radi
     val allowed = remember(cats) { cats.map { it.id }.toSet() }
     val catName = remember(cats) { cats.associate { it.id to it.name } }
     val favKeys = st.favs[profile.id].orEmpty().toSet()
-    val list = remember(cat, sel, q, favKeys, allowed, sort) {
+    val favFirst = pf.bool("favFirst", false)
+    val list = remember(cat, sel, q, favKeys, allowed, sort, favFirst) {
         val l = cat.items[kind].orEmpty().filter {
             it.catId in allowed && (sel == "all" || (sel == "fav" && it.key in favKeys) || sel == it.catId) &&
                 (q.isBlank() || it.title.contains(q, true))
         }
-        when (sort) { 1 -> l.sortedBy { it.title.lowercase() }; 2 -> l.asReversed(); else -> l }
+        val sorted = when (sort) { 1 -> l.sortedBy { it.title.lowercase() }; 2 -> l.asReversed(); else -> l }
+        if (favFirst) sorted.sortedByDescending { it.key in favKeys } else sorted
     }
 
     Column(Modifier.fillMaxSize()) {
@@ -64,8 +67,8 @@ fun ContentScreen(kind: Kind, cat: Catalog, st: AppState, profile: Profile, radi
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(CardBg).clickable { onOpen(ch) }.padding(10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        AsyncImage(ch.image.ifEmpty { null }, null, Modifier.size(52.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF23253B)), contentScale = ContentScale.Fit)
-                        Spacer(Modifier.width(12.dp))
+                        if (pf.bool("showLogos", true)) AsyncImage(ch.image.ifEmpty { null }, null, Modifier.size(52.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF23253B)), contentScale = ContentScale.Fit)
+                        if (pf.bool("showLogos", true)) Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(ch.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(catName[ch.catId].orEmpty(), fontSize = 12.sp, color = Color.White.copy(alpha = 0.5f), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -79,7 +82,7 @@ fun ContentScreen(kind: Kind, cat: Catalog, st: AppState, profile: Profile, radi
                 items(list, key = { it.key }) { ChannelTile(it) { onOpen(it) } }
             }
         } else if (grid) {
-            LazyVerticalGrid(GridCells.Adaptive(112.dp), contentPadding = PaddingValues(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            LazyVerticalGrid(GridCells.Adaptive(pf.int("posterW", 116).dp - 4.dp), contentPadding = PaddingValues(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 items(list, key = { it.key }) { PosterCard(it) { onOpen(it) } }
             }
         } else {
