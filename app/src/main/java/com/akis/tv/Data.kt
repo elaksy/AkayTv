@@ -1,11 +1,14 @@
 package com.akis.tv
 
+import android.content.Context
+import android.net.Uri
 import android.util.Base64
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import java.io.File
 import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 
@@ -159,7 +162,7 @@ object M3u {
 }
 
 fun loadCatalog(a: Account): Catalog {
-    if (a.type == "m3u") return M3u.parse(Http.get(a.url))
+    if (a.type == "m3u") return M3u.parse(readList(a.url))
     val api = XtreamApi(a)
     api.login()
     val cats = mutableMapOf<Kind, List<Cat>>(); val items = mutableMapOf<Kind, List<Item>>()
@@ -187,4 +190,18 @@ object Tmdb {
         val poster = r.str("poster_path")
         return TmdbInfo(r.str("overview"), if (poster.isEmpty()) "" else "https://image.tmdb.org/t/p/w500$poster", cast, r.str("vote_average").toDoubleOrNull() ?: 0.0)
     }
+}
+
+/** "file:" ile başlayan adresler cihazdaki kopyadan, diğerleri internetten okunur. */
+fun readList(url: String): String =
+    if (url.startsWith("file:")) File(url.removePrefix("file:")).readText() else Http.get(url)
+
+/** Seçilen yerel M3U dosyasını uygulamanın kendi alanına kopyalar ve "file:" adresini döndürür. */
+fun copyLocalM3u(ctx: Context, uri: Uri, id: String): String {
+    val dir = File(ctx.filesDir, "lists").apply { mkdirs() }
+    val f = File(dir, "$id.m3u")
+    val input = ctx.contentResolver.openInputStream(uri) ?: throw RuntimeException("Dosya açılamadı")
+    input.use { i -> f.outputStream().use { o -> i.copyTo(o) } }
+    if (f.length() == 0L) throw RuntimeException("Dosya boş")
+    return "file:" + f.absolutePath
 }

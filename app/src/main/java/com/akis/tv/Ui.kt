@@ -35,58 +35,49 @@ fun AppRoot(st: AppState) {
     }
 }
 
-// ======================= KARŞILAMA (kullanıcı adı + liste) =======================
+// ======================= İLK AÇILIŞ: LİSTE EKLE =======================
 @Composable
 fun Onboarding(st: AppState, onDone: (Profile) -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
-    var step by remember { mutableIntStateOf(0) }
-    var name by remember { mutableStateOf(st.profiles.firstOrNull()?.name?.takeIf { it != "Ben" } ?: "") }
-    var xt by remember { mutableStateOf(true) }
+    val accId = remember { UUID.randomUUID().toString() }
+    var mode by remember { mutableIntStateOf(0) } // 0 Xtream, 1 M3U adresi, 2 yerel dosya
     var listName by remember { mutableStateOf("") }
     var server by remember { mutableStateOf("") }
     var user by remember { mutableStateOf("") }
     var pass by remember { mutableStateOf("") }
     var url by remember { mutableStateOf("") }
+    var fileUrl by remember { mutableStateOf("") }
+    var fileLabel by remember { mutableStateOf("") }
     var err by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
 
-    if (step == 1) BackHandler { step = 0 }
+    val picker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) try {
+            fileUrl = copyLocalM3u(ctx, uri, accId); fileLabel = uri.lastPathSegment?.substringAfterLast('/') ?: "Seçilen dosya"; err = null
+        } catch (e: Exception) { err = e.message }
+    }
 
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF241660), Color(0xFF0E0F1A), Color(0xFF07070F))))) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 36.dp)) {
             AkaiWordmark(34.sp)
-            Spacer(Modifier.height(20.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                repeat(2) { i ->
-                    Box(Modifier.height(6.dp).width(if (i == step) 30.dp else 10.dp).clip(RoundedCornerShape(3.dp))
-                        .background(if (i <= step) Violet else Color(0x33FFFFFF)))
-                }
-            }
             Spacer(Modifier.height(28.dp))
-
-            if (step == 0) {
-                Text("Hoş geldin 👋", fontSize = 30.sp, fontWeight = FontWeight.Black)
+            Text("Listeni ekle", fontSize = 28.sp, fontWeight = FontWeight.Black)
+            Spacer(Modifier.height(8.dp))
+            Text("Xtream bilgilerini, M3U adresini gir ya da cihazındaki M3U dosyasını seç.", color = Color.White.copy(alpha = 0.7f))
+            Spacer(Modifier.height(20.dp))
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                FilterChip(mode == 0, { mode = 0; err = null }, { Text("Xtream Codes") })
+                FilterChip(mode == 1, { mode = 1; err = null }, { Text("M3U adresi") })
+                FilterChip(mode == 2, { mode = 2; err = null }, { Text("📁 Yerel dosya") })
+            }
+            Spacer(Modifier.height(10.dp))
+            AkayCard {
+                val sh = RoundedCornerShape(12.dp)
+                OutlinedTextField(listName, { listName = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Liste adı (isteğe bağlı)") }, shape = sh)
                 Spacer(Modifier.height(8.dp))
-                Text("Sana nasıl hitap edelim? Bu ad profilinde görünecek.", color = Color.White.copy(alpha = 0.7f))
-                Spacer(Modifier.height(24.dp))
-                OutlinedTextField(name, { name = it.take(20) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Kullanıcı adın") },
-                    shape = RoundedCornerShape(14.dp))
-                Spacer(Modifier.height(24.dp))
-                GradButton("Devam →", Modifier.fillMaxWidth(), enabled = name.isNotBlank()) { step = 1 }
-            } else {
-                Text("Listeni bağla 📡", fontSize = 28.sp, fontWeight = FontWeight.Black)
-                Spacer(Modifier.height(8.dp))
-                Text("IPTV sağlayıcının verdiği Xtream bilgilerini veya M3U adresini gir.", color = Color.White.copy(alpha = 0.7f))
-                Spacer(Modifier.height(20.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    FilterChip(xt, { xt = true }, { Text("Xtream Codes") }); FilterChip(!xt, { xt = false }, { Text("M3U adresi") })
-                }
-                Spacer(Modifier.height(10.dp))
-                AkayCard {
-                    val sh = RoundedCornerShape(12.dp)
-                    OutlinedTextField(listName, { listName = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Liste adı (isteğe bağlı)") }, shape = sh)
-                    Spacer(Modifier.height(8.dp))
-                    if (xt) {
+                when (mode) {
+                    0 -> {
                         OutlinedTextField(server, { server = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Sunucu  http://adres:port") }, shape = sh,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
                         Spacer(Modifier.height(8.dp))
@@ -94,31 +85,32 @@ fun Onboarding(st: AppState, onDone: (Profile) -> Unit) {
                         Spacer(Modifier.height(8.dp))
                         OutlinedTextField(pass, { pass = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Şifre") }, shape = sh,
                             visualTransformation = PasswordVisualTransformation())
-                    } else {
-                        OutlinedTextField(url, { url = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("M3U adresi") }, shape = sh,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
+                    }
+                    1 -> OutlinedTextField(url, { url = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("M3U adresi") }, shape = sh,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
+                    else -> {
+                        GhostButton(if (fileLabel.isEmpty()) "📁  M3U dosyası seç" else "📁  Değiştir", Modifier.fillMaxWidth()) { picker.launch(arrayOf("*/*")) }
+                        if (fileLabel.isNotEmpty()) { Spacer(Modifier.height(8.dp)); Text("Seçildi: $fileLabel", color = Violet, fontSize = 13.sp) }
                     }
                 }
-                err?.let { Spacer(Modifier.height(8.dp)); Text(it, color = MaterialTheme.colorScheme.error) }
-                Spacer(Modifier.height(20.dp))
-                val ready = if (xt) server.isNotBlank() && user.isNotBlank() && pass.isNotBlank() else url.isNotBlank()
-                GradButton(if (busy) "Bağlanıyor…" else "Bağlan ve başla", Modifier.fillMaxWidth(), enabled = ready && !busy) {
-                    busy = true; err = null
-                    val acc = Account(UUID.randomUUID().toString(), listName.ifBlank { "Listem" }, if (xt) "xtream" else "m3u", server.trim(), user.trim(), pass, url.trim())
-                    scope.launch {
-                        try {
-                            val exp = withContext(Dispatchers.IO) {
-                                if (acc.type == "xtream") XtreamApi(acc).login()
-                                else { val c = M3u.parse(Http.get(acc.url)); if (c.items.values.all { it.isEmpty() }) throw RuntimeException("Listede kanal bulunamadı"); "" }
-                            }
-                            st.renameProfile(st.profiles.first().id, name.trim())
-                            st.addAccount(acc); st.setExpiry(acc.id, exp)
-                            onDone(st.profiles.first())
-                        } catch (e: Exception) { err = e.message ?: "Bağlanılamadı"; busy = false }
-                    }
+            }
+            err?.let { Spacer(Modifier.height(8.dp)); Text(it, color = MaterialTheme.colorScheme.error) }
+            Spacer(Modifier.height(20.dp))
+            val ready = when (mode) { 0 -> server.isNotBlank() && user.isNotBlank() && pass.isNotBlank(); 1 -> url.isNotBlank(); else -> fileUrl.isNotBlank() }
+            GradButton(if (busy) "Bağlanıyor…" else "Ekle ve başla", Modifier.fillMaxWidth(), enabled = ready && !busy) {
+                busy = true; err = null
+                val acc = Account(accId, listName.ifBlank { "Listem" }, if (mode == 0) "xtream" else "m3u", server.trim(), user.trim(), pass,
+                    if (mode == 2) fileUrl else url.trim())
+                scope.launch {
+                    try {
+                        val exp = withContext(Dispatchers.IO) {
+                            if (acc.type == "xtream") XtreamApi(acc).login()
+                            else { val c = M3u.parse(readList(acc.url)); if (c.items.values.all { it.isEmpty() }) throw RuntimeException("Listede kanal bulunamadı"); "" }
+                        }
+                        st.addAccount(acc); st.setExpiry(acc.id, exp)
+                        onDone(st.profiles.first())
+                    } catch (e: Exception) { err = e.message ?: "Bağlanılamadı"; busy = false }
                 }
-                Spacer(Modifier.height(10.dp))
-                TextButton(onClick = { step = 0 }, Modifier.align(Alignment.CenterHorizontally)) { Text("← Geri") }
             }
         }
     }
