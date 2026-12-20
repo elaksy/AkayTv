@@ -162,6 +162,7 @@ object M3u {
 }
 
 fun loadCatalog(a: Account): Catalog {
+    if (a.type == "builtin") return openCatalog()
     if (a.type == "m3u") return M3u.parse(readList(a.url))
     val api = XtreamApi(a)
     api.login()

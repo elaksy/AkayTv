@@ -64,7 +64,7 @@ fun ContentScreen(kind: Kind, cat: Catalog, st: AppState, profile: Profile, radi
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(list, key = { it.key }) { ch ->
                     Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(CardBg).clickable { onOpen(ch) }.padding(10.dp),
+                        Modifier.fillMaxWidth().frame(16.dp).clickable { onOpen(ch) }.padding(10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         if (pf.bool("showLogos", true)) AsyncImage(ch.image.ifEmpty { null }, null, Modifier.size(52.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF23253B)), contentScale = ContentScale.Fit)
@@ -88,7 +88,7 @@ fun ContentScreen(kind: Kind, cat: Catalog, st: AppState, profile: Profile, radi
         } else {
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(list, key = { it.key }) { m ->
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(CardBg).clickable { onOpen(m) }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().frame(16.dp).clickable { onOpen(m) }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                         AsyncImage(m.image.ifEmpty { null }, null, Modifier.width(56.dp).aspectRatio(2f / 3f).clip(RoundedCornerShape(10.dp)).background(Color(0xFF23253B)), contentScale = ContentScale.Crop)
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {

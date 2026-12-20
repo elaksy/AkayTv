@@ -227,7 +227,7 @@ fun SettingsScreen(st: AppState, profile: Profile, cat: Catalog?, onSwitch: () -
                             RadioButton(active, { st.setActive(a.id) })
                             Column(Modifier.weight(1f)) {
                                 Text(a.name)
-                                Text((if (a.type == "xtream") "Xtream • bitiş ${fmtExp(st.expiry[a.id].orEmpty())}" else "M3U") + (pings[a.id]?.let { " • $it" } ?: ""), fontSize = 12.sp, color = Dim)
+                                Text((if (a.type == "xtream") "Xtream • bitiş ${fmtExp(st.expiry[a.id].orEmpty())}" else if (a.type == "builtin") "Hazır arşiv" else "M3U") + (pings[a.id]?.let { " • $it" } ?: ""), fontSize = 12.sp, color = Dim)
                             }
                             Text("▲", Modifier.clickable { st.moveAccount(a.id, -1) }.padding(8.dp), color = if (i > 0) Color.White else Color.DarkGray)
                             Text("▼", Modifier.clickable { st.moveAccount(a.id, 1) }.padding(8.dp), color = if (i < st.accounts.lastIndex) Color.White else Color.DarkGray)
@@ -241,6 +241,10 @@ fun SettingsScreen(st: AppState, profile: Profile, cat: Catalog?, onSwitch: () -
                         GhostButton("↻ Yenile") { onReload() }
                         GhostButton("📶 Ping") { pingAll() }
                     }
+                    Spacer(Modifier.height(4.dp))
+                    GhostButton("🇹🇷  Türkiye ulusal kanallarını ekle") { st.addPreset(PresetTr); onReload(); Toast.makeText(ctx, "Eklendi (iptv-org herkese açık liste)", Toast.LENGTH_SHORT).show() }
+                    Spacer(Modifier.height(6.dp))
+                    GhostButton("🎬  Telifsiz film arşivini ekle") { st.addPreset(PresetOpen); onReload(); Toast.makeText(ctx, "5 telifsiz film eklendi", Toast.LENGTH_SHORT).show() }
                     SetSwitch(pf, "autoPing", true, "Otomatik ping ölçümü", "Bu sayfa açılınca sunucu yanıt süresi ölçülür")
                 }
                 Group("👥 Profiller") {
@@ -272,6 +276,13 @@ fun SettingsScreen(st: AppState, profile: Profile, cat: Catalog?, onSwitch: () -
                             }
                         }
                     }
+                }
+                Group("✨ İkonlar ve kartlar") {
+                    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                        listOf(Ic.HOME, Ic.LIVE, Ic.MOVIE, Ic.SERIES, Ic.RADIO, Ic.SETTINGS).forEach { NeonIcon(it, pf.int("iconSet", 0), 36.dp) }
+                    }
+                    SetChoice(pf, "iconSet", 0, "İkon seti", IconSetNames, "Alt menü ve kısayollardaki ikon stili")
+                    SetChoice(pf, "cardStyle", 0, "Kart çerçevesi", listOf("Neon çerçeve", "Cam", "Düz"), "Poster, kanal ve ayar kartlarının görünümü")
                 }
                 Group("🔤 Ekran") {
                     SetStepper(pf, "fontScale", 100, 80, 140, 10, "Yazı boyutu", "%", "Tüm uygulamadaki yazıları büyütür / küçültür")
