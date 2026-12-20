@@ -1,0 +1,133 @@
+package com.akis.tv
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+private val Violet = Color(0xFF8B7CFF)
+private val Pink = Color(0xFFFF7AC6)
+private val Ink = Color(0xFF0E0F1A)
+private val AkaiGradient = Brush.horizontalGradient(listOf(Violet, Pink))
+
+/** Açılış animasyonu: harfler tek tek yukarıdan süzülür, TV rozeti yaylanarak gelir, ışık çizgisi dolar. */
+@Composable
+fun AkaiSplash(onDone: () -> Unit) {
+    val letters = "Akay"
+    val prog = remember { List(letters.length) { Animatable(0f) } }
+    val tv = remember { Animatable(0f) }
+    val sweep = remember { Animatable(0f) }
+
+    LaunchedEffect(Unit) {
+        letters.indices.forEach { i ->
+            launch { delay(i * 140L); prog[i].animateTo(1f, tween(550, easing = FastOutSlowInEasing)) }
+        }
+        delay(650)
+        launch { tv.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessLow)) }
+        sweep.animateTo(1f, tween(800, easing = FastOutSlowInEasing))
+        delay(450)
+        onDone()
+    }
+
+    Box(
+        Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0xFF2A1A5E), Color(0xFF07070F)))),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                letters.forEachIndexed { i, c ->
+                    Text(
+                        c.toString(), fontSize = 58.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp, color = Color.White,
+                        modifier = Modifier.graphicsLayer {
+                            val p = prog[i].value
+                            alpha = p; translationY = (1f - p) * -70f; scaleX = 0.6f + 0.4f * p; scaleY = 0.6f + 0.4f * p
+                        }
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                Box(
+                    Modifier.graphicsLayer {
+                        val v = tv.value
+                        scaleX = v; scaleY = v; alpha = v.coerceIn(0f, 1f)
+                    }.clip(RoundedCornerShape(12.dp)).background(AkaiGradient).padding(horizontal = 14.dp, vertical = 2.dp)
+                ) { Text("TV", fontSize = 46.sp, fontWeight = FontWeight.Black, color = Ink) }
+            }
+            Spacer(Modifier.height(18.dp))
+            Box(Modifier.width(220.dp).height(3.dp).clip(RoundedCornerShape(2.dp)).background(Color(0x22FFFFFF))) {
+                Box(Modifier.fillMaxHeight().fillMaxWidth(sweep.value).background(AkaiGradient))
+            }
+            Spacer(Modifier.height(12.dp))
+            Text("Kendi akışın", color = Color.White.copy(alpha = 0.7f * sweep.value), letterSpacing = 3.sp, fontSize = 13.sp)
+        }
+    }
+}
+
+/** Küçük logo yazısı: Akay + gradyanlı TV rozeti. */
+@Composable
+fun AkaiWordmark(size: TextUnit = 22.sp) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("Akay", fontSize = size, fontWeight = FontWeight.Black, color = Color.White)
+        Spacer(Modifier.width(6.dp))
+        Box(Modifier.clip(RoundedCornerShape(7.dp)).background(AkaiGradient).padding(horizontal = 7.dp)) {
+            Text("TV", fontSize = size * 0.78f, fontWeight = FontWeight.Black, color = Ink)
+        }
+    }
+}
+
+/** Her sekmenin üstündeki başlık şeridi. */
+@Composable
+fun AkaiHeader(title: String) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        AkaiWordmark(22.sp)
+        Spacer(Modifier.weight(1f))
+        Text(title, color = Color.White.copy(alpha = 0.6f), fontSize = 14.sp)
+    }
+}
+
+/** Yüzen, yuvarlak köşeli alt menü; seçili sekme gradyanla dolar. */
+@Composable
+fun AkaiBottomBar(selected: Int, onSelect: (Int) -> Unit) {
+    val items = listOf("🏠" to "Ana", "📺" to "Canlı", "🎬" to "Film", "🎞" to "Dizi", "📻" to "Radyo", "⚙" to "Ayar")
+    val shape = RoundedCornerShape(28.dp)
+    Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
+        Row(
+            Modifier.fillMaxWidth().clip(shape).background(Color(0xFF12121F)).border(1.dp, Color(0x22FFFFFF), shape).padding(5.dp),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            items.forEachIndexed { i, (icon, label) ->
+                val sel = i == selected
+                val fg by animateColorAsState(if (sel) Ink else Color.White.copy(alpha = 0.75f), label = "fg")
+                Column(
+                    Modifier.weight(1f).clip(RoundedCornerShape(22.dp))
+                        .then(if (sel) Modifier.background(AkaiGradient) else Modifier)
+                        .clickable { onSelect(i) }.padding(vertical = 7.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(icon, fontSize = 18.sp)
+                    Text(label, fontSize = 11.sp, color = fg, fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
+                }
+            }
+        }
+    }
+}

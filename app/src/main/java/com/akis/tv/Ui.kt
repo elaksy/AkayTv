@@ -30,6 +30,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -49,7 +50,7 @@ fun AppRoot(st: AppState) {
 fun ProfileGate(st: AppState, onPick: (Profile) -> Unit) {
     var pinFor by remember { mutableStateOf<Profile?>(null) }
     Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Text("AkışTV", style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.primary)
+        AkaiWordmark(44.sp)
         Spacer(Modifier.height(8.dp))
         Text("Kim izliyor?")
         Spacer(Modifier.height(24.dp))
@@ -119,15 +120,11 @@ fun MainScreen(st: AppState, profile: Profile, onSwitch: () -> Unit) {
         d != null -> { BackHandler { detail = null }
             DetailScreen(d, st, profile, api, { detail = null }) { url, title, key -> startPlay(d, url, title, key) } }
         else -> Scaffold(
-            bottomBar = {
-                NavigationBar {
-                    listOf("🏠" to "Ana", "📺" to "Canlı", "🎬" to "Film", "🎞" to "Dizi", "📻" to "Radyo", "⚙" to "Ayar").forEachIndexed { i, (ic, lb) ->
-                        NavigationBarItem(selected = tab == i, onClick = { tab = i }, icon = { Text(ic) }, label = { Text(lb, maxLines = 1) })
-                    }
-                }
-            }
+            bottomBar = { AkaiBottomBar(tab) { tab = it } }
         ) { pad ->
-            Box(Modifier.padding(pad).fillMaxSize()) {
+            Column(Modifier.padding(pad).fillMaxSize()) {
+            AkaiHeader(listOf("Ana sayfa", "Canlı TV", "Filmler", "Diziler", "Radyo", "Ayarlar")[tab])
+            Box(Modifier.weight(1f).fillMaxWidth()) {
                 if (account == null && tab != 5) {
                     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                         Text("Henüz bir liste eklemedin.")
@@ -148,6 +145,7 @@ fun MainScreen(st: AppState, profile: Profile, onSwitch: () -> Unit) {
                     4 -> ContentScreen(Kind.LIVE, cat!!, st, profile, true, ::open)
                     else -> SettingsScreen(st, profile, onSwitch) { reload++ }
                 }
+            }
             }
         }
     }
