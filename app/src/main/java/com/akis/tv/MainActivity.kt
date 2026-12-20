@@ -12,7 +12,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 
@@ -33,7 +39,12 @@ class MainActivity : ComponentActivity() {
                 if (Build.VERSION.SDK_INT >= 33) perm.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
             MaterialTheme(colorScheme = Scheme) {
-                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { AppRoot(st) }
+                var splash by rememberSaveable { mutableStateOf(true) }
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    Crossfade(splash, animationSpec = tween(400), label = "splash") { s ->
+                        if (s) AkaiSplash { splash = false } else AppRoot(st)
+                    }
+                }
             }
         }
     }
