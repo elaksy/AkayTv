@@ -119,7 +119,21 @@ private fun trackLabel(f: Format, i: Int): String =
         f.channelCount.takeIf { it > 0 }?.let { "${it}ch" }
     ).joinToString(" • ").ifBlank { "Parça ${i + 1}" }
 
-val CtlStyleNames = listOf("Hap", "Neon yuvarlak", "Cam çubuk", "Kare karo", "Minimal")
+val CtlStyleNames = listOf("Hap", "Neon yuvarlak", "Cam çubuk", "Kare karo", "Minimal", "Bölmeli şerit")
+
+/** Bölmeli şerit: geniş, simge üstte yazı altta; aralarında renkli "/" ayraçları. */
+@Composable
+fun CtlSeg(label: String, onClick: () -> Unit) {
+    val icon = label.substringBefore(' ')
+    val text = label.substringAfter(' ', "")
+    Column(
+        Modifier.width(84.dp).clip(RoundedCornerShape(14.dp)).tvFocus(14.dp).clickable(onClick = onClick).padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(icon, fontSize = 22.sp)
+        Text(text, fontSize = 11.sp, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1)
+    }
+}
 
 /** Oynatıcı alt düğmeleri için 5 stil (Ayarlar › Görünüm › Oynatıcı düğmeleri). */
 @Composable
@@ -137,6 +151,7 @@ fun CtlChip(style: Int, label: String, onClick: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally
         ) { Text(icon, fontSize = 18.sp); if (text.isNotEmpty()) Text(text, fontSize = 10.sp, color = Color.White) }
         4 -> Text(label, Modifier.tvFocus(6.dp).clickable(onClick = onClick).padding(horizontal = 6.dp, vertical = 6.dp), color = Color.White.copy(alpha = 0.78f), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+        5 -> CtlSeg(label, onClick)
         else -> Text(label, Modifier.clip(RoundedCornerShape(20.dp)).background(Color(0x33FFFFFF)).tvFocus(20.dp).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 7.dp), color = Color.White, fontSize = 12.sp)
     }
 }
@@ -373,7 +388,6 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
             panel -> panel = false
             locked -> {}
             controls && full -> controls = false
-            full -> exitFull()
             else -> onClose()
         }
     }
@@ -409,24 +423,47 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
     }
 
     // ---------- Yardımcı arayüz parçaları ----------
-    val ctlStyle = pf.int("ctlStyle", 0)
-    val chip: @Composable (String, () -> Unit) -> Unit = { label, onClick -> CtlChip(ctlStyle, label) { touch++; onClick() } }
+    val ctlStyle = pf.int("ctlStyle", 5)
+    val audioMgr = remember { ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
+    fun volume(dir: Int) {
+        audioMgr.adjustStreamVolume(AudioManager.STREAM_MUSIC, dir, 0)
+        val mx = audioMgr.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+        hud = "🔊 ${audioMgr.getStreamVolume(AudioManager.STREAM_MUSIC) * 100 / mx}%"
+        touch++
+    }
     val opts: @Composable () -> Unit = {
-        Row(
-            Modifier.then(if (ctlStyle == 2) Modifier.padding(horizontal = 8.dp).clip(RoundedCornerShape(22.dp)).background(Color(0x66000000)) else Modifier).horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(if (ctlStyle == 1) 10.dp else 8.dp), verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (!live) chip("⏩ ${"%.2f".format(speed).trimEnd('0').trimEnd('.')}x") { dialog = "speed" }
-            chip("▭ ${AspectNames[aspect]}") { aspect = (aspect + 1) % AspectNames.size }
-            chip("🔊 Ses") { dialog = "audio" }
-            chip("💬 Altyazı") { dialog = "sub" }
-            chip("⚙ Kalite") { dialog = "quality" }
-            chip("🌙 Uyku${if (sleepMin > 0) " $sleepMin dk" else ""}") { dialog = "sleep" }
-            if (Build.VERSION.SDK_INT >= 26) chip("▣ PiP") { enterPip() }
-            if (live && queue.size > 1) chip("☰ Kanallar") { panel = true }
-            chip("⟳ Döndür") { rotate() }
-            chip(if (full) "⤢ Küçült" else "⛶ Tam ekran") { if (full) exitFull() else enterFull() }
-            chip("↗ Harici") { external() }
+        val items = buildList<Pair<String, () -> Unit>> {
+            add("🔉 Ses −" to { volume(AudioManager.ADJUST_LOWER) })
+            add("🔊 Ses +" to { volume(AudioManager.ADJUST_RAISE) })
+            if (!live) add("⏩ ${"%.2f".format(speed).trimEnd('0').trimEnd('.')}x" to { dialog = "speed" })
+            add("▭ ${AspectNames[aspect]}" to { aspect = (aspect + 1) % AspectNames.size })
+            add("🎧 Ses dili" to { dialog = "audio" })
+            add("💬 Altyazı" to { dialog = "sub" })
+            add("⚙ Kalite" to { dialog = "quality" })
+            add("🌙 Uyku${if (sleepMin > 0) " $sleepMin dk" else ""}" to { dialog = "sleep" })
+            if (Build.VERSION.SDK_INT >= 26) add("▣ PiP" to { enterPip() })
+            if (live && queue.size > 1) add("☰ Kanallar" to { panel = true })
+            add("⟳ Döndür" to { rotate() })
+            add((if (full) "⤢ Küçült" else "⛶ Tam ekran") to { if (full) exitFull() else enterFull() })
+            add("↗ Harici" to { external() })
+        }
+        if (ctlStyle == 5) {
+            Row(
+                Modifier.padding(horizontal = 8.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp))
+                    .background(Brush.horizontalGradient(listOf(Color(0xAA0E0F1A), Color(0xAA1A1030)))).border(1.dp, AkaiGradient, RoundedCornerShape(18.dp))
+                    .horizontalScroll(rememberScrollState()).padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                items.forEachIndexed { i, (label, act) ->
+                    if (i > 0) Text("/", Modifier.padding(horizontal = 2.dp), color = if (i % 2 == 0) Violet else Pink, fontSize = 26.sp, fontWeight = FontWeight.Black)
+                    CtlSeg(label) { touch++; act() }
+                }
+            }
+        } else {
+            Row(
+                Modifier.then(if (ctlStyle == 2) Modifier.padding(horizontal = 8.dp).clip(RoundedCornerShape(22.dp)).background(Color(0x66000000)) else Modifier).horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(if (ctlStyle == 1) 10.dp else 8.dp), verticalAlignment = Alignment.CenterVertically
+            ) { items.forEach { (label, act) -> CtlChip(ctlStyle, label) { touch++; act() } } }
         }
     }
 
@@ -506,7 +543,7 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
             if (controls && !locked && !inPip && err == null) {
                 Box(Modifier.fillMaxSize().background(Color(0x66000000))) {
                     Row(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("←", Modifier.clip(CircleShape).tvFocus(28.dp).clickable { if (full) exitFull() else onClose() }.padding(horizontal = 14.dp, vertical = 6.dp), color = Color.White, fontSize = 22.sp)
+                        Text("←", Modifier.clip(CircleShape).tvFocus(28.dp).clickable { onClose() }.padding(horizontal = 14.dp, vertical = 6.dp), color = Color.White, fontSize = 22.sp)
                         Text(cur.title, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, color = Color.White, fontWeight = FontWeight.Bold)
                         AndroidView(factory = { c ->
                             MediaRouteButton(c).also { b -> try { CastButtonFactory.setUpMediaRouteButton(c, b) } catch (e: Throwable) { } }

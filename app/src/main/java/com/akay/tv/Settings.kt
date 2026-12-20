@@ -285,9 +285,13 @@ fun SettingsScreen(st: AppState, profile: Profile, cat: Catalog?, onSwitch: () -
                     SetChoice(pf, "cardStyle", 0, "Kart çerçevesi", listOf("Neon çerçeve", "Cam", "Düz"), "Poster, kanal ve ayar kartlarının görünümü")
                 }
                 Group("🎛 Oynatıcı düğmeleri") {
-                    SetChoice(pf, "ctlStyle", 0, "Düğme stili", CtlStyleNames, "Oynatıcının altındaki hız / ses / döndür düğmeleri")
+                    SetChoice(pf, "ctlStyle", 5, "Düğme stili", CtlStyleNames, "Oynatıcının altındaki hız / ses / döndür düğmeleri")
                     Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        listOf("⏩ 1x", "🔊 Ses", "💬 Altyazı", "⟳ Döndür", "⛶ Tam ekran").forEach { CtlChip(pf.int("ctlStyle", 0), it) { } }
+                        val pv = listOf("🔉 Ses −", "🔊 Ses +", "⏩ 1x", "💬 Altyazı", "⟳ Döndür", "⛶ Tam ekran")
+                        val sty = pf.int("ctlStyle", 5)
+                        if (sty == 5) Row(Modifier.clip(RoundedCornerShape(18.dp)).background(CardBg).border(1.dp, AkaiGradient, RoundedCornerShape(18.dp)), verticalAlignment = Alignment.CenterVertically) {
+                            pv.forEachIndexed { i, l -> if (i > 0) Text("/", color = if (i % 2 == 0) Violet else Pink, fontSize = 26.sp, fontWeight = FontWeight.Black); CtlSeg(l) { } }
+                        } else pv.forEach { CtlChip(sty, it) { } }
                     }
                 }
                 Group("🔤 Ekran") {
