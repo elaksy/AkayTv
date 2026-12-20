@@ -40,7 +40,7 @@ fun DetailScreen(item: Item, st: AppState, profile: Profile, api: XtreamApi?, on
         Box(Modifier.fillMaxWidth().height(340.dp)) {
             AsyncImage(image, null, Modifier.fillMaxSize().background(CardBg), contentScale = ContentScale.Crop, alignment = Alignment.TopCenter)
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x55000000), Color(0x00000000), MaterialTheme.colorScheme.background))))
-            Text("←", Modifier.align(Alignment.TopStart).padding(14.dp).clip(RoundedCornerShape(14.dp)).background(Color(0x99000000)).clickable(onClick = onBack).padding(horizontal = 16.dp, vertical = 8.dp), fontSize = 20.sp)
+            Text("←", Modifier.align(Alignment.TopStart).padding(14.dp).clip(RoundedCornerShape(14.dp)).background(Color(0x99000000)).tvFocus().clickable(onClick = onBack).padding(horizontal = 16.dp, vertical = 8.dp), fontSize = 20.sp)
             Column(Modifier.align(Alignment.BottomStart).padding(16.dp)) {
                 Text(item.title, fontSize = 26.sp, fontWeight = FontWeight.Black, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 val r = info?.rating?.takeIf { it > 0 }?.let { "%.1f".format(it) } ?: item.rating.takeIf { it.isNotBlank() && it != "0" }
@@ -78,7 +78,7 @@ fun DetailScreen(item: Item, st: AppState, profile: Profile, api: XtreamApi?, on
                     val pos = st.progressOf(profile.id, key)
                     Row(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(CardBg)
-                            .clickable { onPlay(e.url, "${item.title} S${e.season}B${e.num}", key, eps.filter { x -> x.season == season }.map { x -> QItem("${item.title} S${x.season}B${x.num}", x.url, "EP:${x.id}") }) }.padding(10.dp),
+                            .tvFocus().clickable { onPlay(e.url, "${item.title} S${e.season}B${e.num}", key, eps.filter { x -> x.season == season }.map { x -> QItem("${item.title} S${x.season}B${x.num}", x.url, "EP:${x.id}") }) }.padding(10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Box {

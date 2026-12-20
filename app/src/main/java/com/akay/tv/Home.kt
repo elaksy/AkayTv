@@ -97,7 +97,7 @@ private fun Hero(list: List<Item>, onOpen: (Item) -> Unit) {
     Column {
         HorizontalPager(pager, Modifier.fillMaxWidth().height(230.dp), contentPadding = PaddingValues(horizontal = 16.dp), pageSpacing = 12.dp) { i ->
             val it = list[i]
-            Box(Modifier.fillMaxSize().clip(RoundedCornerShape(22.dp)).background(CardBg).clickable { onOpen(it) }) {
+            Box(Modifier.fillMaxSize().clip(RoundedCornerShape(22.dp)).background(CardBg).tvFocus().clickable { onOpen(it) }) {
                 AsyncImage(it.image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = Alignment.TopCenter)
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x11000000), Color(0xF007070F)))))
                 Column(Modifier.align(Alignment.BottomStart).padding(16.dp)) {

@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -105,7 +106,7 @@ fun AkaiHeader(title: String, profileName: String, onProfile: () -> Unit) {
         Spacer(Modifier.weight(1f))
         Text(title, color = Color.White.copy(alpha = 0.6f), fontSize = 14.sp)
         Spacer(Modifier.width(10.dp))
-        Avatar(profileName, 34.dp, Modifier.clickable(onClick = onProfile))
+        Avatar(profileName, 34.dp, Modifier.tvFocus().clickable(onClick = onProfile))
     }
 }
 
@@ -126,7 +127,7 @@ fun AkaiBottomBar(selected: Int, onSelect: (Int) -> Unit) {
                 Column(
                     Modifier.weight(1f).clip(RoundedCornerShape(22.dp))
                         .then(if (sel) Modifier.background(AkaiGradient) else Modifier)
-                        .clickable { onSelect(i) }.padding(vertical = 7.dp),
+                        .tvFocus().clickable { onSelect(i) }.padding(vertical = 7.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     NeonIcon(i, iconStyle, 24.dp, sel)
@@ -151,7 +152,7 @@ fun Avatar(name: String, size: androidx.compose.ui.unit.Dp, modifier: Modifier =
 fun GradButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
     Box(
         modifier.alpha(if (enabled) 1f else 0.4f).clip(RoundedCornerShape(14.dp)).background(AkaiGradient)
-            .clickable(enabled = enabled, onClick = onClick).padding(horizontal = 20.dp, vertical = 12.dp),
+            .tvFocus().clickable(enabled = enabled, onClick = onClick).padding(horizontal = 20.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center
     ) { Text(text, color = Ink, fontWeight = FontWeight.Bold) }
 }
@@ -160,7 +161,7 @@ fun GradButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = t
 fun GhostButton(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Box(
         modifier.clip(RoundedCornerShape(14.dp)).border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(14.dp))
-            .clickable(onClick = onClick).padding(horizontal = 18.dp, vertical = 11.dp),
+            .tvFocus().clickable(onClick = onClick).padding(horizontal = 18.dp, vertical = 11.dp),
         contentAlignment = Alignment.Center
     ) { Text(text, color = Color.White, fontWeight = FontWeight.Medium) }
 }
@@ -175,14 +176,27 @@ fun AkayCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() 
     Column(modifier.fillMaxWidth().frame(18.dp).padding(16.dp), content = content)
 }
 
-/** Kart çerçevesi: 0 neon, 1 cam, 2 düz (Ayarlar › Görünüm). */
+/** Kumanda odağı: odaktaki öğenin çevresinde kalın beyaz halka. */
+@Composable
+fun Modifier.tvFocus(radius: androidx.compose.ui.unit.Dp = 12.dp): Modifier {
+    var f by remember { mutableStateOf(false) }
+    val m = this.onFocusChanged { f = it.isFocused || it.hasFocus }
+    return if (f) m.border(3.dp, Color.White, RoundedCornerShape(radius)) else m
+}
+
+/** Kart çerçevesi: 0 neon, 1 cam, 2 düz (Ayarlar › Görünüm). Kumanda odağında beyaz halka. */
 @Composable
 fun Modifier.frame(radius: androidx.compose.ui.unit.Dp = 16.dp): Modifier {
     val sh = RoundedCornerShape(radius)
+    var f by remember { mutableStateOf(false) }
+    val m = this.onFocusChanged { f = it.isFocused || it.hasFocus }
+    val ring = if (f) m.graphicsLayer(scaleX = 1.04f, scaleY = 1.04f) else m
+    val edge = if (f) androidx.compose.ui.graphics.SolidColor(Color.White) else AkaiGradient
+    val w = if (f) 3.dp else 1.2.dp
     return when (LocalPrefs.current.int("cardStyle", 0)) {
-        0 -> this.shadow(10.dp, sh, ambientColor = Violet, spotColor = Pink).clip(sh).background(CardBg).border(1.2.dp, AkaiGradient, sh)
-        1 -> this.clip(sh).background(Color(0x1AFFFFFF)).border(1.dp, Color(0x33FFFFFF), sh)
-        else -> this.clip(sh).background(CardBg)
+        0 -> ring.shadow(10.dp, sh, ambientColor = Violet, spotColor = Pink).clip(sh).background(CardBg).border(w, edge, sh)
+        1 -> ring.clip(sh).background(Color(0x1AFFFFFF)).border(if (f) 3.dp else 1.dp, if (f) androidx.compose.ui.graphics.SolidColor(Color.White) else androidx.compose.ui.graphics.SolidColor(Color(0x33FFFFFF)), sh)
+        else -> ring.clip(sh).background(CardBg).border(if (f) 3.dp else 0.dp, androidx.compose.ui.graphics.SolidColor(if (f) Color.White else Color.Transparent), sh)
     }
 }
 
