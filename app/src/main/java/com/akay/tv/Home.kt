@@ -148,6 +148,7 @@ fun PosterCard(item: Item, onClick: () -> Unit) {
     val pf = LocalPrefs.current
     Box(Modifier.width(pf.int("posterW", 116).dp).aspectRatio(2f / 3f).frame(18.dp).clickable(onClick = onClick)) {
         AsyncImage(item.image.ifEmpty { null }, null, Modifier.fillMaxSize().background(Color(0xFF23253B)), contentScale = ContentScale.Crop)
+        if (item.image.isBlank()) Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Violet.copy(alpha = 0.45f), Color(0xFF14152A)))), contentAlignment = Alignment.Center) { Text(item.title.take(1).uppercase(), fontSize = 44.sp, fontWeight = FontWeight.Black, color = Color.White.copy(alpha = 0.7f)) }
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.55f to Color.Transparent, 1f to Color(0xEE07070F))))
         val r = item.rating.toDoubleOrNull()
         if (r != null && r > 0 && pf.bool("showRating", true)) Text("★ %.1f".format(r), Modifier.align(Alignment.TopEnd).padding(6.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xCC07070F)).padding(horizontal = 6.dp, vertical = 2.dp),

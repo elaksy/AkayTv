@@ -16,6 +16,9 @@ import android.util.Rational
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.Brush
+import androidx.media3.datasource.HttpDataSource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -116,6 +119,40 @@ private fun trackLabel(f: Format, i: Int): String =
         f.channelCount.takeIf { it > 0 }?.let { "${it}ch" }
     ).joinToString(" • ").ifBlank { "Parça ${i + 1}" }
 
+val CtlStyleNames = listOf("Hap", "Neon yuvarlak", "Cam çubuk", "Kare karo", "Minimal")
+
+/** Oynatıcı alt düğmeleri için 5 stil (Ayarlar › Görünüm › Oynatıcı düğmeleri). */
+@Composable
+fun CtlChip(style: Int, label: String, onClick: () -> Unit) {
+    val icon = label.substringBefore(' ')
+    val text = label.substringAfter(' ', "")
+    when (style) {
+        1 -> Box(Modifier.size(46.dp).clip(CircleShape).background(Color(0x33000000)).border(1.5.dp, AkaiGradient, CircleShape).tvFocus(23.dp).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+            Text(icon, fontSize = 18.sp, color = Color.White)
+        }
+        2 -> Text(label, Modifier.tvFocus(10.dp).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp), color = Color.White, fontSize = 12.sp)
+        3 -> Column(
+            Modifier.clip(RoundedCornerShape(12.dp)).background(Brush.verticalGradient(listOf(Violet.copy(alpha = 0.35f), Color(0x33000000))))
+                .border(1.dp, Color(0x44FFFFFF), RoundedCornerShape(12.dp)).tvFocus(12.dp).clickable(onClick = onClick).padding(horizontal = 10.dp, vertical = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) { Text(icon, fontSize = 18.sp); if (text.isNotEmpty()) Text(text, fontSize = 10.sp, color = Color.White) }
+        4 -> Text(label, Modifier.tvFocus(6.dp).clickable(onClick = onClick).padding(horizontal = 6.dp, vertical = 6.dp), color = Color.White.copy(alpha = 0.78f), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+        else -> Text(label, Modifier.clip(RoundedCornerShape(20.dp)).background(Color(0x33FFFFFF)).tvFocus(20.dp).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 7.dp), color = Color.White, fontSize = 12.sp)
+    }
+}
+
+private fun errText(e: PlaybackException): String {
+    val http = (e.cause as? HttpDataSource.InvalidResponseCodeException)?.responseCode
+    return when {
+        http != null -> "Sunucu hata döndürdü (HTTP $http)"
+        e.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED || e.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT -> "Bağlantı kurulamadı / zaman aşımı"
+        e.errorCode == PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND -> "Yayın bulunamadı"
+        e.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED || e.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED -> "Biçim desteklenmiyor"
+        e.errorCode == PlaybackException.ERROR_CODE_DECODER_INIT_FAILED || e.errorCode == PlaybackException.ERROR_CODE_DECODING_FAILED -> "Çözücü hatası (Ayarlar › Oynatıcı › Decoder yedekleme)"
+        else -> e.errorCodeName
+    }
+}
+
 private class Opt(val label: String, val sel: Boolean, val act: () -> Unit)
 
 private val AspectNames = listOf("Sığdır", "Doldur", "Yakınlaştır", "16:9", "4:3")
@@ -133,7 +170,7 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
     val exo = remember {
         val to = pf.int("connTimeout", 15) * 1000
         val http = DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true).setConnectTimeoutMs(to).setReadTimeoutMs(to)
-        pf.str("ua").takeIf { it.isNotBlank() }?.let { http.setUserAgent(it) }
+        http.setUserAgent(pf.str("ua").ifBlank { "VLC/3.0.18 LibVLC/3.0.18" })
         val maxMs = pf.int("bufferSec", 50) * 1000
         val lc = DefaultLoadControl.Builder()
             .setBufferDurationsMs(minOf(15000, maxMs), maxMs, minOf(2500, maxMs), minOf(5000, maxMs)).build()
@@ -156,6 +193,7 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
     var dur by remember { mutableLongStateOf(0L) }
     var err by remember { mutableStateOf<String?>(null) }
     var errTick by remember { mutableIntStateOf(0) }
+    var behind by remember { mutableStateOf(false) }
     var retry by remember { mutableIntStateOf(0) }
     var ended by remember { mutableIntStateOf(0) }
     var tracks by remember { mutableStateOf(Tracks.EMPTY) }
@@ -228,7 +266,7 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
                 if (state == Player.STATE_ENDED) ended++
             }
             override fun onTracksChanged(t: Tracks) { tracks = t }
-            override fun onPlayerError(error: PlaybackException) { err = error.errorCodeName; errTick++ }
+            override fun onPlayerError(error: PlaybackException) { err = errText(error); behind = error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW; errTick++ }
         }
     }
     DisposableEffect(active) {
@@ -311,6 +349,7 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
         if (errTick > 0 && pf.bool("autoRetry", true) && retry < 5) {
             retry++
             delay(pf.int("retrySec", 2) * 1000L)
+            if (behind) active.seekToDefaultPosition()
             active.prepare(); active.play()
         }
     }
@@ -370,12 +409,13 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
     }
 
     // ---------- Yardımcı arayüz parçaları ----------
-    val chip: @Composable (String, () -> Unit) -> Unit = { label, onClick ->
-        Text(label, Modifier.clip(RoundedCornerShape(20.dp)).background(Color(0x33FFFFFF)).tvFocus(28.dp).clickable { touch++; onClick() }
-            .padding(horizontal = 12.dp, vertical = 7.dp), color = Color.White, fontSize = 12.sp)
-    }
+    val ctlStyle = pf.int("ctlStyle", 0)
+    val chip: @Composable (String, () -> Unit) -> Unit = { label, onClick -> CtlChip(ctlStyle, label) { touch++; onClick() } }
     val opts: @Composable () -> Unit = {
-        Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            Modifier.then(if (ctlStyle == 2) Modifier.padding(horizontal = 8.dp).clip(RoundedCornerShape(22.dp)).background(Color(0x66000000)) else Modifier).horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (ctlStyle == 1) 10.dp else 8.dp), verticalAlignment = Alignment.CenterVertically
+        ) {
             if (!live) chip("⏩ ${"%.2f".format(speed).trimEnd('0').trimEnd('.')}x") { dialog = "speed" }
             chip("▭ ${AspectNames[aspect]}") { aspect = (aspect + 1) % AspectNames.size }
             chip("🔊 Ses") { dialog = "audio" }
@@ -548,9 +588,9 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
                     if (pf.bool("autoRetry", true) && retry < 5) Text("Yeniden bağlanılıyor ($retry/5)…", color = Color.LightGray, fontSize = 12.sp)
                     Spacer(Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        chip("↻ Tekrar dene") { err = null; retry = 0; active.prepare(); active.play() }
-                        if (live && pf.bool("altChannel", true) && queue.size > 1) chip("⏭ Başka kanal") { (queue.getOrNull(idx + 1) ?: queue.getOrNull(idx - 1))?.let { loadItem(it) } }
-                        chip("↗ Harici") { external() }
+                        CtlChip(0, "↻ Tekrar dene") { err = null; retry = 0; active.prepare(); active.play() }
+                        if (live && pf.bool("altChannel", true) && queue.size > 1) CtlChip(0, "⏭ Başka kanal") { (queue.getOrNull(idx + 1) ?: queue.getOrNull(idx - 1))?.let { loadItem(it) } }
+                        CtlChip(0, "↗ Harici") { external() }
                     }
                 }
             }

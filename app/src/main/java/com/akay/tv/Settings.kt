@@ -284,6 +284,12 @@ fun SettingsScreen(st: AppState, profile: Profile, cat: Catalog?, onSwitch: () -
                     SetChoice(pf, "iconSet", 0, "İkon seti", IconSetNames, "Alt menü ve kısayollardaki ikon stili")
                     SetChoice(pf, "cardStyle", 0, "Kart çerçevesi", listOf("Neon çerçeve", "Cam", "Düz"), "Poster, kanal ve ayar kartlarının görünümü")
                 }
+                Group("🎛 Oynatıcı düğmeleri") {
+                    SetChoice(pf, "ctlStyle", 0, "Düğme stili", CtlStyleNames, "Oynatıcının altındaki hız / ses / döndür düğmeleri")
+                    Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        listOf("⏩ 1x", "🔊 Ses", "💬 Altyazı", "⟳ Döndür", "⛶ Tam ekran").forEach { CtlChip(pf.int("ctlStyle", 0), it) { } }
+                    }
+                }
                 Group("🔤 Ekran") {
                     SetStepper(pf, "fontScale", 100, 80, 140, 10, "Yazı boyutu", "%", "Tüm uygulamadaki yazıları büyütür / küçültür")
                     SetChoice(pf, "startTab", 0, "Açılış sekmesi", listOf("Ana sayfa", "Canlı TV", "Filmler", "Diziler", "Radyo"), "Uygulama açılınca ilk gösterilen bölüm")
