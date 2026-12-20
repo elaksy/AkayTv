@@ -15,6 +15,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -26,10 +27,10 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private val Violet = Color(0xFF8B7CFF)
-private val Pink = Color(0xFFFF7AC6)
-private val Ink = Color(0xFF0E0F1A)
-private val AkaiGradient = Brush.horizontalGradient(listOf(Violet, Pink))
+val Violet = Color(0xFF8B7CFF)
+val Pink = Color(0xFFFF7AC6)
+val Ink = Color(0xFF0E0F1A)
+val AkaiGradient = Brush.horizontalGradient(listOf(Violet, Pink))
 
 /** Açılış animasyonu: harfler tek tek yukarıdan süzülür, TV rozeti yaylanarak gelir, ışık çizgisi dolar. */
 @Composable
@@ -95,13 +96,15 @@ fun AkaiWordmark(size: TextUnit = 22.sp) {
     }
 }
 
-/** Her sekmenin üstündeki başlık şeridi. */
+/** Her sekmenin üstündeki başlık şeridi: logo, sayfa adı, profil avatarı. */
 @Composable
-fun AkaiHeader(title: String) {
+fun AkaiHeader(title: String, profileName: String, onProfile: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         AkaiWordmark(22.sp)
         Spacer(Modifier.weight(1f))
         Text(title, color = Color.White.copy(alpha = 0.6f), fontSize = 14.sp)
+        Spacer(Modifier.width(10.dp))
+        Avatar(profileName, 34.dp, Modifier.clickable(onClick = onProfile))
     }
 }
 
@@ -131,3 +134,49 @@ fun AkaiBottomBar(selected: Int, onSelect: (Int) -> Unit) {
         }
     }
 }
+
+// ---------- Ortak bileşenler ----------
+val CardBg = Color(0xFF14152A)
+
+@Composable
+fun Avatar(name: String, size: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier) {
+    Box(modifier.size(size).clip(androidx.compose.foundation.shape.CircleShape).background(AkaiGradient), contentAlignment = Alignment.Center) {
+        Text(name.trim().take(1).uppercase().ifEmpty { "?" }, color = Ink, fontWeight = FontWeight.Black, fontSize = (size.value * 0.46f).sp)
+    }
+}
+
+@Composable
+fun GradButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
+    Box(
+        modifier.alpha(if (enabled) 1f else 0.4f).clip(RoundedCornerShape(14.dp)).background(AkaiGradient)
+            .clickable(enabled = enabled, onClick = onClick).padding(horizontal = 20.dp, vertical = 12.dp),
+        contentAlignment = Alignment.Center
+    ) { Text(text, color = Ink, fontWeight = FontWeight.Bold) }
+}
+
+@Composable
+fun GhostButton(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Box(
+        modifier.clip(RoundedCornerShape(14.dp)).border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick).padding(horizontal = 18.dp, vertical = 11.dp),
+        contentAlignment = Alignment.Center
+    ) { Text(text, color = Color.White, fontWeight = FontWeight.Medium) }
+}
+
+@Composable
+fun SectionTitle(text: String, modifier: Modifier = Modifier) {
+    Text(text, modifier, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White)
+}
+
+@Composable
+fun AkayCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(CardBg)
+            .border(1.dp, Color(0x14FFFFFF), RoundedCornerShape(18.dp)).padding(16.dp),
+        content = content
+    )
+}
+
+fun fmtExp(s: String): String = s.toLongOrNull()?.let {
+    java.text.SimpleDateFormat("dd.MM.yyyy", java.util.Locale.getDefault()).format(java.util.Date(it * 1000))
+} ?: "Belirsiz"
