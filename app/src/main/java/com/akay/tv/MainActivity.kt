@@ -56,6 +56,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Theme.idx = st.prefs.int("accent", 0)
+        val tv = (getSystemService(UI_MODE_SERVICE) as android.app.UiModeManager).currentModeType == Configuration.UI_MODE_TYPE_TELEVISION
+        if (tv && st.prefs.str("tvSeeded") == "") {
+            st.prefs.set("fontScale", 130); st.prefs.set("posterW", 150); st.prefs.set("tvSeeded", "1")
+        }
         val mb = listOf(100, 250, 500, 1000)[st.prefs.int("cacheIdx", 1).coerceIn(0, 3)]
         try {
             Coil.setImageLoader(ImageLoader.Builder(this)

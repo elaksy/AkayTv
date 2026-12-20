@@ -34,6 +34,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.focusable
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -160,6 +168,11 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
     var speed by remember { mutableFloatStateOf(pf.int("speed", 100) / 100f) }
     var sleepMin by remember { mutableIntStateOf(0) }
     var dialog by remember { mutableStateOf("") }
+    var panel by remember { mutableStateOf(false) }
+    var numBuf by remember { mutableStateOf("") }
+    val rootFr = remember { FocusRequester() }
+    val playFr = remember { FocusRequester() }
+    val panelFr = remember { FocusRequester() }
     var hud by remember { mutableStateOf("") }
     var epg by remember { mutableStateOf<List<Epg>>(emptyList()) }
 
@@ -273,11 +286,26 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
         while (true) { pos = active.currentPosition; dur = active.duration.coerceAtLeast(0L); delay(500) }
     }
     LaunchedEffect(cur.key) { while (!live) { delay(10_000); st.setProgress(pid, cur.key, active.currentPosition) } }
-    LaunchedEffect(controls, touch, playing, dialog) {
-        if (controls && playing && dialog.isEmpty()) { delay(pf.int("hideSec", 4) * 1000L); controls = false }
+    LaunchedEffect(controls, touch, playing, dialog, panel) {
+        if (controls && playing && dialog.isEmpty() && !panel) { delay(pf.int("hideSec", 4) * 1000L); controls = false }
     }
     LaunchedEffect(sleepMin) { if (sleepMin > 0) { delay(sleepMin * 60_000L); onClose() } }
     LaunchedEffect(hud) { if (hud.isNotEmpty()) { delay(900); hud = "" } }
+    LaunchedEffect(controls, locked, panel, dialog) {
+        delay(60)
+        try {
+            if (panel) panelFr.requestFocus()
+            else if (dialog.isEmpty()) { if (controls && !locked && !PipState.inPip) playFr.requestFocus() else rootFr.requestFocus() }
+        } catch (e: Throwable) { }
+    }
+    LaunchedEffect(numBuf) {
+        if (numBuf.isNotEmpty()) {
+            hud = "Kanal: $numBuf"
+            delay(1400)
+            val n = numBuf.toIntOrNull(); numBuf = ""
+            if (n != null && n >= 1) queue.getOrNull(n - 1)?.let { loadItem(it) }
+        }
+    }
     LaunchedEffect(speed) { if (!live) exo.setPlaybackSpeed(speed) }
     LaunchedEffect(errTick) {
         if (errTick > 0 && pf.bool("autoRetry", true) && retry < 5) {
@@ -303,15 +331,47 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
     BackHandler {
         when {
             dialog.isNotEmpty() -> dialog = ""
+            panel -> panel = false
             locked -> {}
+            controls && full -> controls = false
             full -> exitFull()
             else -> onClose()
         }
     }
 
+    // ---------- Kumanda tuşları ----------
+    fun togglePlay() { if (active.isPlaying) active.pause() else active.play() }
+    fun onKey(e: androidx.compose.ui.input.key.KeyEvent): Boolean {
+        if (e.type != KeyEventType.KeyDown) return false
+        when (e.key) {
+            Key.MediaPlayPause, Key.MediaPlay, Key.MediaPause -> { togglePlay(); touch++; return true }
+            Key.MediaFastForward -> { seekBy(seekSec * 3000L); hud = "⏩ +${seekSec * 3} sn"; return true }
+            Key.MediaRewind -> { seekBy(-seekSec * 3000L); hud = "⏪ -${seekSec * 3} sn"; return true }
+            Key.MediaNext, Key.ChannelUp -> { queue.getOrNull(idx + 1)?.let { loadItem(it) }; return true }
+            Key.MediaPrevious, Key.ChannelDown -> { queue.getOrNull(idx - 1)?.let { loadItem(it) }; return true }
+            Key.Menu -> { panel = !panel; return true }
+            else -> {}
+        }
+        if (dialog.isNotEmpty() || panel || locked) return false
+        val code = e.nativeKeyEvent.keyCode
+        if (live && code in android.view.KeyEvent.KEYCODE_0..android.view.KeyEvent.KEYCODE_9 && queue.size > 1) {
+            numBuf = (numBuf + (code - android.view.KeyEvent.KEYCODE_0)).takeLast(4); return true
+        }
+        if (controls) { touch++; return false }
+        // kontroller gizliyken tuşlar doğrudan oynatıcıyı yönetir
+        when (e.key) {
+            Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> { controls = true; return true }
+            Key.DirectionLeft -> { if (live) { if (queue.size > 1) panel = true else controls = true } else { seekBy(-seekSec * 1000L); hud = "⏪ -$seekSec sn" }; return true }
+            Key.DirectionRight -> { if (live) controls = true else { seekBy(seekSec * 1000L); hud = "⏩ +$seekSec sn" }; return true }
+            Key.DirectionUp -> { if (live) queue.getOrNull(idx - 1)?.let { loadItem(it) } else controls = true; return true }
+            Key.DirectionDown -> { if (live) queue.getOrNull(idx + 1)?.let { loadItem(it) } else controls = true; return true }
+            else -> return false
+        }
+    }
+
     // ---------- Yardımcı arayüz parçaları ----------
     val chip: @Composable (String, () -> Unit) -> Unit = { label, onClick ->
-        Text(label, Modifier.clip(RoundedCornerShape(20.dp)).background(Color(0x33FFFFFF)).clickable { touch++; onClick() }
+        Text(label, Modifier.clip(RoundedCornerShape(20.dp)).background(Color(0x33FFFFFF)).tvFocus(28.dp).clickable { touch++; onClick() }
             .padding(horizontal = 12.dp, vertical = 7.dp), color = Color.White, fontSize = 12.sp)
     }
     val opts: @Composable () -> Unit = {
@@ -323,6 +383,7 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
             chip("⚙ Kalite") { dialog = "quality" }
             chip("🌙 Uyku${if (sleepMin > 0) " $sleepMin dk" else ""}") { dialog = "sleep" }
             if (Build.VERSION.SDK_INT >= 26) chip("▣ PiP") { enterPip() }
+            if (live && queue.size > 1) chip("☰ Kanallar") { panel = true }
             chip("⟳ Döndür") { rotate() }
             chip(if (full) "⤢ Küçült" else "⛶ Tam ekran") { if (full) exitFull() else enterFull() }
             chip("↗ Harici") { external() }
@@ -405,22 +466,22 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
             if (controls && !locked && !inPip && err == null) {
                 Box(Modifier.fillMaxSize().background(Color(0x66000000))) {
                     Row(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("←", Modifier.clip(CircleShape).clickable { if (full) exitFull() else onClose() }.padding(horizontal = 14.dp, vertical = 6.dp), color = Color.White, fontSize = 22.sp)
+                        Text("←", Modifier.clip(CircleShape).tvFocus(28.dp).clickable { if (full) exitFull() else onClose() }.padding(horizontal = 14.dp, vertical = 6.dp), color = Color.White, fontSize = 22.sp)
                         Text(cur.title, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, color = Color.White, fontWeight = FontWeight.Bold)
                         AndroidView(factory = { c ->
                             MediaRouteButton(c).also { b -> try { CastButtonFactory.setUpMediaRouteButton(c, b) } catch (e: Throwable) { } }
                         }, modifier = Modifier.size(44.dp))
-                        Text("🔒", Modifier.clip(CircleShape).clickable { locked = true; controls = false }.padding(10.dp), fontSize = 18.sp)
+                        Text("🔒", Modifier.clip(CircleShape).tvFocus(28.dp).clickable { locked = true; controls = false }.padding(10.dp), fontSize = 18.sp)
                     }
                     Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        if (queue.size > 1) Text("⏮", Modifier.clip(CircleShape).clickable { queue.getOrNull(idx - 1)?.let { loadItem(it) } }.padding(10.dp), fontSize = 26.sp, color = if (idx > 0) Color.White else Color.Gray)
-                        if (!live) Text("⏪", Modifier.clip(CircleShape).clickable { seekBy(-seekSec * 1000L); touch++ }.padding(10.dp), fontSize = 26.sp)
-                        Box(Modifier.size(68.dp).clip(CircleShape).background(Color(0x55000000)).clickable { if (active.isPlaying) active.pause() else active.play(); touch++ }, contentAlignment = Alignment.Center) {
+                        if (queue.size > 1) Text("⏮", Modifier.clip(CircleShape).tvFocus(28.dp).clickable { queue.getOrNull(idx - 1)?.let { loadItem(it) } }.padding(10.dp), fontSize = 26.sp, color = if (idx > 0) Color.White else Color.Gray)
+                        if (!live) Text("⏪", Modifier.clip(CircleShape).tvFocus(28.dp).clickable { seekBy(-seekSec * 1000L); touch++ }.padding(10.dp), fontSize = 26.sp)
+                        Box(Modifier.size(68.dp).clip(CircleShape).background(Color(0x55000000)).focusRequester(playFr).tvFocus(34.dp).clickable { if (active.isPlaying) active.pause() else active.play(); touch++ }, contentAlignment = Alignment.Center) {
                             if (buffering) CircularProgressIndicator(color = Violet, modifier = Modifier.size(36.dp))
                             else Text(if (playing) "⏸" else "▶", fontSize = 30.sp, color = Color.White)
                         }
-                        if (!live) Text("⏩", Modifier.clip(CircleShape).clickable { seekBy(seekSec * 1000L); touch++ }.padding(10.dp), fontSize = 26.sp)
-                        if (queue.size > 1) Text("⏭", Modifier.clip(CircleShape).clickable { queue.getOrNull(idx + 1)?.let { loadItem(it) } }.padding(10.dp), fontSize = 26.sp, color = if (idx < queue.lastIndex) Color.White else Color.Gray)
+                        if (!live) Text("⏩", Modifier.clip(CircleShape).tvFocus(28.dp).clickable { seekBy(seekSec * 1000L); touch++ }.padding(10.dp), fontSize = 26.sp)
+                        if (queue.size > 1) Text("⏭", Modifier.clip(CircleShape).tvFocus(28.dp).clickable { queue.getOrNull(idx + 1)?.let { loadItem(it) } }.padding(10.dp), fontSize = 26.sp, color = if (idx < queue.lastIndex) Color.White else Color.Gray)
                     }
                     Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(bottom = 4.dp)) {
                         Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -438,7 +499,7 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
                                 Text(fmtTime(dur), color = Color.White, fontSize = 12.sp)
                             }
                             if (compact) {
-                                Text(if (full) "⤢" else "⛶", Modifier.clip(CircleShape).clickable { enterFull() }.padding(8.dp), fontSize = 20.sp, color = Color.White)
+                                Text(if (full) "⤢" else "⛶", Modifier.clip(CircleShape).tvFocus(28.dp).clickable { enterFull() }.padding(8.dp), fontSize = 20.sp, color = Color.White)
                             }
                         }
                         if (!compact) opts()
@@ -446,9 +507,31 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
                 }
             }
 
+            // Kanal paneli (Hızlı Menü): kumandada ◀ ile açılır
+            if (panel && !inPip) {
+                val pls = rememberLazyListState(initialFirstVisibleItemIndex = (idx - 2).coerceAtLeast(0))
+                Column(Modifier.align(Alignment.CenterStart).fillMaxHeight().widthIn(max = 320.dp).fillMaxWidth(0.45f).background(Color(0xEE07070F)).padding(8.dp)) {
+                    Text("Kanallar", Modifier.padding(8.dp), fontWeight = FontWeight.Bold, color = Color.White)
+                    LazyColumn(state = pls, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        itemsIndexed(queue, key = { _, q -> q.key }) { i, q ->
+                            val sel = q.key == cur.key
+                            Row(
+                                Modifier.fillMaxWidth().then(if (sel) Modifier.focusRequester(panelFr) else Modifier).clip(RoundedCornerShape(10.dp))
+                                    .background(if (sel) Violet.copy(alpha = 0.3f) else Color(0x22FFFFFF)).tvFocus(10.dp)
+                                    .clickable { loadItem(q); panel = false }.padding(10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("${i + 1}", Modifier.width(34.dp), fontSize = 12.sp, color = Color.White.copy(alpha = 0.6f))
+                                Text(q.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 14.sp, color = Color.White)
+                            }
+                        }
+                    }
+                }
+            }
+
             // Kilit düğmesi
             if (locked && !inPip) {
-                Text("🔓", Modifier.align(Alignment.TopStart).padding(12.dp).clip(CircleShape).background(Color(0x66000000)).clickable { locked = false; controls = true; touch++ }.padding(12.dp), fontSize = 20.sp)
+                Text("🔓", Modifier.align(Alignment.TopStart).padding(12.dp).clip(CircleShape).background(Color(0x66000000)).tvFocus(28.dp).clickable { locked = false; controls = true; touch++ }.padding(12.dp), fontSize = 20.sp)
             }
 
             // Tamponlama göstergesi (kontroller gizliyken)
@@ -475,6 +558,7 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
     }
 
     // ---------- Düzen ----------
+    Box(Modifier.fillMaxSize().focusRequester(rootFr).focusable().onPreviewKeyEvent { e -> onKey(e) }) {
     if (full || inPip) {
         videoBox(Modifier.fillMaxSize(), false)
     } else {
@@ -506,7 +590,7 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
                 LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = ls, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     itemsIndexed(queue, key = { _, q -> q.key }) { i, q ->
                         val sel = q.key == cur.key
-                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (sel) Violet.copy(alpha = 0.25f) else CardBg).clickable { loadItem(q) }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (sel) Violet.copy(alpha = 0.25f) else CardBg).tvFocus(28.dp).clickable { loadItem(q) }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(if (sel) "▶" else "${i + 1}", Modifier.width(30.dp), fontSize = 12.sp, color = Color.White.copy(alpha = 0.6f))
                             Text(q.title, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 14.sp)
                         }
@@ -514,6 +598,7 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
                 }
             }
         }
+    }
     }
 
     // ---------- Seçim pencereleri ----------
@@ -575,7 +660,7 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     if (items.isEmpty()) Text("Bu yayında seçenek yok.")
                     items.forEach { o ->
-                        Row(Modifier.fillMaxWidth().clickable { o.act(); dialog = "" }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.fillMaxWidth().tvFocus(28.dp).clickable { o.act(); dialog = "" }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                             RadioButton(o.sel, { o.act(); dialog = "" })
                             Text(o.label)
                         }

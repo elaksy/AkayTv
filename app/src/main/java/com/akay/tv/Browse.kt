@@ -107,7 +107,7 @@ fun ContentScreen(kind: Kind, cat: Catalog, st: AppState, profile: Profile, radi
 private fun SquareBtn(label: String, onClick: () -> Unit) {
     Box(
         Modifier.height(56.dp).widthIn(min = 52.dp).clip(RoundedCornerShape(16.dp)).background(CardBg).border(1.dp, Color(0x22FFFFFF), RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick).padding(horizontal = 10.dp),
+            .tvFocus().clickable(onClick = onClick).padding(horizontal = 10.dp),
         contentAlignment = Alignment.Center
     ) { Text(label, fontSize = 14.sp) }
 }

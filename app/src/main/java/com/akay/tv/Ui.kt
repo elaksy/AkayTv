@@ -158,7 +158,7 @@ fun ProfileGate(st: AppState, onPick: (Profile) -> Unit) {
             Spacer(Modifier.height(28.dp))
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                 st.profiles.forEach { p ->
-                    Column(Modifier.width(92.dp).clip(RoundedCornerShape(16.dp)).clickable { if (p.pin.isEmpty()) onPick(p) else pinFor = p }.padding(6.dp),
+                    Column(Modifier.width(92.dp).clip(RoundedCornerShape(16.dp)).tvFocus().clickable { if (p.pin.isEmpty()) onPick(p) else pinFor = p }.padding(6.dp),
                         horizontalAlignment = Alignment.CenterHorizontally) {
                         Avatar(p.name, 76.dp)
                         Spacer(Modifier.height(8.dp))
@@ -237,6 +237,7 @@ fun MainScreen(st: AppState, profile: Profile, onSwitch: () -> Unit) {
 
     val p = play
     val d = detail
+    BackHandler(enabled = p == null && d == null && tab != 0) { tab = 0 }
     when {
         p != null -> PlayerScreen(p, st, profile.id, api) { play = null }
         d != null -> {

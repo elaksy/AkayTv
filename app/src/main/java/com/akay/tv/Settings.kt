@@ -39,7 +39,7 @@ private val Dim = Color.White.copy(alpha = 0.55f)
 @Composable
 private fun RowBase(title: String, sub: String = "", onClick: (() -> Unit)? = null, trailing: @Composable () -> Unit = {}) {
     Row(
-        Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(vertical = 10.dp),
+        Modifier.fillMaxWidth().then(if (onClick != null) Modifier.tvFocus().clickable(onClick = onClick) else Modifier).padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f).padding(end = 8.dp)) {
@@ -66,7 +66,7 @@ private fun SetChoice(pf: Prefs, key: String, def: Int, title: String, options: 
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 options.forEachIndexed { i, o ->
-                    Row(Modifier.fillMaxWidth().clickable { pf.set(key, i); onChange(i); open = false }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().tvFocus().clickable { pf.set(key, i); onChange(i); open = false }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         RadioButton(i == v, { pf.set(key, i); onChange(i); open = false }); Text(o)
                     }
                 }
@@ -81,9 +81,9 @@ private fun SetStepper(pf: Prefs, key: String, def: Int, min: Int, max: Int, ste
     val v = pf.int(key, def).coerceIn(min, max)
     RowBase(title, sub) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("−", Modifier.clip(CircleShape).background(CardBg).clickable { pf.set(key, (v - step).coerceAtLeast(min)) }.padding(horizontal = 14.dp, vertical = 4.dp), fontSize = 18.sp)
+            Text("−", Modifier.clip(CircleShape).background(CardBg).tvFocus().clickable { pf.set(key, (v - step).coerceAtLeast(min)) }.padding(horizontal = 14.dp, vertical = 4.dp), fontSize = 18.sp)
             Text("$v$unit", Modifier.widthIn(min = 56.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center, fontSize = 14.sp)
-            Text("+", Modifier.clip(CircleShape).background(CardBg).clickable { pf.set(key, (v + step).coerceAtMost(max)) }.padding(horizontal = 14.dp, vertical = 4.dp), fontSize = 18.sp)
+            Text("+", Modifier.clip(CircleShape).background(CardBg).tvFocus().clickable { pf.set(key, (v + step).coerceAtMost(max)) }.padding(horizontal = 14.dp, vertical = 4.dp), fontSize = 18.sp)
         }
     }
 }
@@ -121,7 +121,7 @@ private fun SetLang(pf: Prefs, key: String, def: String, title: String) {
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Langs.forEach { (code, name) ->
-                    Row(Modifier.fillMaxWidth().clickable { pf.set(key, code); open = false }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().tvFocus().clickable { pf.set(key, code); open = false }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         RadioButton(code == cur, { pf.set(key, code); open = false }); Text(name)
                     }
                 }
@@ -201,7 +201,7 @@ fun SettingsScreen(st: AppState, profile: Profile, cat: Catalog?, onSwitch: () -
                 }
             }
             pages.forEach { (h, sub) ->
-                AkayCard(Modifier.clickable { page = h.first }) {
+                AkayCard(Modifier.tvFocus().clickable { page = h.first }) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(h.second, fontSize = 24.sp)
                         Spacer(Modifier.width(14.dp))
@@ -213,7 +213,7 @@ fun SettingsScreen(st: AppState, profile: Profile, cat: Catalog?, onSwitch: () -
         } else {
             val h = pages.first { it.first.first == page }.first
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("←", Modifier.clip(CircleShape).clickable { page = "" }.padding(horizontal = 12.dp, vertical = 6.dp), fontSize = 22.sp)
+                Text("←", Modifier.clip(CircleShape).tvFocus().clickable { page = "" }.padding(horizontal = 12.dp, vertical = 6.dp), fontSize = 22.sp)
                 Text("${h.second}  ${h.third}", fontSize = 20.sp, fontWeight = FontWeight.Bold)
             }
         }
@@ -229,8 +229,8 @@ fun SettingsScreen(st: AppState, profile: Profile, cat: Catalog?, onSwitch: () -
                                 Text(a.name)
                                 Text((if (a.type == "xtream") "Xtream • bitiş ${fmtExp(st.expiry[a.id].orEmpty())}" else if (a.type == "builtin") "Hazır arşiv" else "M3U") + (pings[a.id]?.let { " • $it" } ?: ""), fontSize = 12.sp, color = Dim)
                             }
-                            Text("▲", Modifier.clickable { st.moveAccount(a.id, -1) }.padding(8.dp), color = if (i > 0) Color.White else Color.DarkGray)
-                            Text("▼", Modifier.clickable { st.moveAccount(a.id, 1) }.padding(8.dp), color = if (i < st.accounts.lastIndex) Color.White else Color.DarkGray)
+                            Text("▲", Modifier.tvFocus().clickable { st.moveAccount(a.id, -1) }.padding(8.dp), color = if (i > 0) Color.White else Color.DarkGray)
+                            Text("▼", Modifier.tvFocus().clickable { st.moveAccount(a.id, 1) }.padding(8.dp), color = if (i < st.accounts.lastIndex) Color.White else Color.DarkGray)
                             TextButton(onClick = { confirm = "“${a.name}” silinsin mi?" to { st.removeAccount(a.id) } }) { Text("Sil") }
                         }
                     }
@@ -269,7 +269,7 @@ fun SettingsScreen(st: AppState, profile: Profile, cat: Catalog?, onSwitch: () -
                 Group("🎨 Renk teması") {
                     Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Accents.forEachIndexed { i, a ->
-                            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { pf.set("accent", i); Theme.idx = i }) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.tvFocus().clickable { pf.set("accent", i); Theme.idx = i }) {
                                 Box(Modifier.size(52.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(a.a, a.b)))
                                     .then(if (Theme.idx == i) Modifier.border(3.dp, Color.White, CircleShape) else Modifier))
                                 Text(a.name, fontSize = 11.sp, color = if (Theme.idx == i) Color.White else Dim)
@@ -338,6 +338,11 @@ fun SettingsScreen(st: AppState, profile: Profile, cat: Catalog?, onSwitch: () -
                     SetSwitch(pf, "resume", true, "Kaldığın yerden devam et")
                     SetSwitch(pf, "autoNext", true, "Sonraki bölümü otomatik oynat")
                     SetSwitch(pf, "external", false, "Harici oynatıcı kullan", "Yayınlar VLC, MX Player vb. uygulamada açılır")
+                }
+                Group("🎮 Kumanda tuşları") {
+                    Text("Yön tuşları: odağı hareket ettirir • Tamam: seç / kontrolleri aç\n" +
+                        "Oynatıcıda (kontroller gizliyken): ◀ ▶ sar (canlıda ◀ kanal listesi) • ▲ ▼ kanal değiştir • Tamam: kontroller\n" +
+                        "Canlı yayında rakam tuşları: kanal numarasına git • CH+/CH−: kanal • ⏯ ⏩ ⏪: medya tuşları • Menü: kanal paneli • Geri: kapat", fontSize = 12.sp, color = Dim)
                 }
                 Group("⚙ Gelişmiş") {
                     SetSwitch(pf, "fallback", true, "Decoder yedekleme", "Donanım çözücü başarısız olursa yazılım çözücüyü dene")
