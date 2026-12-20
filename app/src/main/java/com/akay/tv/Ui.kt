@@ -1,4 +1,4 @@
-package com.akis.tv
+package com.akay.tv
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.*

@@ -1,4 +1,4 @@
-# AkışTV – kişisel IPTV / medya oynatıcı (Android, Kotlin + Compose)
+# AkayTV – kişisel IPTV / medya oynatıcı (Android, Kotlin + Compose)
 
 Kendi liste(ler)ini oynatan bir istemcidir. İçerik/kanal/film **içermez**; yalnızca senin sahip olduğun
 Xtream hesabı veya M3U listesiyle çalışır.
@@ -28,4 +28,4 @@ Xtream hesabı veya M3U listesiyle çalışır.
 ## GitHub'da APK üretme
 1. Yeni bir GitHub deposu aç, bu klasörün içeriğini yükle (`.github` klasörü dahil).
 2. Repo > **Actions** sekmesi > "APK derle" > **Run workflow** (push ile de otomatik çalışır).
-3. İş bitince çalıştırmanın sayfasında **Artifacts > AkisTV-debug-apk** dosyasını indir, zip'ten çıkan APK'yı telefona kur.
+3. İş bitince çalıştırmanın sayfasında **Artifacts > AkayTV-debug-apk** dosyasını indir, zip'ten çıkan APK'yı telefona kur.

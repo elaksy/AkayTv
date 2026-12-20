@@ -4,10 +4,10 @@ plugins {
 }
 
 android {
-    namespace = "com.akis.tv"
+    namespace = "com.akay.tv"
     compileSdk = 34
     defaultConfig {
-        applicationId = "com.akis.tv"
+        applicationId = "com.akay.tv"
         minSdk = 23
         targetSdk = 34
         versionCode = 1

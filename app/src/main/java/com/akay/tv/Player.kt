@@ -1,4 +1,4 @@
-package com.akis.tv
+package com.akay.tv
 
 import android.view.ViewGroup
 import androidx.activity.compose.BackHandler

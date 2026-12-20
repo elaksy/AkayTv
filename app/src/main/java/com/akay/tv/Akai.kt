@@ -1,4 +1,4 @@
-package com.akis.tv
+package com.akay.tv
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable

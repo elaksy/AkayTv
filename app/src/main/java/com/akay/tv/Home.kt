@@ -1,4 +1,4 @@
-package com.akis.tv
+package com.akay.tv
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
