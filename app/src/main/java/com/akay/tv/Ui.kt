@@ -119,6 +119,10 @@ fun Onboarding(st: AppState, onSkip: () -> Unit, onDone: (Profile) -> Unit) {
                 }
             }
             Spacer(Modifier.height(6.dp))
+            GhostButton("🇹🇷  Türkiye ulusal kanalları (hazır)", Modifier.fillMaxWidth()) { st.addPreset(PresetTr); st.setExpiry(PRESET_TR_ID, ""); onDone(st.profiles.first()) }
+            Spacer(Modifier.height(6.dp))
+            GhostButton("🎬  Telifsiz film arşivi (hazır)", Modifier.fillMaxWidth()) { st.addPreset(PresetOpen); onDone(st.profiles.first()) }
+            Spacer(Modifier.height(6.dp))
             TextButton(onClick = onSkip, Modifier.fillMaxWidth()) { Text("Şimdilik atla  →") }
         }
     }

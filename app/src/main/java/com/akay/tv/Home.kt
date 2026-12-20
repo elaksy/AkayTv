@@ -53,12 +53,11 @@ fun HomeScreen(st: AppState, profile: Profile, cat: Catalog, account: Account?, 
         if (featured.isNotEmpty() && pf.bool("showHero", true)) item { Hero(featured, onOpen) }
         if (pf.bool("showShortcuts", true)) item {
             Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                listOf(Triple("📺", "Canlı TV", 1), Triple("🎬", "Filmler", 2), Triple("🎞", "Diziler", 3), Triple("📻", "Radyo", 4)).forEach { (ic, lb, idx) ->
+                listOf(Triple(Ic.LIVE, "Canlı TV", 1), Triple(Ic.MOVIE, "Filmler", 2), Triple(Ic.SERIES, "Diziler", 3), Triple(Ic.RADIO, "Radyo", 4)).forEach { (ic, lb, idx) ->
                     Column(
-                        Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(CardBg).border(1.dp, Color(0x14FFFFFF), RoundedCornerShape(16.dp))
-                            .clickable { onNav(idx) }.padding(vertical = 14.dp),
+                        Modifier.weight(1f).frame(16.dp).clickable { onNav(idx) }.padding(vertical = 14.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
-                    ) { Text(ic, fontSize = 24.sp); Spacer(Modifier.height(4.dp)); Text(lb, fontSize = 12.sp) }
+                    ) { NeonIcon(ic, pf.int("iconSet", 0), 30.dp); Spacer(Modifier.height(6.dp)); Text(lb, fontSize = 12.sp) }
                 }
             }
         }
@@ -135,8 +134,7 @@ fun Shelf(title: String, list: List<Item>, onOpen: (Item) -> Unit) {
 @Composable
 fun ChannelTile(item: Item, onClick: () -> Unit) {
     Column(
-        Modifier.width(96.dp).clip(RoundedCornerShape(16.dp)).background(CardBg).border(1.dp, Color(0x14FFFFFF), RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick).padding(10.dp),
+        Modifier.width(96.dp).frame(16.dp).clickable(onClick = onClick).padding(10.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         AsyncImage(item.image.ifEmpty { null }, null, Modifier.size(56.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF23253B)), contentScale = ContentScale.Fit)
@@ -148,13 +146,12 @@ fun ChannelTile(item: Item, onClick: () -> Unit) {
 @Composable
 fun PosterCard(item: Item, onClick: () -> Unit) {
     val pf = LocalPrefs.current
-    Column(Modifier.width(pf.int("posterW", 116).dp).clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick)) {
-        Box {
-            AsyncImage(item.image.ifEmpty { null }, null, Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(14.dp)).background(Color(0xFF23253B)), contentScale = ContentScale.Crop)
-            val r = item.rating.toDoubleOrNull()
-            if (r != null && r > 0 && pf.bool("showRating", true)) Text("★ %.1f".format(r), Modifier.align(Alignment.TopEnd).padding(6.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xCC07070F)).padding(horizontal = 6.dp, vertical = 2.dp),
-                fontSize = 11.sp, color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.Bold)
-        }
-        Text(item.title, Modifier.padding(top = 6.dp, start = 2.dp, end = 2.dp), maxLines = 2, overflow = TextOverflow.Ellipsis, fontSize = 12.sp)
+    Box(Modifier.width(pf.int("posterW", 116).dp).aspectRatio(2f / 3f).frame(18.dp).clickable(onClick = onClick)) {
+        AsyncImage(item.image.ifEmpty { null }, null, Modifier.fillMaxSize().background(Color(0xFF23253B)), contentScale = ContentScale.Crop)
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.55f to Color.Transparent, 1f to Color(0xEE07070F))))
+        val r = item.rating.toDoubleOrNull()
+        if (r != null && r > 0 && pf.bool("showRating", true)) Text("★ %.1f".format(r), Modifier.align(Alignment.TopEnd).padding(6.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xCC07070F)).padding(horizontal = 6.dp, vertical = 2.dp),
+            fontSize = 11.sp, color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.Bold)
+        Text(item.title, Modifier.align(Alignment.BottomStart).padding(8.dp), maxLines = 2, overflow = TextOverflow.Ellipsis, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
     }
 }

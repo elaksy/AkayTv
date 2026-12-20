@@ -56,6 +56,10 @@ class AppState(ctx: Context) {
     fun skipSetup() { setupSkipped = true; sp.edit().putBoolean("skipSetup", true).apply() }
 
     fun addAccount(a: Account) { accounts = accounts + a; save("accounts", accounts); setActive(a.id) }
+    fun addPreset(a: Account) {
+        if (accounts.none { it.id == a.id }) { accounts = accounts + a; save("accounts", accounts) }
+        setActive(a.id)
+    }
     fun removeAccount(id: String) {
         accounts = accounts.filterNot { it.id == id }; save("accounts", accounts)
         if (activeAccountId == id) setActive(accounts.firstOrNull()?.id ?: "")

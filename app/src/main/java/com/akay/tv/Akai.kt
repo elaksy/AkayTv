@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -112,6 +113,7 @@ fun AkaiHeader(title: String, profileName: String, onProfile: () -> Unit) {
 @Composable
 fun AkaiBottomBar(selected: Int, onSelect: (Int) -> Unit) {
     val items = listOf("🏠" to "Ana", "📺" to "Canlı", "🎬" to "Film", "🎞" to "Dizi", "📻" to "Radyo", "⚙" to "Ayar")
+    val iconStyle = LocalPrefs.current.int("iconSet", 0)
     val shape = RoundedCornerShape(28.dp)
     Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
         Row(
@@ -127,7 +129,7 @@ fun AkaiBottomBar(selected: Int, onSelect: (Int) -> Unit) {
                         .clickable { onSelect(i) }.padding(vertical = 7.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Text(icon, fontSize = 18.sp)
+                    NeonIcon(i, iconStyle, 24.dp, sel)
                     Text(label, fontSize = 11.sp, color = fg, fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
                 }
             }
@@ -170,11 +172,18 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
 
 @Composable
 fun AkayCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Column(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(CardBg)
-            .border(1.dp, Color(0x14FFFFFF), RoundedCornerShape(18.dp)).padding(16.dp),
-        content = content
-    )
+    Column(modifier.fillMaxWidth().frame(18.dp).padding(16.dp), content = content)
+}
+
+/** Kart çerçevesi: 0 neon, 1 cam, 2 düz (Ayarlar › Görünüm). */
+@Composable
+fun Modifier.frame(radius: androidx.compose.ui.unit.Dp = 16.dp): Modifier {
+    val sh = RoundedCornerShape(radius)
+    return when (LocalPrefs.current.int("cardStyle", 0)) {
+        0 -> this.shadow(10.dp, sh, ambientColor = Violet, spotColor = Pink).clip(sh).background(CardBg).border(1.2.dp, AkaiGradient, sh)
+        1 -> this.clip(sh).background(Color(0x1AFFFFFF)).border(1.dp, Color(0x33FFFFFF), sh)
+        else -> this.clip(sh).background(CardBg)
+    }
 }
 
 fun fmtExp(s: String): String = s.toLongOrNull()?.let {
