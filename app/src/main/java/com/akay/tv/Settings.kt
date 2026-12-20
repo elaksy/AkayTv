@@ -1,15 +1,19 @@
 package com.akay.tv
 
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -17,18 +21,142 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.imageLoader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import java.util.UUID
 
+// ---------- Ayar satırları ----------
+private val Dim = Color.White.copy(alpha = 0.55f)
+
 @Composable
-fun SettingsScreen(st: AppState, profile: Profile, onSwitch: () -> Unit, onReload: () -> Unit) {
+private fun RowBase(title: String, sub: String = "", onClick: (() -> Unit)? = null, trailing: @Composable () -> Unit = {}) {
+    Row(
+        Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f).padding(end = 8.dp)) {
+            Text(title, fontSize = 15.sp)
+            if (sub.isNotBlank()) Text(sub, fontSize = 12.sp, color = Dim)
+        }
+        trailing()
+    }
+}
+
+@Composable
+private fun SetSwitch(pf: Prefs, key: String, def: Boolean, title: String, sub: String = "") {
+    val v = pf.bool(key, def)
+    RowBase(title, sub, { pf.set(key, !v) }) { Switch(v, { pf.set(key, it) }) }
+}
+
+@Composable
+private fun SetChoice(pf: Prefs, key: String, def: Int, title: String, options: List<String>, sub: String = "", onChange: (Int) -> Unit = {}) {
+    var open by remember { mutableStateOf(false) }
+    val v = pf.int(key, def).coerceIn(0, options.lastIndex)
+    RowBase(title, sub, { open = true }) { Text(options[v], color = Violet, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
+    if (open) AlertDialog(
+        onDismissRequest = { open = false }, title = { Text(title) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                options.forEachIndexed { i, o ->
+                    Row(Modifier.fillMaxWidth().clickable { pf.set(key, i); onChange(i); open = false }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(i == v, { pf.set(key, i); onChange(i); open = false }); Text(o)
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { open = false }) { Text("Kapat") } }
+    )
+}
+
+@Composable
+private fun SetStepper(pf: Prefs, key: String, def: Int, min: Int, max: Int, step: Int, title: String, unit: String = "", sub: String = "") {
+    val v = pf.int(key, def).coerceIn(min, max)
+    RowBase(title, sub) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("−", Modifier.clip(CircleShape).background(CardBg).clickable { pf.set(key, (v - step).coerceAtLeast(min)) }.padding(horizontal = 14.dp, vertical = 4.dp), fontSize = 18.sp)
+            Text("$v$unit", Modifier.widthIn(min = 56.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center, fontSize = 14.sp)
+            Text("+", Modifier.clip(CircleShape).background(CardBg).clickable { pf.set(key, (v + step).coerceAtMost(max)) }.padding(horizontal = 14.dp, vertical = 4.dp), fontSize = 18.sp)
+        }
+    }
+}
+
+@Composable
+private fun SetText(pf: Prefs, key: String, title: String, hint: String = "") {
+    var t by remember(key) { mutableStateOf(pf.str(key)) }
+    OutlinedTextField(t, { t = it; pf.set(key, it) }, Modifier.fillMaxWidth().padding(vertical = 4.dp), singleLine = true, label = { Text(title) }, placeholder = { Text(hint) }, shape = RoundedCornerShape(12.dp))
+}
+
+@Composable
+private fun SetAction(title: String, sub: String = "", danger: Boolean = false, onClick: () -> Unit) {
+    RowBase(title, sub, onClick) { Text("›", fontSize = 20.sp, color = if (danger) MaterialTheme.colorScheme.error else Dim) }
+}
+
+@Composable
+private fun Group(title: String, content: @Composable ColumnScope.() -> Unit) {
+    AkayCard {
+        SectionTitle(title)
+        Spacer(Modifier.height(2.dp))
+        content()
+    }
+}
+
+private val Langs = listOf("" to "Otomatik", "tr" to "Türkçe", "en" to "İngilizce", "de" to "Almanca", "fr" to "Fransızca", "ar" to "Arapça", "ru" to "Rusça")
+
+@Composable
+private fun SetLang(pf: Prefs, key: String, def: String, title: String) {
+    val cur = pf.str(key, def)
+    val idx = Langs.indexOfFirst { it.first == cur }.coerceAtLeast(0)
+    var open by remember { mutableStateOf(false) }
+    RowBase(title, "", { open = true }) { Text(Langs[idx].second, color = Violet, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
+    if (open) AlertDialog(
+        onDismissRequest = { open = false }, title = { Text(title) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Langs.forEach { (code, name) ->
+                    Row(Modifier.fillMaxWidth().clickable { pf.set(key, code); open = false }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(code == cur, { pf.set(key, code); open = false }); Text(name)
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { open = false }) { Text("Kapat") } }
+    )
+}
+
+private suspend fun ping(url: String): String = withContext(Dispatchers.IO) {
+    try {
+        val u = URL(url.removePrefix("file:").let { if (url.startsWith("http")) url else "http://$it" })
+        val t0 = System.currentTimeMillis()
+        val c = u.openConnection() as HttpURLConnection
+        c.connectTimeout = 5000; c.readTimeout = 5000; c.requestMethod = "HEAD"
+        c.responseCode
+        c.disconnect()
+        "${System.currentTimeMillis() - t0} ms"
+    } catch (e: Exception) { "ulaşılamadı" }
+}
+
+@Composable
+fun SettingsScreen(st: AppState, profile: Profile, cat: Catalog?, onSwitch: () -> Unit, onReload: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
+    val pf = st.prefs
+    var page by rememberSaveable { mutableStateOf("") }
     var addAcc by remember { mutableStateOf(false) }
     var addProf by remember { mutableStateOf(false) }
     var tmdb by remember(st.tmdbKey) { mutableStateOf(st.tmdbKey) }
+    var confirm by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
+    val pings = remember { mutableStateMapOf<String, String>() }
+    var catKind by rememberSaveable { mutableStateOf("LIVE") }
+
+    BackHandler(page.isNotEmpty()) { page = "" }
 
     val exportL = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) try {
@@ -44,78 +172,259 @@ fun SettingsScreen(st: AppState, profile: Profile, onSwitch: () -> Unit, onReloa
         } catch (e: Exception) { Toast.makeText(ctx, "Geçersiz yedek: ${e.message}", Toast.LENGTH_LONG).show() }
     }
 
+    fun pingAll() { st.accounts.forEach { a -> scope.launch { pings[a.id] = "…"; pings[a.id] = ping(if (a.type == "xtream") a.server else a.url) } } }
+    LaunchedEffect(page) { if (page == "acc" && pf.bool("autoPing", true)) pingAll() }
+
+    val pages = listOf(
+        Triple("acc", "📡", "Hesap yönetimi") to "Listeler, profiller, ping ölçümü, sıralama",
+        Triple("look", "🎨", "Görünüm ve tema") to "Renk teması, yazı boyutu, açılış sekmesi, poster boyutu",
+        Triple("home", "🏠", "Ana sayfa") to "Bölümleri göster / gizle",
+        Triple("live", "📺", "Canlı TV") to "Sıralama, EPG, logolar, yeniden bağlanma",
+        Triple("play", "▶", "Oynatıcı") to "Oran, hız, jestler, tampon, PiP, harici oynatıcı",
+        Triple("subs", "💬", "Altyazı ve ses") to "Dil, boyut, renk, otomatik altyazı",
+        Triple("content", "🗂", "İçerik ve kategoriler") to "Kategori gizleme, yetişkin içerik filtresi",
+        Triple("data", "☁", "Yedekleme ve veri") to "Yedek, otomatik yedek, önbellek, temizlik, sıfırlama",
+        Triple("about", "ℹ", "Hakkında") to "Sürüm, gizlilik ve yasal bilgiler"
+    )
+
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        // Profil kartı
-        AkayCard {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Avatar(profile.name, 56.dp)
-                Spacer(Modifier.width(14.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(profile.name, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                    Text(if (profile.kids) "Çocuk profili" else "Standart profil", fontSize = 13.sp, color = Color.White.copy(alpha = 0.6f))
-                }
-                GhostButton("Değiştir") { onSwitch() }
-            }
-        }
-
-        AkayCard {
-            SectionTitle("📡 Listelerim")
-            Spacer(Modifier.height(8.dp))
-            st.accounts.forEach { a ->
-                val active = a.id == st.activeAccountId || (st.activeAccountId.isEmpty() && a == st.accounts.first())
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    RadioButton(active, { st.setActive(a.id) })
+        if (page.isEmpty()) {
+            AkayCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Avatar(profile.name, 56.dp)
+                    Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(a.name)
-                        Text(if (a.type == "xtream") "Xtream • bitiş ${fmtExp(st.expiry[a.id].orEmpty())}" else "M3U", fontSize = 12.sp, color = Color.White.copy(alpha = 0.55f))
+                        Text(profile.name, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Text(if (profile.kids) "Çocuk profili" else "Standart profil", fontSize = 13.sp, color = Dim)
                     }
-                    TextButton(onClick = { st.removeAccount(a.id) }) { Text("Sil") }
+                    GhostButton("Değiştir") { onSwitch() }
                 }
             }
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                GradButton("+ Liste ekle") { addAcc = true }
-                GhostButton("↻ Yenile") { onReload() }
-            }
-        }
-
-        AkayCard {
-            SectionTitle("👥 Profiller")
-            Spacer(Modifier.height(8.dp))
-            st.profiles.forEach { p ->
-                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Avatar(p.name, 34.dp)
-                    Spacer(Modifier.width(10.dp))
-                    Text("${p.name}${if (p.kids) " 🧒" else ""}${if (p.pin.isNotEmpty()) " 🔒" else ""}", Modifier.weight(1f))
-                    if (p.id != profile.id) TextButton(onClick = { st.removeProfile(p.id) }) { Text("Sil") }
+            pages.forEach { (h, sub) ->
+                AkayCard(Modifier.clickable { page = h.first }) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(h.second, fontSize = 24.sp)
+                        Spacer(Modifier.width(14.dp))
+                        Column(Modifier.weight(1f)) { Text(h.third, fontSize = 16.sp, fontWeight = FontWeight.SemiBold); Text(sub, fontSize = 12.sp, color = Dim) }
+                        Text("›", fontSize = 22.sp, color = Dim)
+                    }
                 }
             }
-            Spacer(Modifier.height(8.dp))
-            GhostButton("+ Profil ekle") { addProf = true }
-        }
-
-        AkayCard {
-            SectionTitle("🎬 TMDB (afiş, özet, oyuncular)")
-            Spacer(Modifier.height(8.dp))
-            OutlinedTextField(tmdb, { tmdb = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("TMDB API anahtarı (ücretsiz)") }, shape = RoundedCornerShape(12.dp))
-            Spacer(Modifier.height(10.dp))
-            GradButton("Kaydet") { st.setTmdb(tmdb); Toast.makeText(ctx, "Kaydedildi", Toast.LENGTH_SHORT).show() }
-        }
-
-        AkayCard {
-            SectionTitle("☁ Yedekleme")
-            Spacer(Modifier.height(4.dp))
-            Text("Listeler, profiller, favoriler ve izleme ilerlemesi tek dosyaya yedeklenir.", fontSize = 13.sp, color = Color.White.copy(alpha = 0.6f))
-            Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                GradButton("Yedekle") { exportL.launch("akaytv-yedek.json") }
-                GhostButton("Geri yükle") { importL.launch(arrayOf("application/json", "*/*")) }
+        } else {
+            val h = pages.first { it.first.first == page }.first
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("←", Modifier.clip(CircleShape).clickable { page = "" }.padding(horizontal = 12.dp, vertical = 6.dp), fontSize = 22.sp)
+                Text("${h.second}  ${h.third}", fontSize = 20.sp, fontWeight = FontWeight.Bold)
             }
         }
 
-        Text("AkayTV 1.0", Modifier.fillMaxWidth(), color = Color.White.copy(alpha = 0.35f), fontSize = 12.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        when (page) {
+            "acc" -> {
+                Group("📡 Listelerim") {
+                    st.accounts.forEachIndexed { i, a ->
+                        val active = a.id == st.activeAccountId || (st.activeAccountId.isEmpty() && a == st.accounts.first())
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(active, { st.setActive(a.id) })
+                            Column(Modifier.weight(1f)) {
+                                Text(a.name)
+                                Text((if (a.type == "xtream") "Xtream • bitiş ${fmtExp(st.expiry[a.id].orEmpty())}" else "M3U") + (pings[a.id]?.let { " • $it" } ?: ""), fontSize = 12.sp, color = Dim)
+                            }
+                            Text("▲", Modifier.clickable { st.moveAccount(a.id, -1) }.padding(8.dp), color = if (i > 0) Color.White else Color.DarkGray)
+                            Text("▼", Modifier.clickable { st.moveAccount(a.id, 1) }.padding(8.dp), color = if (i < st.accounts.lastIndex) Color.White else Color.DarkGray)
+                            TextButton(onClick = { confirm = "“${a.name}” silinsin mi?" to { st.removeAccount(a.id) } }) { Text("Sil") }
+                        }
+                    }
+                    if (st.accounts.isEmpty()) Text("Henüz liste eklenmedi.", color = Dim, fontSize = 13.sp)
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        GradButton("+ Liste ekle") { addAcc = true }
+                        GhostButton("↻ Yenile") { onReload() }
+                        GhostButton("📶 Ping") { pingAll() }
+                    }
+                    SetSwitch(pf, "autoPing", true, "Otomatik ping ölçümü", "Bu sayfa açılınca sunucu yanıt süresi ölçülür")
+                }
+                Group("👥 Profiller") {
+                    st.profiles.forEach { p ->
+                        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Avatar(p.name, 34.dp)
+                            Spacer(Modifier.width(10.dp))
+                            Text("${p.name}${if (p.kids) " 🧒" else ""}${if (p.pin.isNotEmpty()) " 🔒" else ""}", Modifier.weight(1f))
+                            if (p.id != profile.id) TextButton(onClick = { confirm = "“${p.name}” profili silinsin mi?" to { st.removeProfile(p.id) } }) { Text("Sil") }
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    GhostButton("+ Profil ekle") { addProf = true }
+                }
+                Group("🎬 TMDB (afiş, özet, oyuncular)") {
+                    OutlinedTextField(tmdb, { tmdb = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("TMDB API anahtarı (ücretsiz)") }, shape = RoundedCornerShape(12.dp))
+                    Spacer(Modifier.height(10.dp))
+                    GradButton("Kaydet") { st.setTmdb(tmdb); Toast.makeText(ctx, "Kaydedildi", Toast.LENGTH_SHORT).show() }
+                }
+            }
+            "look" -> {
+                Group("🎨 Renk teması") {
+                    Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Accents.forEachIndexed { i, a ->
+                            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { pf.set("accent", i); Theme.idx = i }) {
+                                Box(Modifier.size(52.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(a.a, a.b)))
+                                    .then(if (Theme.idx == i) Modifier.border(3.dp, Color.White, CircleShape) else Modifier))
+                                Text(a.name, fontSize = 11.sp, color = if (Theme.idx == i) Color.White else Dim)
+                            }
+                        }
+                    }
+                }
+                Group("🔤 Ekran") {
+                    SetStepper(pf, "fontScale", 100, 80, 140, 10, "Yazı boyutu", "%", "Tüm uygulamadaki yazıları büyütür / küçültür")
+                    SetChoice(pf, "startTab", 0, "Açılış sekmesi", listOf("Ana sayfa", "Canlı TV", "Filmler", "Diziler", "Radyo"), "Uygulama açılınca ilk gösterilen bölüm")
+                    SetSwitch(pf, "splashAnim", true, "Açılış animasyonu", "AkayTV logo animasyonunu göster (sonraki açılışta)")
+                }
+                Group("🖼 Posterler ve listeler") {
+                    SetStepper(pf, "posterW", 116, 90, 180, 10, "Poster genişliği", " dp")
+                    SetSwitch(pf, "showRating", true, "Puan rozeti", "Posterlerde ★ puanını göster")
+                    SetSwitch(pf, "gridDefault", true, "Film/Dizi görünümü: ızgara", "Kapalıysa liste görünümü açılır")
+                    SetSwitch(pf, "liveGrid", false, "Canlı TV görünümü: ızgara", "Kapalıysa liste görünümü açılır")
+                    SetChoice(pf, "sortDef", 0, "Varsayılan sıralama", listOf("Liste sırası", "A-Z", "En yeni"))
+                }
+            }
+            "home" -> Group("🏠 Ana sayfa bölümleri") {
+                SetSwitch(pf, "showHero", true, "Öne çıkanlar (slayt)")
+                SetSwitch(pf, "showShortcuts", true, "Kısayol kartları")
+                SetSwitch(pf, "sec_continue", true, "Devam et")
+                SetSwitch(pf, "sec_fav", true, "Favorilerim")
+                SetSwitch(pf, "sec_live", true, "Şimdi canlıda")
+                SetSwitch(pf, "sec_newmovies", true, "Yeni eklenen filmler")
+                SetSwitch(pf, "sec_newseries", true, "Yeni eklenen diziler")
+                SetSwitch(pf, "sec_cats", true, "Kategori rafları")
+                SetSwitch(pf, "showAccountCard", true, "Hesap durumu kartı")
+            }
+            "live" -> {
+                Group("📺 Kanal listesi") {
+                    SetSwitch(pf, "showLogos", true, "Kanal logoları")
+                    SetSwitch(pf, "favFirst", false, "Favoriler önce", "Favori kanallar listenin başında görünür")
+                    SetSwitch(pf, "showEpg", true, "EPG göster", "Oynatıcıda şimdi / sonra program bilgisi")
+                }
+                Group("🔁 Bağlantı") {
+                    SetSwitch(pf, "autoRetry", true, "Yayın kesilirse yeniden bağlan")
+                    SetStepper(pf, "retrySec", 2, 1, 15, 1, "Yeniden deneme süresi", " sn")
+                    SetSwitch(pf, "altChannel", true, "Kanal açılmazsa alternatif öner", "Hata ekranında “Başka kanal” düğmesi")
+                    SetStepper(pf, "hideSec", 4, 2, 15, 1, "Bilgi / kontrol çubuğu süresi", " sn", "Kontroller bu sürede otomatik gizlenir")
+                }
+            }
+            "play" -> {
+                Group("🎞 Görüntü") {
+                    SetChoice(pf, "aspect", 0, "Varsayılan görüntü oranı", listOf("Sığdır", "Doldur", "Yakınlaştır", "16:9", "4:3"))
+                    SetChoice(pf, "speed", 100, "Varsayılan hız", listOf("0.5x", "0.75x", "1x", "1.25x", "1.5x", "2x"), onChange = { })
+                    SetSwitch(pf, "autoFs", false, "Otomatik tam ekran", "Oynatma başlayınca yatay tam ekrana geç")
+                    SetSwitch(pf, "pip", true, "Pencere içinde pencere (PiP)", "Uygulamadan çıkınca video küçük pencerede devam eder")
+                    SetSwitch(pf, "keepOn", true, "Ekranı açık tut")
+                }
+                Group("👆 Jestler ve atlama") {
+                    SetSwitch(pf, "gestures", true, "Kaydırma jestleri", "Sol yarı: parlaklık • sağ yarı: ses")
+                    SetSwitch(pf, "dblTap", true, "Çift dokunarak ileri/geri sar", "Canlı yayında çift dokunma oynat/duraklat")
+                    SetStepper(pf, "seekSec", 10, 5, 60, 5, "Atlama süresi", " sn")
+                }
+                Group("▶ Oynatma") {
+                    SetSwitch(pf, "resume", true, "Kaldığın yerden devam et")
+                    SetSwitch(pf, "autoNext", true, "Sonraki bölümü otomatik oynat")
+                    SetSwitch(pf, "external", false, "Harici oynatıcı kullan", "Yayınlar VLC, MX Player vb. uygulamada açılır")
+                }
+                Group("⚙ Gelişmiş") {
+                    SetSwitch(pf, "fallback", true, "Decoder yedekleme", "Donanım çözücü başarısız olursa yazılım çözücüyü dene")
+                    SetStepper(pf, "bufferSec", 50, 15, 120, 5, "Tampon süresi", " sn", "Yüksek değer daha akıcı, ama daha fazla veri kullanır")
+                    SetStepper(pf, "connTimeout", 15, 5, 60, 5, "Bağlantı zaman aşımı", " sn")
+                    SetText(pf, "ua", "User-Agent (isteğe bağlı)", "boş = varsayılan")
+                    Text("Tampon, zaman aşımı ve User-Agent değişiklikleri bir sonraki yayında geçerli olur.", fontSize = 12.sp, color = Dim)
+                }
+            }
+            "subs" -> {
+                Group("💬 Altyazı") {
+                    SetSwitch(pf, "subOn", false, "Altyazıyı varsayılan aç")
+                    SetSwitch(pf, "subOnMute", false, "Sessize alınca otomatik altyazı", "Cihaz sesi 0 iken altyazı açılır")
+                    SetLang(pf, "subLang", "tr", "Tercih edilen altyazı dili")
+                    SetStepper(pf, "subSize", 100, 60, 200, 10, "Altyazı boyutu", "%")
+                    SetChoice(pf, "subColor", 0, "Altyazı rengi", listOf("Beyaz", "Sarı"))
+                    SetSwitch(pf, "subBg", true, "Altyazı arka planı")
+                }
+                Group("🔊 Ses") { SetLang(pf, "audioLang", "tr", "Tercih edilen ses dili") }
+            }
+            "content" -> {
+                Group("🔞 Filtre") {
+                    SetSwitch(pf, "hideAdult", false, "Yetişkin içeriğini gizle", "Çocuk profillerinde zaten her zaman açıktır")
+                }
+                Group("🗂 Kategorileri gizle") {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("LIVE" to "Canlı", "MOVIE" to "Film", "SERIES" to "Dizi").forEach { (k, n) -> FilterChip(catKind == k, { catKind = k }, { Text(n) }) }
+                    }
+                    val kind = Kind.valueOf(catKind)
+                    val key = "hid_$catKind"
+                    val hidden = pf.csv(key)
+                    val list = cat?.cats?.get(kind).orEmpty()
+                    if (cat == null) Text("Önce bir liste ekleyip yüklenmesini bekle.", color = Dim, fontSize = 13.sp)
+                    else {
+                        Text("${list.size} görünür kategori • ${hidden.size} gizli", fontSize = 12.sp, color = Dim)
+                        if (hidden.isNotEmpty()) GhostButton("Gizlenenleri sıfırla") { pf.set(key, "") }
+                    }
+                    HiddenCats(pf, key, hidden, list, catKind)
+                }
+            }
+            "data" -> {
+                Group("☁ Yedekleme") {
+                    Text("Listeler, profiller, favoriler ve izleme ilerlemesi tek dosyaya yedeklenir.", fontSize = 13.sp, color = Dim)
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        GradButton("Yedekle") { exportL.launch("akaytv-yedek.json") }
+                        GhostButton("Geri yükle") { importL.launch(arrayOf("application/json", "*/*")) }
+                    }
+                    SetSwitch(pf, "autoBackup", false, "Haftalık otomatik yedek", "Uygulama açıldığında 7 günde bir cihaza yedek alır")
+                    val last = pf.str("lastBackup", "0").toLongOrNull() ?: 0L
+                    if (last > 0) {
+                        Text("Son otomatik yedek: " + SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault()).format(Date(last)), fontSize = 12.sp, color = Dim)
+                        GhostButton("Otomatik yedeği geri yükle") {
+                            confirm = "Son otomatik yedek geri yüklensin mi?" to {
+                                try { st.importJson(File(ctx.filesDir, "auto-backup.json").readText()); onReload() } catch (e: Exception) { Toast.makeText(ctx, "Yedek okunamadı", Toast.LENGTH_SHORT).show() }
+                            }
+                        }
+                    }
+                }
+                Group("🖼 Önbellek") {
+                    SetChoice(pf, "cacheIdx", 1, "Görsel önbellek boyutu", listOf("100 MB", "250 MB", "500 MB", "1 GB"), "Değişiklik uygulama yeniden açılınca geçerli olur")
+                    SetAction("Görsel önbelleğini temizle") {
+                        ctx.imageLoader.diskCache?.clear(); ctx.imageLoader.memoryCache?.clear()
+                        Toast.makeText(ctx, "Önbellek temizlendi", Toast.LENGTH_SHORT).show()
+                    }
+                }
+                Group("🧹 Temizlik") {
+                    SetAction("İzleme geçmişini temizle", "“Devam et” bölümü boşalır") { confirm = "İzleme geçmişi silinsin mi?" to { st.clearRecents(profile.id) } }
+                    SetAction("İzleme ilerlemelerini sıfırla", "Filmlerde / bölümlerde kaldığın yerler silinir") { confirm = "Tüm ilerlemeler silinsin mi?" to { st.clearProgress() } }
+                    SetAction("Favorileri temizle", "Bu profilin favorileri silinir", true) { confirm = "Favoriler silinsin mi?" to { st.clearFavs(profile.id) } }
+                    SetAction("Tüm ayarları varsayılana döndür", "Listeler ve profiller silinmez", true) {
+                        confirm = "Tüm ayarlar sıfırlansın mı?" to { pf.resetAll(); Theme.idx = 0 }
+                    }
+                }
+            }
+            "about" -> {
+                Group("ℹ AkayTV") {
+                    Text("Sürüm 1.0", fontSize = 15.sp)
+                    Text("Oynatıcı: Media3 ExoPlayer 1.4.1 (HLS, MP4, TS, altyazı, Chromecast)", fontSize = 12.sp, color = Dim)
+                    Spacer(Modifier.height(8.dp))
+                    Text("AkayTV bir medya oynatıcıdır; kendi içerik sağlamaz. Yalnızca senin eklediğin liste ve bağlantıları oynatır. İçeriklerin yasal kullanımı sana aittir.", fontSize = 13.sp, color = Dim)
+                }
+                Group("🔒 Gizlilik") {
+                    Text("Listelerin, profillerin, favorilerin ve ayarların yalnızca bu cihazda saklanır. Hiçbir veri bir sunucuya gönderilmez. TMDB anahtarı girersen yalnızca film/dizi adı TMDB’ye sorulur.", fontSize = 13.sp, color = Dim)
+                }
+            }
+        }
+
+        if (page.isEmpty()) Text("AkayTV 1.0", Modifier.fillMaxWidth(), color = Color.White.copy(alpha = 0.35f), fontSize = 12.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 
+    confirm?.let { (msg, act) ->
+        AlertDialog(
+            onDismissRequest = { confirm = null }, title = { Text("Emin misin?") }, text = { Text(msg) },
+            confirmButton = { TextButton(onClick = { act(); confirm = null }) { Text("Evet") } },
+            dismissButton = { TextButton(onClick = { confirm = null }) { Text("Vazgeç") } }
+        )
+    }
     if (addAcc) AddAccountDialog(onDismiss = { addAcc = false }) { acc, done ->
         scope.launch {
             try {
@@ -125,6 +434,14 @@ fun SettingsScreen(st: AppState, profile: Profile, onSwitch: () -> Unit, onReloa
         }
     }
     if (addProf) AddProfileDialog(onDismiss = { addProf = false }) { n, pin, kids -> st.addProfile(n, pin, kids); addProf = false }
+}
+
+@Composable
+private fun HiddenCats(pf: Prefs, key: String, hidden: Set<String>, list: List<Cat>, kindKey: String) {
+    // gizlenenler listeden çıkarıldığı için görünür listeyle birlikte kimlik olarak gösterilir
+    list.take(300).forEach { c ->
+        RowBase(c.name, "", { pf.toggleCsv(key, c.id) }) { Switch(c.id !in hidden, { pf.toggleCsv(key, c.id) }) }
+    }
 }
 
 @Composable

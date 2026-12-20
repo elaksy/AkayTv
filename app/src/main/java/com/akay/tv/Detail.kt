@@ -19,7 +19,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 @Composable
-fun DetailScreen(item: Item, st: AppState, profile: Profile, api: XtreamApi?, onBack: () -> Unit, onPlay: (url: String, title: String, key: String) -> Unit) {
+fun DetailScreen(item: Item, st: AppState, profile: Profile, api: XtreamApi?, onBack: () -> Unit, onPlay: (url: String, title: String, key: String, queue: List<QItem>) -> Unit) {
     var info by remember { mutableStateOf<TmdbInfo?>(null) }
     var eps by remember { mutableStateOf<List<Episode>>(emptyList()) }
     var season by remember { mutableIntStateOf(1) }
@@ -55,7 +55,7 @@ fun DetailScreen(item: Item, st: AppState, profile: Profile, api: XtreamApi?, on
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (item.kind == Kind.MOVIE) {
                     val pos = st.progressOf(profile.id, item.key)
-                    GradButton(if (pos > 5000) "▶  Kaldığın yerden" else "▶  Oynat", Modifier.weight(1f)) { onPlay(item.url, item.title, item.key) }
+                    GradButton(if (pos > 5000) "▶  Kaldığın yerden" else "▶  Oynat", Modifier.weight(1f)) { onPlay(item.url, item.title, item.key, emptyList()) }
                 }
                 GhostButton(if (fav) "★ Favoride" else "☆ Favori", if (item.kind == Kind.MOVIE) Modifier else Modifier.weight(1f)) { st.toggleFav(profile.id, item) }
             }
@@ -78,7 +78,7 @@ fun DetailScreen(item: Item, st: AppState, profile: Profile, api: XtreamApi?, on
                     val pos = st.progressOf(profile.id, key)
                     Row(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(CardBg)
-                            .clickable { onPlay(e.url, "${item.title} S${e.season}B${e.num}", key) }.padding(10.dp),
+                            .clickable { onPlay(e.url, "${item.title} S${e.season}B${e.num}", key, eps.filter { x -> x.season == season }.map { x -> QItem("${item.title} S${x.season}B${x.num}", x.url, "EP:${x.id}") }) }.padding(10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Box {

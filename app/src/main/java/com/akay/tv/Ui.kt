@@ -187,7 +187,7 @@ fun ProfileGate(st: AppState, onPick: (Profile) -> Unit) {
 @Composable
 fun MainScreen(st: AppState, profile: Profile, onSwitch: () -> Unit) {
     val account = st.accounts.firstOrNull { it.id == st.activeAccountId } ?: st.accounts.firstOrNull()
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var tab by rememberSaveable { mutableIntStateOf(st.prefs.int("startTab", 0).coerceIn(0, 4)) }
     var catalog by remember { mutableStateOf<Catalog?>(null) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -205,11 +205,29 @@ fun MainScreen(st: AppState, profile: Profile, onSwitch: () -> Unit) {
             if (api != null) try { st.setExpiry(account.id, withContext(Dispatchers.IO) { api.login() }) } catch (e: Exception) { }
         }
     }
-    val cat = catalog?.let { if (profile.kids) it.kidsSafe() else it }
+    val hidL = st.prefs.str("hid_LIVE"); val hidM = st.prefs.str("hid_MOVIE"); val hidS = st.prefs.str("hid_SERIES")
+    val hideAdult = st.prefs.bool("hideAdult", false)
+    val cat = remember(catalog, profile.kids, hideAdult, hidL, hidM, hidS) {
+        catalog?.let { c0 ->
+            var c = if (profile.kids || hideAdult) c0.kidsSafe() else c0
+            val hid = mapOf(Kind.LIVE to hidL, Kind.MOVIE to hidM, Kind.SERIES to hidS).mapValues { (_, v) -> v.split(',').filter { it.isNotEmpty() }.toSet() }
+            if (hid.values.any { it.isNotEmpty() }) {
+                c = Catalog(
+                    c.cats.mapValues { (k, l) -> l.filterNot { it.id in hid[k].orEmpty() } },
+                    c.items.mapValues { (k, l) -> l.filterNot { it.catId in hid[k].orEmpty() } }
+                )
+            }
+            c
+        }
+    }
 
-    fun startPlay(item: Item, url: String, title: String, key: String = item.key) {
+    fun startPlay(item: Item, url: String, title: String, key: String = item.key, queue: List<QItem> = emptyList()) {
         st.addRecent(profile.id, item)
-        play = PlayReq(title, url, key, item.kind == Kind.LIVE, if (item.kind == Kind.LIVE && api != null) item.id else null, item.title)
+        val q = if (item.kind == Kind.LIVE && queue.isEmpty()) {
+            cat?.items?.get(Kind.LIVE).orEmpty().filter { it.catId == item.catId }.take(500)
+                .map { QItem(it.title, it.url, it.key, if (api != null) it.id else null) }
+        } else queue
+        play = PlayReq(title, url, key, item.kind == Kind.LIVE, if (item.kind == Kind.LIVE && api != null) item.id else null, item.title, q)
     }
     fun open(item: Item) { if (item.kind == Kind.LIVE) startPlay(item, item.url, item.title) else detail = item }
 
@@ -219,7 +237,7 @@ fun MainScreen(st: AppState, profile: Profile, onSwitch: () -> Unit) {
         p != null -> PlayerScreen(p, st, profile.id, api) { play = null }
         d != null -> {
             BackHandler { detail = null }
-            DetailScreen(d, st, profile, api, { detail = null }) { url, title, key -> startPlay(d, url, title, key) }
+            DetailScreen(d, st, profile, api, { detail = null }) { url, title, key, q -> startPlay(d, url, title, key, q) }
         }
         else -> Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
@@ -259,7 +277,7 @@ fun MainScreen(st: AppState, profile: Profile, onSwitch: () -> Unit) {
                         2 -> ContentScreen(Kind.MOVIE, cat!!, st, profile, false, ::open)
                         3 -> ContentScreen(Kind.SERIES, cat!!, st, profile, false, ::open)
                         4 -> ContentScreen(Kind.LIVE, cat!!, st, profile, true, ::open)
-                        else -> SettingsScreen(st, profile, onSwitch) { reload++ }
+                        else -> SettingsScreen(st, profile, cat, onSwitch) { reload++ }
                     }
                 }
             }

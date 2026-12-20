@@ -1,24 +1,70 @@
+@file:OptIn(androidx.media3.common.util.UnstableApi::class)
+
 package com.akay.tv
 
-import android.view.ViewGroup
+import android.app.Activity
+import android.app.PictureInPictureParams
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.Intent
+import android.content.pm.ActivityInfo
+import android.content.res.Configuration
+import android.media.AudioManager
+import android.net.Uri
+import android.os.Build
+import android.util.Rational
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.media3.cast.CastPlayer
 import androidx.media3.cast.SessionAvailabilityListener
+import androidx.media3.common.C
+import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.Tracks
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.PlayerView
+import androidx.media3.ui.SubtitleView
 import androidx.mediarouter.app.MediaRouteButton
 import com.google.android.gms.cast.framework.CastButtonFactory
 import com.google.android.gms.cast.framework.CastContext
@@ -29,54 +75,224 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+/** Sıradaki kanal / bölüm listesindeki bir öğe. */
+data class QItem(val title: String, val url: String, val key: String, val epgId: String? = null)
+
 data class PlayReq(
     val title: String, val url: String, val key: String, val live: Boolean,
-    val epgStreamId: String? = null, val channel: String = ""
+    val epgStreamId: String? = null, val channel: String = "", val queue: List<QItem> = emptyList()
 )
+
+/** Picture-in-picture durumu (MainActivity ile paylaşılır). */
+object PipState {
+    var inPip by mutableStateOf(false)
+    var active = false
+    var auto = false
+}
+
+private fun Context.findActivity(): Activity? {
+    var c: Context = this
+    while (c is ContextWrapper) { if (c is Activity) return c; c = c.baseContext }
+    return null
+}
+
+private fun fmtTime(ms: Long): String {
+    val s = (ms / 1000).coerceAtLeast(0); val h = s / 3600; val m = (s % 3600) / 60; val sec = s % 60
+    return if (h > 0) "%d:%02d:%02d".format(h, m, sec) else "%02d:%02d".format(m, sec)
+}
+
+private fun trackLabel(f: Format, i: Int): String =
+    listOfNotNull(
+        f.label?.takeIf { it.isNotBlank() },
+        f.language?.takeIf { it != "und" }?.let { Locale(it).displayLanguage },
+        f.channelCount.takeIf { it > 0 }?.let { "${it}ch" }
+    ).joinToString(" • ").ifBlank { "Parça ${i + 1}" }
+
+private class Opt(val label: String, val sel: Boolean, val act: () -> Unit)
+
+private val AspectNames = listOf("Sığdır", "Doldur", "Yakınlaştır", "16:9", "4:3")
 
 @Composable
 fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClose: () -> Unit) {
     val ctx = LocalContext.current
-    val exo = remember { ExoPlayer.Builder(ctx).build() }
-    var active by remember { mutableStateOf<Player>(exo) }
+    val act = remember { ctx.findActivity() }
+    val view = LocalView.current
+    val pf = st.prefs
+    val live = req.live
+    val queue = remember(req) { req.queue.ifEmpty { listOf(QItem(req.title, req.url, req.key, req.epgStreamId)) } }
+    var cur by remember { mutableStateOf(queue.firstOrNull { it.key == req.key } ?: queue[0]) }
+
+    val exo = remember {
+        val to = pf.int("connTimeout", 15) * 1000
+        val http = DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true).setConnectTimeoutMs(to).setReadTimeoutMs(to)
+        pf.str("ua").takeIf { it.isNotBlank() }?.let { http.setUserAgent(it) }
+        val maxMs = pf.int("bufferSec", 50) * 1000
+        val lc = DefaultLoadControl.Builder()
+            .setBufferDurationsMs(minOf(15000, maxMs), maxMs, minOf(2500, maxMs), minOf(5000, maxMs)).build()
+        val rf = DefaultRenderersFactory(ctx).setEnableDecoderFallback(pf.bool("fallback", true))
+        ExoPlayer.Builder(ctx, rf).setMediaSourceFactory(DefaultMediaSourceFactory(http)).setLoadControl(lc).build().apply {
+            setHandleAudioBecomingNoisy(true)
+            trackSelectionParameters = trackSelectionParameters.buildUpon()
+                .setPreferredAudioLanguage(pf.str("audioLang", "tr").ifBlank { null })
+                .setPreferredTextLanguage(pf.str("subLang", "tr").ifBlank { null })
+                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, !pf.bool("subOn", false))
+                .build()
+        }
+    }
     val cast = remember { try { CastPlayer(CastContext.getSharedInstance(ctx)) } catch (e: Throwable) { null } }
+    var active by remember { mutableStateOf<Player>(exo) }
+
+    var playing by remember { mutableStateOf(true) }
+    var buffering by remember { mutableStateOf(true) }
+    var pos by remember { mutableLongStateOf(0L) }
+    var dur by remember { mutableLongStateOf(0L) }
+    var err by remember { mutableStateOf<String?>(null) }
+    var errTick by remember { mutableIntStateOf(0) }
+    var retry by remember { mutableIntStateOf(0) }
+    var ended by remember { mutableIntStateOf(0) }
+    var tracks by remember { mutableStateOf(Tracks.EMPTY) }
+    var controls by remember { mutableStateOf(true) }
+    var touch by remember { mutableIntStateOf(0) }
+    var locked by remember { mutableStateOf(false) }
+    var fs by remember { mutableStateOf(pf.bool("autoFs", false)) }
+    var resetTick by remember { mutableIntStateOf(0) }
+    var aspect by remember { mutableIntStateOf(pf.int("aspect", 0)) }
+    var speed by remember { mutableFloatStateOf(pf.int("speed", 100) / 100f) }
+    var sleepMin by remember { mutableIntStateOf(0) }
+    var dialog by remember { mutableStateOf("") }
+    var hud by remember { mutableStateOf("") }
     var epg by remember { mutableStateOf<List<Epg>>(emptyList()) }
-    val mime = if (req.url.contains(".m3u8")) MimeTypes.APPLICATION_M3U8 else MimeTypes.VIDEO_MP4
 
-    BackHandler { onClose() }
+    val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val full = fs || landscape
+    val inPip = PipState.inPip
+    val seekSec = pf.int("seekSec", 10)
+    val idx = queue.indexOfFirst { it.key == cur.key }.coerceAtLeast(0)
 
-    DisposableEffect(req.url) {
-        exo.setMediaItem(MediaItem.fromUri(req.url))
-        if (!req.live) { val p = st.progressOf(pid, req.key); if (p > 5_000) exo.seekTo(p - 3_000) }
-        exo.prepare(); exo.playWhenReady = true
+    fun mi(q: QItem, forCast: Boolean): MediaItem {
+        val b = MediaItem.Builder().setUri(q.url)
+        if (forCast) b.setMimeType(if (q.url.contains(".m3u8")) MimeTypes.APPLICATION_M3U8 else MimeTypes.VIDEO_MP4)
+        return b.build()
+    }
+    fun loadItem(q: QItem) {
+        if (!live) st.setProgress(pid, cur.key, active.currentPosition)
+        cur = q; err = null; retry = 0
+        var start = 0L
+        if (!live && pf.bool("resume", true)) { val sp = st.progressOf(pid, q.key); if (sp > 5000) start = sp - 3000 }
+        val p = active
+        val item = mi(q, p === cast)
+        if (start > 0) p.setMediaItem(item, start) else p.setMediaItem(item)
+        p.prepare(); p.play()
+    }
+    fun seekBy(ms: Long) {
+        if (live) return
+        active.seekTo((active.currentPosition + ms).coerceIn(0L, if (dur > 0) dur else Long.MAX_VALUE))
+    }
+    fun enterFull() { fs = true; act?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE }
+    fun exitFull() { fs = false; act?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT; resetTick++ }
+    fun rotate() { if (landscape) exitFull() else enterFull() }
+    fun enterPip() {
+        if (Build.VERSION.SDK_INT >= 26) try {
+            act?.enterPictureInPictureMode(PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).build())
+        } catch (e: Throwable) { }
+    }
+    fun external() {
+        try {
+            val i = Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(cur.url), "video/*").putExtra("title", cur.title)
+            ctx.startActivity(Intent.createChooser(i, "Oynatıcı seç"))
+        } catch (e: Exception) { Toast.makeText(ctx, "Harici oynatıcı bulunamadı", Toast.LENGTH_SHORT).show() }
+    }
+    fun setText(enabled: Boolean) {
+        exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, !enabled).build()
+    }
+
+    val listener = remember {
+        object : Player.Listener {
+            override fun onIsPlayingChanged(isPlaying: Boolean) { playing = isPlaying }
+            override fun onPlaybackStateChanged(state: Int) {
+                buffering = state == Player.STATE_BUFFERING
+                if (state == Player.STATE_READY) { err = null; retry = 0 }
+                if (state == Player.STATE_ENDED) ended++
+            }
+            override fun onTracksChanged(t: Tracks) { tracks = t }
+            override fun onPlayerError(error: PlaybackException) { err = error.errorCodeName; errTick++ }
+        }
+    }
+    DisposableEffect(active) {
+        active.addListener(listener); playing = active.isPlaying
+        onDispose { active.removeListener(listener) }
+    }
+
+    DisposableEffect(Unit) {
         cast?.let { cp ->
             cp.setSessionAvailabilityListener(object : SessionAvailabilityListener {
                 override fun onCastSessionAvailable() {
-                    val pos = exo.currentPosition; exo.pause()
-                    cp.setMediaItem(MediaItem.Builder().setUri(req.url).setMimeType(mime).build(), if (req.live) 0 else pos)
+                    val p = exo.currentPosition; exo.pause()
+                    cp.setMediaItem(mi(cur, true), if (live) 0 else p)
                     cp.prepare(); cp.play(); active = cp
                 }
                 override fun onCastSessionUnavailable() {
-                    if (!req.live) exo.seekTo(cp.currentPosition)
+                    if (!live) exo.seekTo(cp.currentPosition)
                     exo.play(); active = exo
                 }
             })
         }
+        view.keepScreenOn = pf.bool("keepOn", true)
+        PipState.active = true; PipState.auto = pf.bool("pip", true)
         onDispose {
-            if (!req.live) st.setProgress(pid, req.key, active.currentPosition)
+            if (!live) st.setProgress(pid, cur.key, active.currentPosition)
             cast?.setSessionAvailabilityListener(null)
             cast?.release(); exo.release()
+            view.keepScreenOn = false
+            PipState.active = false; PipState.inPip = false
+            act?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            act?.window?.let { w -> val lp = w.attributes; lp.screenBrightness = -1f; w.attributes = lp }
         }
     }
 
-    // VOD ilerlemesini 10 sn'de bir kaydet
-    LaunchedEffect(req.url) {
-        while (!req.live) { delay(10_000); st.setProgress(pid, req.key, active.currentPosition) }
+    // Tam ekran: sistem çubuklarını gizle
+    DisposableEffect(full) {
+        val w = act?.window
+        if (w != null) {
+            val c = WindowCompat.getInsetsController(w, view)
+            c.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            if (full) c.hide(WindowInsetsCompat.Type.systemBars()) else c.show(WindowInsetsCompat.Type.systemBars())
+        }
+        onDispose { w?.let { WindowCompat.getInsetsController(it, view).show(WindowInsetsCompat.Type.systemBars()) } }
     }
-    // Canlı yayında şimdi/sonra
-    LaunchedEffect(req.epgStreamId) {
-        val id = req.epgStreamId
-        if (req.live && id != null && api != null) {
+
+    LaunchedEffect(Unit) {
+        if (pf.bool("external", false)) { external(); onClose(); return@LaunchedEffect }
+        if (pf.bool("autoFs", false)) act?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        val am = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        if (pf.bool("subOnMute", false) && am.getStreamVolume(AudioManager.STREAM_MUSIC) == 0) setText(true)
+        loadItem(cur)
+    }
+    LaunchedEffect(resetTick) { if (resetTick > 0) { delay(1200); act?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED } }
+    LaunchedEffect(active) {
+        while (true) { pos = active.currentPosition; dur = active.duration.coerceAtLeast(0L); delay(500) }
+    }
+    LaunchedEffect(cur.key) { while (!live) { delay(10_000); st.setProgress(pid, cur.key, active.currentPosition) } }
+    LaunchedEffect(controls, touch, playing, dialog) {
+        if (controls && playing && dialog.isEmpty()) { delay(pf.int("hideSec", 4) * 1000L); controls = false }
+    }
+    LaunchedEffect(sleepMin) { if (sleepMin > 0) { delay(sleepMin * 60_000L); onClose() } }
+    LaunchedEffect(hud) { if (hud.isNotEmpty()) { delay(900); hud = "" } }
+    LaunchedEffect(speed) { if (!live) exo.setPlaybackSpeed(speed) }
+    LaunchedEffect(errTick) {
+        if (errTick > 0 && pf.bool("autoRetry", true) && retry < 5) {
+            retry++
+            delay(pf.int("retrySec", 2) * 1000L)
+            active.prepare(); active.play()
+        }
+    }
+    LaunchedEffect(ended) {
+        if (ended > 0 && !live && pf.bool("autoNext", true)) queue.getOrNull(idx + 1)?.let { loadItem(it) }
+    }
+    LaunchedEffect(cur.epgId) {
+        val id = cur.epgId
+        epg = emptyList()
+        if (live && id != null && api != null) {
             while (true) {
                 epg = try { withContext(Dispatchers.IO) { api.shortEpg(id) } } catch (e: Exception) { emptyList() }
                 delay(120_000)
@@ -84,29 +300,289 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
         }
     }
 
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
-        AndroidView(
-            modifier = Modifier.fillMaxSize(),
-            factory = { c -> PlayerView(c).apply { layoutParams = ViewGroup.LayoutParams(-1, -1); useController = true } },
-            update = { it.player = active }
-        )
-        Column(Modifier.align(Alignment.TopStart).fillMaxWidth().background(Color(0x99000000)).padding(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = onClose) { Text("← Geri") }
-                Text(req.title, Modifier.weight(1f), maxLines = 1, color = Color.White)
-                AndroidView(factory = { c ->
-                    MediaRouteButton(c).also { b -> try { CastButtonFactory.setUpMediaRouteButton(c, b) } catch (e: Throwable) {} }
-                }, modifier = Modifier.size(48.dp))
+    BackHandler {
+        when {
+            dialog.isNotEmpty() -> dialog = ""
+            locked -> {}
+            full -> exitFull()
+            else -> onClose()
+        }
+    }
+
+    // ---------- Yardımcı arayüz parçaları ----------
+    val chip: @Composable (String, () -> Unit) -> Unit = { label, onClick ->
+        Text(label, Modifier.clip(RoundedCornerShape(20.dp)).background(Color(0x33FFFFFF)).clickable { touch++; onClick() }
+            .padding(horizontal = 12.dp, vertical = 7.dp), color = Color.White, fontSize = 12.sp)
+    }
+    val opts: @Composable () -> Unit = {
+        Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (!live) chip("⏩ ${"%.2f".format(speed).trimEnd('0').trimEnd('.')}x") { dialog = "speed" }
+            chip("▭ ${AspectNames[aspect]}") { aspect = (aspect + 1) % AspectNames.size }
+            chip("🔊 Ses") { dialog = "audio" }
+            chip("💬 Altyazı") { dialog = "sub" }
+            chip("⚙ Kalite") { dialog = "quality" }
+            chip("🌙 Uyku${if (sleepMin > 0) " $sleepMin dk" else ""}") { dialog = "sleep" }
+            if (Build.VERSION.SDK_INT >= 26) chip("▣ PiP") { enterPip() }
+            chip("⟳ Döndür") { rotate() }
+            chip(if (full) "⤢ Küçült" else "⛶ Tam ekran") { if (full) exitFull() else enterFull() }
+            chip("↗ Harici") { external() }
+        }
+    }
+
+    val videoBox: @Composable (Modifier, Boolean) -> Unit = { mod, compact ->
+        Box(mod.background(Color.Black)) {
+            val ratio = when (aspect) { 3 -> 16f / 9f; 4 -> 4f / 3f; else -> 0f }
+            val rm = when (aspect) {
+                1, 3, 4 -> AspectRatioFrameLayout.RESIZE_MODE_FILL
+                2 -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
             }
-            val now = System.currentTimeMillis() / 1000
-            val cur = epg.firstOrNull { now in it.start until it.stop }
-            val next = epg.firstOrNull { it.start > now }
-            val fmt = SimpleDateFormat("HH:mm", Locale.getDefault())
-            if (cur != null) Text("Şimdi: ${cur.title}", color = Color.White, style = MaterialTheme.typography.bodySmall)
-            if (next != null) Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Sonra ${fmt.format(Date(next.start * 1000))}: ${next.title}", Modifier.weight(1f), color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
-                TextButton(onClick = { scheduleReminder(ctx, next.title, req.channel, next.start * 1000) }) { Text("⏰ Hatırlat") }
+            val subSize = pf.int("subSize", 100)
+            val subColor = if (pf.int("subColor", 0) == 1) android.graphics.Color.YELLOW else android.graphics.Color.WHITE
+            val subBg = if (pf.bool("subBg", true)) android.graphics.Color.argb(170, 0, 0, 0) else android.graphics.Color.TRANSPARENT
+            AndroidView(
+                modifier = if (ratio > 0f) Modifier.align(Alignment.Center).aspectRatio(ratio) else Modifier.fillMaxSize(),
+                factory = { c -> PlayerView(c).apply { useController = false; setShowBuffering(PlayerView.SHOW_BUFFERING_NEVER) } },
+                update = {
+                    it.player = active
+                    it.resizeMode = rm
+                    it.subtitleView?.apply {
+                        setFractionalTextSize(SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * subSize / 100f)
+                        setStyle(CaptionStyleCompat(subColor, subBg, android.graphics.Color.TRANSPARENT, CaptionStyleCompat.EDGE_TYPE_OUTLINE, android.graphics.Color.BLACK, null))
+                    }
+                }
+            )
+
+            // Dokunma ve hareket katmanı
+            Box(
+                Modifier.fillMaxSize()
+                    .pointerInput(locked, live, seekSec) {
+                        detectTapGestures(
+                            onTap = { controls = !controls; touch++ },
+                            onDoubleTap = { o ->
+                                if (!locked) {
+                                    if (live) { if (active.isPlaying) active.pause() else active.play() }
+                                    else if (pf.bool("dblTap", true)) {
+                                        if (o.x < size.width / 2) { seekBy(-seekSec * 1000L); hud = "⏪ -$seekSec sn" }
+                                        else { seekBy(seekSec * 1000L); hud = "⏩ +$seekSec sn" }
+                                    }
+                                }
+                            }
+                        )
+                    }
+                    .pointerInput(locked) {
+                        if (!locked && pf.bool("gestures", true)) {
+                            val am = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                            val maxV = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+                            var left = false
+                            var volF = 0f
+                            detectVerticalDragGestures(
+                                onDragStart = { o -> left = o.x < size.width / 2; volF = am.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() },
+                                onVerticalDrag = { change, d ->
+                                    change.consume()
+                                    val delta = -d / size.height * 1.4f
+                                    if (left) {
+                                        val w = act?.window
+                                        if (w != null) {
+                                            val lp = w.attributes
+                                            val base = if (lp.screenBrightness < 0f) 0.5f else lp.screenBrightness
+                                            val nv = (base + delta).coerceIn(0.02f, 1f)
+                                            lp.screenBrightness = nv; w.attributes = lp
+                                            hud = "🔆 ${(nv * 100).toInt()}%"
+                                        }
+                                    } else {
+                                        volF = (volF + delta * maxV).coerceIn(0f, maxV.toFloat())
+                                        am.setStreamVolume(AudioManager.STREAM_MUSIC, volF.toInt(), 0)
+                                        hud = "🔊 ${(volF / maxV * 100).toInt()}%"
+                                    }
+                                }
+                            )
+                        }
+                    }
+            )
+
+            // Kontroller
+            if (controls && !locked && !inPip && err == null) {
+                Box(Modifier.fillMaxSize().background(Color(0x66000000))) {
+                    Row(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("←", Modifier.clip(CircleShape).clickable { if (full) exitFull() else onClose() }.padding(horizontal = 14.dp, vertical = 6.dp), color = Color.White, fontSize = 22.sp)
+                        Text(cur.title, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, color = Color.White, fontWeight = FontWeight.Bold)
+                        AndroidView(factory = { c ->
+                            MediaRouteButton(c).also { b -> try { CastButtonFactory.setUpMediaRouteButton(c, b) } catch (e: Throwable) { } }
+                        }, modifier = Modifier.size(44.dp))
+                        Text("🔒", Modifier.clip(CircleShape).clickable { locked = true; controls = false }.padding(10.dp), fontSize = 18.sp)
+                    }
+                    Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        if (queue.size > 1) Text("⏮", Modifier.clip(CircleShape).clickable { queue.getOrNull(idx - 1)?.let { loadItem(it) } }.padding(10.dp), fontSize = 26.sp, color = if (idx > 0) Color.White else Color.Gray)
+                        if (!live) Text("⏪", Modifier.clip(CircleShape).clickable { seekBy(-seekSec * 1000L); touch++ }.padding(10.dp), fontSize = 26.sp)
+                        Box(Modifier.size(68.dp).clip(CircleShape).background(Color(0x55000000)).clickable { if (active.isPlaying) active.pause() else active.play(); touch++ }, contentAlignment = Alignment.Center) {
+                            if (buffering) CircularProgressIndicator(color = Violet, modifier = Modifier.size(36.dp))
+                            else Text(if (playing) "⏸" else "▶", fontSize = 30.sp, color = Color.White)
+                        }
+                        if (!live) Text("⏩", Modifier.clip(CircleShape).clickable { seekBy(seekSec * 1000L); touch++ }.padding(10.dp), fontSize = 26.sp)
+                        if (queue.size > 1) Text("⏭", Modifier.clip(CircleShape).clickable { queue.getOrNull(idx + 1)?.let { loadItem(it) } }.padding(10.dp), fontSize = 26.sp, color = if (idx < queue.lastIndex) Color.White else Color.Gray)
+                    }
+                    Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(bottom = 4.dp)) {
+                        Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            if (live) {
+                                Text("● CANLI", color = Color(0xFFFF4D4D), fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                            } else {
+                                var drag by remember { mutableStateOf<Float?>(null) }
+                                Text(fmtTime(pos), color = Color.White, fontSize = 12.sp)
+                                Slider(
+                                    value = drag ?: (if (dur > 0) (pos.toFloat() / dur).coerceIn(0f, 1f) else 0f),
+                                    onValueChange = { drag = it; touch++ },
+                                    onValueChangeFinished = { drag?.let { f -> active.seekTo((f * dur).toLong()) }; drag = null },
+                                    modifier = Modifier.weight(1f).padding(horizontal = 6.dp)
+                                )
+                                Text(fmtTime(dur), color = Color.White, fontSize = 12.sp)
+                            }
+                            if (compact) {
+                                Text(if (full) "⤢" else "⛶", Modifier.clip(CircleShape).clickable { enterFull() }.padding(8.dp), fontSize = 20.sp, color = Color.White)
+                            }
+                        }
+                        if (!compact) opts()
+                    }
+                }
+            }
+
+            // Kilit düğmesi
+            if (locked && !inPip) {
+                Text("🔓", Modifier.align(Alignment.TopStart).padding(12.dp).clip(CircleShape).background(Color(0x66000000)).clickable { locked = false; controls = true; touch++ }.padding(12.dp), fontSize = 20.sp)
+            }
+
+            // Tamponlama göstergesi (kontroller gizliyken)
+            if (buffering && (!controls || locked) && err == null) CircularProgressIndicator(color = Violet, modifier = Modifier.align(Alignment.Center).size(40.dp))
+
+            // Parlaklık / ses / atlama göstergesi
+            if (hud.isNotEmpty()) Text(hud, Modifier.align(Alignment.Center).clip(RoundedCornerShape(14.dp)).background(Color(0xCC000000)).padding(horizontal = 18.dp, vertical = 10.dp), color = Color.White, fontSize = 18.sp)
+
+            // Hata
+            if (err != null && !inPip) {
+                Column(Modifier.align(Alignment.Center).padding(16.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xDD000000)).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("Yayın açılamadı", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text(err ?: "", color = Color.LightGray, fontSize = 11.sp)
+                    if (pf.bool("autoRetry", true) && retry < 5) Text("Yeniden bağlanılıyor ($retry/5)…", color = Color.LightGray, fontSize = 12.sp)
+                    Spacer(Modifier.height(10.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        chip("↻ Tekrar dene") { err = null; retry = 0; active.prepare(); active.play() }
+                        if (live && pf.bool("altChannel", true) && queue.size > 1) chip("⏭ Başka kanal") { (queue.getOrNull(idx + 1) ?: queue.getOrNull(idx - 1))?.let { loadItem(it) } }
+                        chip("↗ Harici") { external() }
+                    }
+                }
             }
         }
+    }
+
+    // ---------- Düzen ----------
+    if (full || inPip) {
+        videoBox(Modifier.fillMaxSize(), false)
+    } else {
+        Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+            videoBox(Modifier.fillMaxWidth().aspectRatio(16f / 9f), true)
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(cur.title, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (req.channel.isNotBlank() && !live) Text(req.channel, fontSize = 12.sp, color = Color.White.copy(alpha = 0.55f))
+                if (live && pf.bool("showEpg", true)) {
+                    val now = System.currentTimeMillis() / 1000
+                    val c = epg.firstOrNull { now in it.start until it.stop }
+                    val n = epg.firstOrNull { it.start > now }
+                    val fmt = SimpleDateFormat("HH:mm", Locale.getDefault())
+                    if (c != null) {
+                        Text("Şimdi: ${c.title}", fontSize = 14.sp)
+                        val total = (c.stop - c.start).coerceAtLeast(1)
+                        LinearProgressIndicator(progress = { ((now - c.start).toFloat() / total).coerceIn(0f, 1f) }, Modifier.fillMaxWidth().height(3.dp), color = Violet)
+                    }
+                    if (n != null) Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Sonra ${fmt.format(Date(n.start * 1000))}: ${n.title}", Modifier.weight(1f), fontSize = 13.sp, color = Color.White.copy(alpha = 0.65f))
+                        TextButton(onClick = { scheduleReminder(ctx, n.title, req.channel, n.start * 1000) }) { Text("⏰ Hatırlat") }
+                    }
+                }
+            }
+            opts()
+            if (queue.size > 1) {
+                Text(if (live) "Kanallar" else "Bölümler", Modifier.padding(start = 12.dp, top = 12.dp, bottom = 4.dp), fontWeight = FontWeight.Bold)
+                val ls = rememberLazyListState(initialFirstVisibleItemIndex = (idx - 1).coerceAtLeast(0))
+                LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = ls, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    itemsIndexed(queue, key = { _, q -> q.key }) { i, q ->
+                        val sel = q.key == cur.key
+                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (sel) Violet.copy(alpha = 0.25f) else CardBg).clickable { loadItem(q) }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(if (sel) "▶" else "${i + 1}", Modifier.width(30.dp), fontSize = 12.sp, color = Color.White.copy(alpha = 0.6f))
+                            Text(q.title, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 14.sp)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // ---------- Seçim pencereleri ----------
+    if (dialog.isNotEmpty()) {
+        val items: List<Opt>
+        val title: String
+        when (dialog) {
+            "speed" -> {
+                title = "Oynatma hızı"
+                items = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f).map { v -> Opt("${v}x", speed == v) { speed = v } }
+            }
+            "sleep" -> {
+                title = "Uyku zamanlayıcı"
+                items = listOf(0, 15, 30, 45, 60, 90).map { m -> Opt(if (m == 0) "Kapalı" else "$m dakika", sleepMin == m) { sleepMin = m } }
+            }
+            "audio" -> {
+                title = "Ses parçası"
+                items = tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }.map { g ->
+                    Opt(trackLabel(g.getTrackFormat(0), 0), g.isSelected) {
+                        exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon().setOverrideForType(TrackSelectionOverride(g.mediaTrackGroup, 0)).build()
+                    }
+                }.mapIndexed { i, o -> if (o.label.startsWith("Parça")) Opt("Parça ${i + 1}", o.sel, o.act) else o }
+            }
+            "sub" -> {
+                title = "Altyazı"
+                val off = exo.trackSelectionParameters.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT)
+                items = listOf(Opt("Kapalı", off) { setText(false) }) +
+                    tracks.groups.filter { it.type == C.TRACK_TYPE_TEXT }.map { g ->
+                        Opt(trackLabel(g.getTrackFormat(0), 0), g.isSelected && !off) {
+                            exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
+                                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                                .setOverrideForType(TrackSelectionOverride(g.mediaTrackGroup, 0)).build()
+                        }
+                    }
+            }
+            else -> {
+                title = "Görüntü kalitesi"
+                val auto = exo.trackSelectionParameters.overrides.none { it.value.type == C.TRACK_TYPE_VIDEO }
+                val list = mutableListOf(Opt("Otomatik", auto) {
+                    exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon().clearOverridesOfType(C.TRACK_TYPE_VIDEO).build()
+                })
+                tracks.groups.filter { it.type == C.TRACK_TYPE_VIDEO }.forEach { g ->
+                    for (i in 0 until g.length) {
+                        if (!g.isTrackSupported(i)) continue
+                        val f = g.getTrackFormat(i)
+                        val lbl = (if (f.height > 0) "${f.height}p" else "Parça ${i + 1}") + (if (f.bitrate > 0) " • ${f.bitrate / 1000} kbps" else "")
+                        list.add(Opt(lbl, g.isTrackSelected(i) && !auto) {
+                            exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon().setOverrideForType(TrackSelectionOverride(g.mediaTrackGroup, listOf(i))).build()
+                        })
+                    }
+                }
+                items = list
+            }
+        }
+        AlertDialog(
+            onDismissRequest = { dialog = "" },
+            title = { Text(title) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    if (items.isEmpty()) Text("Bu yayında seçenek yok.")
+                    items.forEach { o ->
+                        Row(Modifier.fillMaxWidth().clickable { o.act(); dialog = "" }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(o.sel, { o.act(); dialog = "" })
+                            Text(o.label)
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { dialog = "" }) { Text("Kapat") } }
+        )
     }
 }
