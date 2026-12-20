@@ -51,6 +51,9 @@ class AppState(ctx: Context) {
         profiles = profiles.map { if (it.id == id) it.copy(name = name) else it }; save("profiles", profiles)
     }
 
+    var setupSkipped by mutableStateOf(sp.getBoolean("skipSetup", false)); private set
+    fun skipSetup() { setupSkipped = true; sp.edit().putBoolean("skipSetup", true).apply() }
+
     fun addAccount(a: Account) { accounts = accounts + a; save("accounts", accounts); setActive(a.id) }
     fun removeAccount(id: String) {
         accounts = accounts.filterNot { it.id == id }; save("accounts", accounts)

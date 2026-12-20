@@ -29,15 +29,17 @@ fun AppRoot(st: AppState) {
     var profile by remember { mutableStateOf<Profile?>(null) }
     val p = profile
     when {
-        st.accounts.isEmpty() -> Onboarding(st) { profile = it }
+        st.accounts.isEmpty() && !st.setupSkipped -> Onboarding(st, onSkip = {
+            st.skipSetup(); profile = st.profiles.firstOrNull { it.pin.isEmpty() }
+        }) { profile = it }
         p == null -> ProfileGate(st) { profile = it }
         else -> MainScreen(st, p) { profile = null }
     }
 }
 
-// ======================= İLK AÇILIŞ: LİSTE EKLE =======================
+// ======================= KARŞILAMA: solda logo, sağda "Listeni ekle" kartı =======================
 @Composable
-fun Onboarding(st: AppState, onDone: (Profile) -> Unit) {
+fun Onboarding(st: AppState, onSkip: () -> Unit, onDone: (Profile) -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
     val accId = remember { UUID.randomUUID().toString() }
@@ -58,44 +60,48 @@ fun Onboarding(st: AppState, onDone: (Profile) -> Unit) {
         } catch (e: Exception) { err = e.message }
     }
 
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF241660), Color(0xFF0E0F1A), Color(0xFF07070F))))) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 36.dp)) {
-            AkaiWordmark(34.sp)
-            Spacer(Modifier.height(28.dp))
-            Text("Listeni ekle", fontSize = 28.sp, fontWeight = FontWeight.Black)
-            Spacer(Modifier.height(8.dp))
-            Text("Xtream bilgilerini, M3U adresini gir ya da cihazındaki M3U dosyasını seç.", color = Color.White.copy(alpha = 0.7f))
-            Spacer(Modifier.height(20.dp))
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                FilterChip(mode == 0, { mode = 0; err = null }, { Text("Xtream Codes") })
-                FilterChip(mode == 1, { mode = 1; err = null }, { Text("M3U adresi") })
-                FilterChip(mode == 2, { mode = 2; err = null }, { Text("📁 Yerel dosya") })
-            }
+    val logo: @Composable () -> Unit = {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            AkaiWordmark(46.sp)
             Spacer(Modifier.height(10.dp))
-            AkayCard {
-                val sh = RoundedCornerShape(12.dp)
-                OutlinedTextField(listName, { listName = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Liste adı (isteğe bağlı)") }, shape = sh)
-                Spacer(Modifier.height(8.dp))
-                when (mode) {
-                    0 -> {
-                        OutlinedTextField(server, { server = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Sunucu  http://adres:port") }, shape = sh,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
-                        Spacer(Modifier.height(8.dp))
-                        OutlinedTextField(user, { user = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Kullanıcı adı") }, shape = sh)
-                        Spacer(Modifier.height(8.dp))
-                        OutlinedTextField(pass, { pass = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Şifre") }, shape = sh,
-                            visualTransformation = PasswordVisualTransformation())
-                    }
-                    1 -> OutlinedTextField(url, { url = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("M3U adresi") }, shape = sh,
+            Text("Kendi akışın", color = Color.White.copy(alpha = 0.65f), letterSpacing = 3.sp, fontSize = 13.sp)
+        }
+    }
+
+    val card: @Composable () -> Unit = {
+        AkayCard(Modifier.widthIn(max = 420.dp)) {
+            Text("Listeni ekle", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(4.dp))
+            Text("İstersen şimdi ekle, istersen sonra Ayarlar'dan ekleyebilirsin.", fontSize = 12.sp, color = Color.White.copy(alpha = 0.6f))
+            Spacer(Modifier.height(12.dp))
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(mode == 0, { mode = 0; err = null }, { Text("Xtream") })
+                FilterChip(mode == 1, { mode = 1; err = null }, { Text("M3U adresi") })
+                FilterChip(mode == 2, { mode = 2; err = null }, { Text("📁 Dosya") })
+            }
+            Spacer(Modifier.height(8.dp))
+            val sh = RoundedCornerShape(12.dp)
+            OutlinedTextField(listName, { listName = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Liste adı (isteğe bağlı)") }, shape = sh)
+            Spacer(Modifier.height(8.dp))
+            when (mode) {
+                0 -> {
+                    OutlinedTextField(server, { server = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Sunucu  http://adres:port") }, shape = sh,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
-                    else -> {
-                        GhostButton(if (fileLabel.isEmpty()) "📁  M3U dosyası seç" else "📁  Değiştir", Modifier.fillMaxWidth()) { picker.launch(arrayOf("*/*")) }
-                        if (fileLabel.isNotEmpty()) { Spacer(Modifier.height(8.dp)); Text("Seçildi: $fileLabel", color = Violet, fontSize = 13.sp) }
-                    }
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(user, { user = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Kullanıcı adı") }, shape = sh)
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(pass, { pass = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Şifre") }, shape = sh,
+                        visualTransformation = PasswordVisualTransformation())
+                }
+                1 -> OutlinedTextField(url, { url = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("M3U adresi") }, shape = sh,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
+                else -> {
+                    GhostButton(if (fileLabel.isEmpty()) "📁  M3U dosyası seç" else "📁  Değiştir", Modifier.fillMaxWidth()) { picker.launch(arrayOf("*/*")) }
+                    if (fileLabel.isNotEmpty()) { Spacer(Modifier.height(8.dp)); Text("Seçildi: $fileLabel", color = Violet, fontSize = 13.sp) }
                 }
             }
-            err?.let { Spacer(Modifier.height(8.dp)); Text(it, color = MaterialTheme.colorScheme.error) }
-            Spacer(Modifier.height(20.dp))
+            err?.let { Spacer(Modifier.height(8.dp)); Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp) }
+            Spacer(Modifier.height(14.dp))
             val ready = when (mode) { 0 -> server.isNotBlank() && user.isNotBlank() && pass.isNotBlank(); 1 -> url.isNotBlank(); else -> fileUrl.isNotBlank() }
             GradButton(if (busy) "Bağlanıyor…" else "Ekle ve başla", Modifier.fillMaxWidth(), enabled = ready && !busy) {
                 busy = true; err = null
@@ -111,6 +117,26 @@ fun Onboarding(st: AppState, onDone: (Profile) -> Unit) {
                         onDone(st.profiles.first())
                     } catch (e: Exception) { err = e.message ?: "Bağlanılamadı"; busy = false }
                 }
+            }
+            Spacer(Modifier.height(6.dp))
+            TextButton(onClick = onSkip, Modifier.fillMaxWidth()) { Text("Şimdilik atla  →") }
+        }
+    }
+
+    BoxWithConstraints(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF241660), Color(0xFF0E0F1A), Color(0xFF07070F))))) {
+        if (maxWidth >= 600.dp) {
+            Row(Modifier.fillMaxSize().padding(32.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { logo() }
+                Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                    Column(Modifier.verticalScroll(rememberScrollState())) { card() }
+                }
+            }
+        } else {
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Spacer(Modifier.height(24.dp))
+                logo()
+                Spacer(Modifier.height(24.dp))
+                card()
             }
         }
     }
@@ -203,9 +229,20 @@ fun MainScreen(st: AppState, profile: Profile, onSwitch: () -> Unit) {
                 AkaiHeader(listOf("Ana sayfa", "Canlı TV", "Filmler", "Diziler", "Radyo", "Ayarlar")[tab], profile.name) { tab = 5 }
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     if (account == null && tab != 5) {
+                        val (ic, ttl, sub) = when (tab) {
+                            1 -> Triple("📺", "Canlı TV", "Kanallar burada listelenecek.")
+                            2 -> Triple("🎬", "Filmler", "Filmler burada listelenecek.")
+                            3 -> Triple("🎞", "Diziler", "Diziler ve bölümler burada listelenecek.")
+                            4 -> Triple("📻", "Radyo", "Radyo kanalları burada listelenecek.")
+                            else -> Triple("🏠", "Hoş geldin", "Başlamak için bir liste ekle.")
+                        }
                         Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("Henüz bir liste eklemedin.")
-                            Spacer(Modifier.height(12.dp))
+                            Text(ic, fontSize = 56.sp)
+                            Spacer(Modifier.height(8.dp))
+                            Text(ttl, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                            Text("$sub Liste eklediğinde içerik burada görünür.", Modifier.padding(top = 4.dp), color = Color.White.copy(alpha = 0.6f), fontSize = 14.sp,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                            Spacer(Modifier.height(16.dp))
                             GradButton("Liste ekle") { tab = 5 }
                         }
                     } else if (tab != 5 && (loading || cat == null)) {
