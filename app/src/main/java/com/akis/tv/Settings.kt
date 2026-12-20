@@ -129,35 +129,51 @@ fun SettingsScreen(st: AppState, profile: Profile, onSwitch: () -> Unit, onReloa
 
 @Composable
 private fun AddAccountDialog(onDismiss: () -> Unit, onAdd: (Account, (String?) -> Unit) -> Unit) {
-    var xt by remember { mutableStateOf(true) }
+    val ctx = LocalContext.current
+    val accId = remember { UUID.randomUUID().toString() }
+    var mode by remember { mutableIntStateOf(0) }
     var name by remember { mutableStateOf("") }
     var server by remember { mutableStateOf("") }
     var user by remember { mutableStateOf("") }
     var pass by remember { mutableStateOf("") }
     var url by remember { mutableStateOf("") }
+    var fileUrl by remember { mutableStateOf("") }
+    var fileLabel by remember { mutableStateOf("") }
     var err by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) try {
+            fileUrl = copyLocalM3u(ctx, uri, accId); fileLabel = uri.lastPathSegment?.substringAfterLast('/') ?: "Seçilen dosya"; err = null
+        } catch (e: Exception) { err = e.message }
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Liste ekle") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(xt, { xt = true }, { Text("Xtream") }); FilterChip(!xt, { xt = false }, { Text("M3U") })
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(mode == 0, { mode = 0 }, { Text("Xtream") }); FilterChip(mode == 1, { mode = 1 }, { Text("M3U adresi") }); FilterChip(mode == 2, { mode = 2 }, { Text("📁 Dosya") })
                 }
                 OutlinedTextField(name, { name = it }, singleLine = true, label = { Text("Ad") })
-                if (xt) {
-                    OutlinedTextField(server, { server = it }, singleLine = true, label = { Text("Sunucu (http://…:port)") })
-                    OutlinedTextField(user, { user = it }, singleLine = true, label = { Text("Kullanıcı adı") })
-                    OutlinedTextField(pass, { pass = it }, singleLine = true, label = { Text("Şifre") }, visualTransformation = PasswordVisualTransformation())
-                } else OutlinedTextField(url, { url = it }, singleLine = true, label = { Text("M3U adresi") })
+                when (mode) {
+                    0 -> {
+                        OutlinedTextField(server, { server = it }, singleLine = true, label = { Text("Sunucu (http://…:port)") })
+                        OutlinedTextField(user, { user = it }, singleLine = true, label = { Text("Kullanıcı adı") })
+                        OutlinedTextField(pass, { pass = it }, singleLine = true, label = { Text("Şifre") }, visualTransformation = PasswordVisualTransformation())
+                    }
+                    1 -> OutlinedTextField(url, { url = it }, singleLine = true, label = { Text("M3U adresi") })
+                    else -> {
+                        GhostButton(if (fileLabel.isEmpty()) "📁  M3U dosyası seç" else "📁  Değiştir") { picker.launch(arrayOf("*/*")) }
+                        if (fileLabel.isNotEmpty()) Text("Seçildi: $fileLabel", fontSize = 13.sp)
+                    }
+                }
                 err?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         },
         confirmButton = {
-            TextButton(enabled = !busy, onClick = {
+            TextButton(enabled = !busy && (mode != 2 || fileUrl.isNotEmpty()), onClick = {
                 busy = true; err = null
-                val acc = Account(UUID.randomUUID().toString(), name.ifBlank { "Listem" }, if (xt) "xtream" else "m3u", server.trim(), user.trim(), pass, url.trim())
+                val acc = Account(accId, name.ifBlank { "Listem" }, if (mode == 0) "xtream" else "m3u", server.trim(), user.trim(), pass, if (mode == 2) fileUrl else url.trim())
                 onAdd(acc) { e -> busy = false; err = e }
             }) { Text(if (busy) "Bağlanıyor…" else "Ekle") }
         },
