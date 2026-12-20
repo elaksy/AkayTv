@@ -16,7 +16,8 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - uses: android-actions/setup-android@v3
+      - name: Android lisanslarını kabul et
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
 
       - uses: gradle/actions/setup-gradle@v4
         with:
@@ -31,9 +32,9 @@ jobs:
         if: failure()
         run: |
           {
-            echo '## Derleme hatası (son satırlar)'
+            echo '## Derleme günlüğü (son 60 satır)'
             echo '```'
-            grep -E "^e: |error:|What went wrong|Caused by|FAILURE|Could not" -A3 build.log 2>/dev/null | head -60 || true
+            if [ -f build.log ]; then grep -E "^e: |error:|What went wrong|Caused by|Could not" -A3 build.log | head -60; else echo "build.log yok"; fi
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -41,12 +42,3 @@ jobs:
         with:
           name: AkisTV-debug-apk
           path: app/build/outputs/apk/debug/*.apk
-      - name: Hata özeti
-        if: failure()
-        run: |
-          {
-            echo '## Derleme günlüğü (son 60 satır)'
-            echo '```'
-            if [ -f build.log ]; then tail -60 build.log; else echo "build.log yok: hata derleme adımından önce oluştu"; fi
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
