@@ -45,6 +45,12 @@ class AppState(ctx: Context) {
     var progress by mutableStateOf(load<Map<String, Long>>("progress", emptyMap())); private set
     var tmdbKey by mutableStateOf(sp.getString("tmdbKey", "") ?: ""); private set
 
+    var expiry by mutableStateOf(load<Map<String, String>>("expiry", emptyMap())); private set
+    fun setExpiry(id: String, v: String) { expiry = expiry + (id to v); save("expiry", expiry) }
+    fun renameProfile(id: String, name: String) {
+        profiles = profiles.map { if (it.id == id) it.copy(name = name) else it }; save("profiles", profiles)
+    }
+
     fun addAccount(a: Account) { accounts = accounts + a; save("accounts", accounts); setActive(a.id) }
     fun removeAccount(id: String) {
         accounts = accounts.filterNot { it.id == id }; save("accounts", accounts)
