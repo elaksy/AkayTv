@@ -41,3 +41,12 @@ jobs:
         with:
           name: AkisTV-debug-apk
           path: app/build/outputs/apk/debug/*.apk
+      - name: Hata özeti
+        if: failure()
+        run: |
+          {
+            echo '## Derleme günlüğü (son 60 satır)'
+            echo '```'
+            if [ -f build.log ]; then tail -60 build.log; else echo "build.log yok: hata derleme adımından önce oluştu"; fi
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
