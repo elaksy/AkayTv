@@ -1,4 +1,4 @@
-package com.akis.tv
+package com.akay.tv
 
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult

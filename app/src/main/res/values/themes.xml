@@ -1,5 +1,5 @@
 <resources>
-    <style name="Theme.AkisTV" parent="Theme.AppCompat.NoActionBar">
+    <style name="Theme.AkayTV" parent="Theme.AppCompat.NoActionBar">
         <item name="android:windowBackground">#0E0F1A</item>
         <item name="android:statusBarColor">#0E0F1A</item>
         <item name="android:navigationBarColor">#0E0F1A</item>

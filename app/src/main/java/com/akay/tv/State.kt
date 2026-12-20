@@ -1,4 +1,4 @@
-package com.akis.tv
+package com.akay.tv
 
 import android.app.AlarmManager
 import android.app.NotificationChannel
@@ -28,7 +28,7 @@ private data class Backup(
 
 /** Tüm kalıcı durum burada; değişiklikler Compose'u otomatik günceller. */
 class AppState(ctx: Context) {
-    private val sp = ctx.applicationContext.getSharedPreferences("akis", Context.MODE_PRIVATE)
+    private val sp = ctx.applicationContext.getSharedPreferences("akay", Context.MODE_PRIVATE)
     private val g = Gson()
 
     private inline fun <reified T> load(k: String, def: T): T = try {
@@ -50,6 +50,9 @@ class AppState(ctx: Context) {
     fun renameProfile(id: String, name: String) {
         profiles = profiles.map { if (it.id == id) it.copy(name = name) else it }; save("profiles", profiles)
     }
+
+    var setupSkipped by mutableStateOf(sp.getBoolean("skipSetup", false)); private set
+    fun skipSetup() { setupSkipped = true; sp.edit().putBoolean("skipSetup", true).apply() }
 
     fun addAccount(a: Account) { accounts = accounts + a; save("accounts", accounts); setActive(a.id) }
     fun removeAccount(id: String) {
