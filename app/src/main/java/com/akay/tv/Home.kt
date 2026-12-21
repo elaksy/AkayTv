@@ -52,6 +52,9 @@ fun HomeScreen(st: AppState, profile: Profile, cat: Catalog, account: Account?, 
         }
         if (featured.isNotEmpty() && pf.bool("showHero", true)) item { Hero(featured, onOpen) }
         if (pf.bool("showShortcuts", true)) item {
+            Column {
+            NeonLine(Modifier.padding(horizontal = 16.dp))
+            SectionTitle("✦ Kategoriler", Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
             Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 listOf(Triple(Ic.LIVE, "Canlı TV", 1), Triple(Ic.MOVIE, "Filmler", 2), Triple(Ic.SERIES, "Diziler", 3), Triple(Ic.RADIO, "Radyo", 4)).forEach { (ic, lb, idx) ->
                     Column(
@@ -59,6 +62,8 @@ fun HomeScreen(st: AppState, profile: Profile, cat: Catalog, account: Account?, 
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) { NeonIcon(ic, pf.int("iconSet", 0), 30.dp); Spacer(Modifier.height(6.dp)); Text(lb, fontSize = 12.sp) }
                 }
+            }
+            NeonLine(Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
             }
         }
         if (recents.isNotEmpty() && pf.bool("sec_continue", true)) item { Shelf("▶ Devam et", recents, onOpen) { st.removeRecent(profile.id, it) } }
@@ -73,9 +78,9 @@ fun HomeScreen(st: AppState, profile: Profile, cat: Catalog, account: Account?, 
             }
         }
         if (newMovies.isNotEmpty() && pf.bool("sec_newmovies", true)) item { Shelf("🎬 Yeni eklenen filmler", newMovies, onOpen) }
-        if (pf.bool("sec_cats", true)) movieShelves.forEach { c -> item(key = "m" + c.id) { Shelf(c.name, moviesByCat[c.id].orEmpty().take(20), onOpen) } }
+        if (pf.bool("sec_cats", true)) movieShelves.forEach { c -> item(key = "m" + c.id) { NeonShelf(c.name, moviesByCat[c.id].orEmpty().take(20), onOpen) } }
         if (newSeries.isNotEmpty() && pf.bool("sec_newseries", true)) item { Shelf("🎞 Yeni eklenen diziler", newSeries, onOpen) }
-        if (pf.bool("sec_cats", true)) seriesShelves.forEach { c -> item(key = "s" + c.id) { Shelf(c.name, seriesByCat[c.id].orEmpty().take(20), onOpen) } }
+        if (pf.bool("sec_cats", true)) seriesShelves.forEach { c -> item(key = "s" + c.id) { NeonShelf(c.name, seriesByCat[c.id].orEmpty().take(20), onOpen) } }
         if (account != null && pf.bool("showAccountCard", true)) item {
             AkayCard(Modifier.padding(horizontal = 16.dp)) {
                 SectionTitle("Hesap durumu")
@@ -133,6 +138,21 @@ fun Shelf(title: String, list: List<Item>, onOpen: (Item) -> Unit, onRemove: ((I
                 }
             }
         }
+    }
+}
+
+/** Ana sayfadaki kategori rafları: neon çizgili çerçeve içinde. */
+@Composable
+fun NeonShelf(title: String, list: List<Item>, onOpen: (Item) -> Unit) {
+    val sh = RoundedCornerShape(22.dp)
+    Column(Modifier.padding(horizontal = 10.dp).clip(sh).background(Color(0x120E0F1A)).border(1.4.dp, AkaiGradient, sh).padding(vertical = 8.dp)) {
+        NeonLine()
+        SectionTitle(title, Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
+        LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(list, key = { it.key }) { PosterCard(it) { onOpen(it) } }
+        }
+        Spacer(Modifier.height(4.dp))
+        NeonLine()
     }
 }
 

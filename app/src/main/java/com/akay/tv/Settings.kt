@@ -224,9 +224,9 @@ fun SettingsScreen(st: AppState, profile: Profile, cat: Catalog?, onSwitch: () -
             "acc" -> {
                 Group("📡 Listelerim") {
                     st.accounts.forEachIndexed { i, a ->
-                        val active = a.id == st.activeAccountId || (st.activeAccountId.isEmpty() && a == st.accounts.first())
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            RadioButton(active, { st.setActive(a.id) })
+                            Switch(pf.bool("accOn_${a.id}", true), { pf.set("accOn_${a.id}", it) })
+                            Spacer(Modifier.width(8.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(a.name)
                                 Text((if (a.type == "xtream") "Xtream • bitiş ${fmtExp(st.expiry[a.id].orEmpty())}" else if (a.type == "builtin") "Hazır arşiv" else if (a.type == "json") "JSON" else "M3U") + (pings[a.id]?.let { " • $it" } ?: ""), fontSize = 12.sp, color = Dim)

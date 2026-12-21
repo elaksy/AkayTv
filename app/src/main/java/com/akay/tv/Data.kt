@@ -23,11 +23,23 @@ data class Profile(val id: String, val name: String, val pin: String = "", val k
 data class Cat(val id: String, val name: String)
 data class Item(
     val kind: Kind, val id: String, val title: String, val image: String, val catId: String,
-    val url: String = "", val ext: String = "", val epgId: String = "", val rating: String = ""
-) { val key get() = "${kind.name}:$id" }
+    val url: String = "", val ext: String = "", val epgId: String = "", val rating: String = "", val acc: String = ""
+) { val key get() = if (acc.isEmpty()) "${kind.name}:$id" else "${kind.name}:$acc:$id" }
 
 data class Episode(val id: String, val title: String, val season: Int, val num: Int, val url: String, val image: String, val plot: String)
 data class Catalog(val cats: Map<Kind, List<Cat>>, val items: Map<Kind, List<Item>>)
+
+/** Birden çok listeyi tek katalogda birleştirir. İlk listenin kimlikleri aynen kalır, diğerleri etiketle ayrılır. */
+fun mergeCatalogs(parts: List<Triple<String, Account, Catalog>>, multi: Boolean): Catalog {
+    val cats = Kind.values().associateWith { mutableListOf<Cat>() }
+    val items = Kind.values().associateWith { mutableListOf<Item>() }
+    for ((tag, acc, c) in parts) for (k in Kind.values()) {
+        fun cid(id: String) = if (tag.isEmpty()) id else "$tag-$id"
+        c.cats[k].orEmpty().forEach { cats.getValue(k).add(Cat(cid(it.id), if (multi) "${it.name} · ${acc.name}" else it.name)) }
+        c.items[k].orEmpty().forEach { items.getValue(k).add(it.copy(acc = tag, catId = cid(it.catId))) }
+    }
+    return Catalog(cats, items)
+}
 data class Epg(val title: String, val start: Long, val stop: Long)
 data class TmdbInfo(val overview: String, val poster: String, val cast: List<String>, val rating: Double)
 

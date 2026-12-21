@@ -19,6 +19,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.UUID
@@ -190,23 +192,38 @@ fun ProfileGate(st: AppState, onPick: (Profile) -> Unit) {
 // ======================= ANA İSKELET =======================
 @Composable
 fun MainScreen(st: AppState, profile: Profile, onSwitch: () -> Unit) {
-    val account = st.accounts.firstOrNull { it.id == st.activeAccountId } ?: st.accounts.firstOrNull()
+    val enabled = st.accounts.filter { st.prefs.bool("accOn_${it.id}", true) }
+    val account = enabled.firstOrNull()
+    val enabledKey = enabled.joinToString(",") { it.id }
     var tab by rememberSaveable { mutableIntStateOf(st.prefs.int("startTab", 0).coerceIn(0, 4)) }
     var catalog by remember { mutableStateOf<Catalog?>(null) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var detail by remember { mutableStateOf<Item?>(null) }
     var play by remember { mutableStateOf<PlayReq?>(null) }
+    var playApi by remember { mutableStateOf<XtreamApi?>(null) }
     var reload by remember { mutableIntStateOf(0) }
-    val api = remember(account?.id) { account?.takeIf { it.type == "xtream" }?.let { XtreamApi(it) } }
+    var apis by remember { mutableStateOf<Map<String, XtreamApi?>>(emptyMap()) }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
 
-    LaunchedEffect(account?.id, reload) {
+    LaunchedEffect(enabledKey, reload) {
         catalog = null; error = null
-        if (account != null) {
+        if (enabled.isNotEmpty()) {
             loading = true
-            try { catalog = withContext(Dispatchers.IO) { loadCatalog(account) } } catch (e: Exception) { error = e.message ?: "Yüklenemedi" }
+            val tags = enabled.mapIndexed { i, a -> a to (if (i == 0) "" else a.id.take(6)) }
+            val res = kotlinx.coroutines.coroutineScope {
+                tags.map { (a, t) -> async(Dispatchers.IO) { Triple(t, a, runCatching { loadCatalog(a) }) } }.awaitAll()
+            }
+            val ok = res.filter { it.third.isSuccess }
+            val bad = res.filter { it.third.isFailure }
+            if (ok.isEmpty()) error = bad.firstOrNull()?.third?.exceptionOrNull()?.message ?: "Yüklenemedi"
+            else {
+                apis = tags.associate { (a, t) -> t to a.takeIf { it.type == "xtream" }?.let { XtreamApi(it) } }
+                catalog = mergeCatalogs(ok.map { Triple(it.first, it.second, it.third.getOrThrow()) }, enabled.size > 1)
+                if (bad.isNotEmpty()) android.widget.Toast.makeText(ctx, "Yüklenemeyen liste: " + bad.joinToString { it.second.name }, android.widget.Toast.LENGTH_LONG).show()
+            }
             loading = false
-            if (api != null) try { st.setExpiry(account.id, withContext(Dispatchers.IO) { api.login() }) } catch (e: Exception) { }
+            tags.forEach { (a, t) -> apis[t]?.let { ap -> try { st.setExpiry(a.id, withContext(Dispatchers.IO) { ap.login() }) } catch (e: Exception) { } } }
         }
     }
     val hidL = st.prefs.str("hid_LIVE"); val hidM = st.prefs.str("hid_MOVIE"); val hidS = st.prefs.str("hid_SERIES")
@@ -229,9 +246,10 @@ fun MainScreen(st: AppState, profile: Profile, onSwitch: () -> Unit) {
         st.addRecent(profile.id, item)
         val q = if (item.kind == Kind.LIVE && queue.isEmpty()) {
             cat?.items?.get(Kind.LIVE).orEmpty().filter { it.catId == item.catId }.take(500)
-                .map { QItem(it.title, it.url, it.key, if (api != null) it.id else null) }
+                .map { QItem(it.title, it.url, it.key, if (apis[item.acc] != null) it.id else null) }
         } else queue
-        play = PlayReq(title, url, key, item.kind == Kind.LIVE, if (item.kind == Kind.LIVE && api != null) item.id else null, item.title, q)
+        playApi = apis[item.acc]
+        play = PlayReq(title, url, key, item.kind == Kind.LIVE, if (item.kind == Kind.LIVE && apis[item.acc] != null) item.id else null, item.title, q)
     }
     fun open(item: Item) { if (item.kind == Kind.LIVE) startPlay(item, item.url, item.title) else detail = item }
 
@@ -239,11 +257,11 @@ fun MainScreen(st: AppState, profile: Profile, onSwitch: () -> Unit) {
     val d = detail
     BackHandler(enabled = p == null && d == null && tab != 0) { tab = 0 }
     when {
-        p != null -> PlayerScreen(p, st, profile.id, api) { play = null }
+        p != null -> PlayerScreen(p, st, profile.id, playApi) { play = null }
         d != null -> {
             BackHandler { detail = null }
             Box(Modifier.fillMaxSize()) {
-                DetailScreen(d, st, profile, api, { detail = null }) { url, title, key, q -> startPlay(d, url, title, key, q) }
+                DetailScreen(d, st, profile, apis[d.acc], { detail = null }) { url, title, key, q -> startPlay(d, url, title, key, q) }
                 FloatingBack({ detail = null }, Modifier.align(Alignment.TopStart))
             }
         }
