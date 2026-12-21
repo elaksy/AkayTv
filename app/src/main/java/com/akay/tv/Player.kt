@@ -386,6 +386,7 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
         when {
             dialog.isNotEmpty() -> dialog = ""
             panel -> panel = false
+            err != null -> onClose()
             locked -> {}
             controls && full -> controls = false
             else -> onClose()
@@ -617,6 +618,8 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
             // Parlaklık / ses / atlama göstergesi
             if (hud.isNotEmpty()) Text(hud, Modifier.align(Alignment.Center).clip(RoundedCornerShape(14.dp)).background(Color(0xCC000000)).padding(horizontal = 18.dp, vertical = 10.dp), color = Color.White, fontSize = 18.sp)
 
+            // Hata: geri dönüş düğmesi her zaman görünür
+            if (err != null && !inPip) Text("←", Modifier.align(Alignment.TopStart).padding(10.dp).clip(CircleShape).background(Color(0xBB000000)).tvFocus(26.dp).clickable { onClose() }.padding(horizontal = 16.dp, vertical = 8.dp), fontSize = 22.sp, color = Color.White)
             // Hata
             if (err != null && !inPip) {
                 Column(Modifier.align(Alignment.Center).padding(16.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xDD000000)).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {

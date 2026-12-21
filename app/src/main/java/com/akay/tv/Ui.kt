@@ -242,14 +242,17 @@ fun MainScreen(st: AppState, profile: Profile, onSwitch: () -> Unit) {
         p != null -> PlayerScreen(p, st, profile.id, api) { play = null }
         d != null -> {
             BackHandler { detail = null }
-            DetailScreen(d, st, profile, api, { detail = null }) { url, title, key, q -> startPlay(d, url, title, key, q) }
+            Box(Modifier.fillMaxSize()) {
+                DetailScreen(d, st, profile, api, { detail = null }) { url, title, key, q -> startPlay(d, url, title, key, q) }
+                FloatingBack({ detail = null }, Modifier.align(Alignment.TopStart))
+            }
         }
         else -> Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
             bottomBar = { AkaiBottomBar(tab) { tab = it } }
         ) { pad ->
             Column(Modifier.padding(pad).fillMaxSize()) {
-                AkaiHeader(listOf("Ana sayfa", "Canlı TV", "Filmler", "Diziler", "Radyo", "Ayarlar")[tab], profile.name) { tab = 5 }
+                AkaiHeader(listOf("Ana sayfa", "Canlı TV", "Filmler", "Diziler", "Radyo", "Ayarlar")[tab], profile.name, if (tab != 0) ({ tab = 0 }) else null) { tab = 5 }
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     if (account == null && tab != 5) {
                         val (ic, ttl, sub) = when (tab) {

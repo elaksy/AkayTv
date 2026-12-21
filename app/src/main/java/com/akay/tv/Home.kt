@@ -61,7 +61,7 @@ fun HomeScreen(st: AppState, profile: Profile, cat: Catalog, account: Account?, 
                 }
             }
         }
-        if (recents.isNotEmpty() && pf.bool("sec_continue", true)) item { Shelf("▶ Devam et", recents, onOpen) }
+        if (recents.isNotEmpty() && pf.bool("sec_continue", true)) item { Shelf("▶ Devam et", recents, onOpen) { st.removeRecent(profile.id, it) } }
         if (favs.isNotEmpty() && pf.bool("sec_fav", true)) item { Shelf("★ Favorilerim", favs, onOpen) }
         if (live.isNotEmpty() && pf.bool("sec_live", true)) item {
             Column {
@@ -121,12 +121,17 @@ private fun Hero(list: List<Item>, onOpen: (Item) -> Unit) {
 }
 
 @Composable
-fun Shelf(title: String, list: List<Item>, onOpen: (Item) -> Unit) {
+fun Shelf(title: String, list: List<Item>, onOpen: (Item) -> Unit, onRemove: ((Item) -> Unit)? = null) {
     Column {
         SectionTitle(title, Modifier.padding(horizontal = 16.dp))
         Spacer(Modifier.height(10.dp))
         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(list, key = { it.key }) { PosterCard(it) { onOpen(it) } }
+            items(list, key = { it.key }) { it0 ->
+                Box {
+                    PosterCard(it0) { onOpen(it0) }
+                    if (onRemove != null) Text("✕", Modifier.align(Alignment.TopStart).padding(5.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xDD0E0F1A)).tvFocus(14.dp).clickable { onRemove(it0) }.padding(horizontal = 9.dp, vertical = 4.dp), fontSize = 12.sp, color = Color.White)
+                }
+            }
         }
     }
 }

@@ -80,6 +80,10 @@ class AppState(ctx: Context) {
         val l = accounts.toMutableList(); val t = l[i]; l[i] = l[j]; l[j] = t
         accounts = l; save("accounts", accounts)
     }
+    fun removeRecent(pid: String, item: Item) {
+        recents = recents + (pid to recents[pid].orEmpty().filterNot { it.key == item.key }); save("recents", recents)
+        progress = progress - "$pid|${item.key}"; save("progress", progress)
+    }
     fun clearRecents(pid: String) { recents = recents + (pid to emptyList()); save("recents", recents) }
     fun clearFavs(pid: String) { favs = favs + (pid to emptyList()); save("favs", favs) }
     fun clearProgress() { progress = emptyMap(); save("progress", progress) }

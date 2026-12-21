@@ -151,6 +151,7 @@ fun SettingsScreen(st: AppState, profile: Profile, cat: Catalog?, onSwitch: () -
     var page by rememberSaveable { mutableStateOf("") }
     var addAcc by remember { mutableStateOf(false) }
     var addProf by remember { mutableStateOf(false) }
+    var addSrc by remember { mutableStateOf(false) }
     var tmdb by remember(st.tmdbKey) { mutableStateOf(st.tmdbKey) }
     var confirm by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
     val pings = remember { mutableStateMapOf<String, String>() }
@@ -187,6 +188,7 @@ fun SettingsScreen(st: AppState, profile: Profile, cat: Catalog?, onSwitch: () -
         Triple("about", "ℹ", "Hakkında") to "Sürüm, gizlilik ve yasal bilgiler"
     )
 
+    Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         if (page.isEmpty()) {
             AkayCard {
@@ -213,7 +215,7 @@ fun SettingsScreen(st: AppState, profile: Profile, cat: Catalog?, onSwitch: () -
         } else {
             val h = pages.first { it.first.first == page }.first
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("←", Modifier.clip(CircleShape).tvFocus().clickable { page = "" }.padding(horizontal = 12.dp, vertical = 6.dp), fontSize = 22.sp)
+                Spacer(Modifier.width(52.dp))
                 Text("${h.second}  ${h.third}", fontSize = 20.sp, fontWeight = FontWeight.Bold)
             }
         }
@@ -227,7 +229,7 @@ fun SettingsScreen(st: AppState, profile: Profile, cat: Catalog?, onSwitch: () -
                             RadioButton(active, { st.setActive(a.id) })
                             Column(Modifier.weight(1f)) {
                                 Text(a.name)
-                                Text((if (a.type == "xtream") "Xtream • bitiş ${fmtExp(st.expiry[a.id].orEmpty())}" else if (a.type == "builtin") "Hazır arşiv" else "M3U") + (pings[a.id]?.let { " • $it" } ?: ""), fontSize = 12.sp, color = Dim)
+                                Text((if (a.type == "xtream") "Xtream • bitiş ${fmtExp(st.expiry[a.id].orEmpty())}" else if (a.type == "builtin") "Hazır arşiv" else if (a.type == "json") "JSON" else "M3U") + (pings[a.id]?.let { " • $it" } ?: ""), fontSize = 12.sp, color = Dim)
                             }
                             Text("▲", Modifier.tvFocus().clickable { st.moveAccount(a.id, -1) }.padding(8.dp), color = if (i > 0) Color.White else Color.DarkGray)
                             Text("▼", Modifier.tvFocus().clickable { st.moveAccount(a.id, 1) }.padding(8.dp), color = if (i < st.accounts.lastIndex) Color.White else Color.DarkGray)
@@ -241,6 +243,8 @@ fun SettingsScreen(st: AppState, profile: Profile, cat: Catalog?, onSwitch: () -
                         GhostButton("↻ Yenile") { onReload() }
                         GhostButton("📶 Ping") { pingAll() }
                     }
+                    Spacer(Modifier.height(6.dp))
+                    GhostButton("{ }  JSON / Repo ekle") { addSrc = true }
                     Spacer(Modifier.height(4.dp))
                     GhostButton("🇹🇷  Türkiye ulusal kanallarını ekle") { st.addPreset(PresetTr); onReload(); Toast.makeText(ctx, "Eklendi (iptv-org herkese açık liste)", Toast.LENGTH_SHORT).show() }
                     Spacer(Modifier.height(6.dp))
@@ -444,6 +448,9 @@ fun SettingsScreen(st: AppState, profile: Profile, cat: Catalog?, onSwitch: () -
         if (page.isEmpty()) Text("AkayTV 1.0", Modifier.fillMaxWidth(), color = Color.White.copy(alpha = 0.35f), fontSize = 12.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 
+    if (page.isNotEmpty()) FloatingBack({ page = "" }, Modifier.align(Alignment.TopStart))
+    }
+
     confirm?.let { (msg, act) ->
         AlertDialog(
             onDismissRequest = { confirm = null }, title = { Text("Emin misin?") }, text = { Text(msg) },
@@ -459,6 +466,7 @@ fun SettingsScreen(st: AppState, profile: Profile, cat: Catalog?, onSwitch: () -
             } catch (e: Exception) { done(e.message ?: "Bağlanılamadı") }
         }
     }
+    if (addSrc) AddSourceDialog(st, { addSrc = false }) { onReload() }
     if (addProf) AddProfileDialog(onDismiss = { addProf = false }) { n, pin, kids -> st.addProfile(n, pin, kids); addProf = false }
 }
 

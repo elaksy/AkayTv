@@ -164,6 +164,7 @@ object M3u {
 fun loadCatalog(a: Account): Catalog {
     if (a.type == "builtin") return openCatalog()
     if (a.type == "m3u") return M3u.parse(readList(a.url))
+    if (a.type == "json") return JsonSource.parse(readList(a.url))
     val api = XtreamApi(a)
     api.login()
     val cats = mutableMapOf<Kind, List<Cat>>(); val items = mutableMapOf<Kind, List<Item>>()
@@ -198,6 +199,15 @@ fun readList(url: String): String =
     if (url.startsWith("file:")) File(url.removePrefix("file:")).readText() else Http.get(url)
 
 /** Seçilen yerel M3U dosyasını uygulamanın kendi alanına kopyalar ve "file:" adresini döndürür. */
+fun copyLocalFile(ctx: Context, uri: Uri, id: String, ext: String): String {
+    val dir = File(ctx.filesDir, "lists").apply { mkdirs() }
+    val f = File(dir, "$id.$ext")
+    val input = ctx.contentResolver.openInputStream(uri) ?: throw RuntimeException("Dosya açılamadı")
+    input.use { i -> f.outputStream().use { o -> i.copyTo(o) } }
+    if (f.length() == 0L) throw RuntimeException("Dosya boş")
+    return "file:" + f.absolutePath
+}
+
 fun copyLocalM3u(ctx: Context, uri: Uri, id: String): String {
     val dir = File(ctx.filesDir, "lists").apply { mkdirs() }
     val f = File(dir, "$id.m3u")
