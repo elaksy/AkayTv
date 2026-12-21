@@ -299,10 +299,10 @@ fun MainScreen(st: AppState, profile: Profile, onSwitch: () -> Unit) {
                         }
                     } else when (tab) {
                         0 -> HomeScreen(st, profile, cat!!, account, ::open) { tab = it }
-                        1 -> ContentScreen(Kind.LIVE, cat!!, st, profile, false, ::open)
-                        2 -> ContentScreen(Kind.MOVIE, cat!!, st, profile, false, ::open)
-                        3 -> ContentScreen(Kind.SERIES, cat!!, st, profile, false, ::open)
-                        4 -> ContentScreen(Kind.LIVE, cat!!, st, profile, true, ::open)
+                        1 -> ContentScreen(Kind.LIVE, cat!!, st, profile, false, { apis[it.acc] }, ::open)
+                        2 -> ContentScreen(Kind.MOVIE, cat!!, st, profile, false, { apis[it.acc] }, ::open)
+                        3 -> ContentScreen(Kind.SERIES, cat!!, st, profile, false, { apis[it.acc] }, ::open)
+                        4 -> ContentScreen(Kind.LIVE, cat!!, st, profile, true, { apis[it.acc] }, ::open)
                         else -> SettingsScreen(st, profile, cat, onSwitch) { reload++ }
                     }
                 }

@@ -1,4 +1,4 @@
-@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 
 package com.akay.tv
 
@@ -28,17 +28,32 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import android.content.Intent
+import android.speech.RecognizerIntent
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.lazy.itemsIndexed
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 object ScrollMem { val m = HashMap<String, Int>() }
+object EpgCache { val m = HashMap<String, Pair<Long, List<Epg>>>() }
 
 @Composable
-fun ContentScreen(kind: Kind, cat: Catalog, st: AppState, profile: Profile, radio: Boolean, onOpen: (Item) -> Unit) {
+fun ContentScreen(kind: Kind, cat: Catalog, st: AppState, profile: Profile, radio: Boolean, apiOf: (Item) -> XtreamApi?, onOpen: (Item) -> Unit) {
+    val ctx = LocalContext.current
     val pf = st.prefs
     val tag = "$kind$radio"
     // Görünüm, sıralama ve kategori seçimi kalıcı: içeriğe girip çıkınca aynı kalır
     val mode = pf.int("vm_$tag", if (kind == Kind.LIVE) (if (pf.bool("liveGrid", false)) 1 else 0) else (if (pf.bool("gridDefault", true)) 1 else 0))
     val sort = pf.int("so_$tag", pf.int("sortDef", 0))
-    val catMode = pf.int("cm", 0)
+    val catMode = pf.int("cm_$tag", if (kind == Kind.LIVE) 3 else 0)
+    var catDialog by remember { mutableStateOf(false) }
     val selRaw = pf.str("sel_$tag", "all")
     var q by remember(tag) { mutableStateOf("") }
 
@@ -60,6 +75,29 @@ fun ContentScreen(kind: Kind, cat: Catalog, st: AppState, profile: Profile, radi
         if (favFirst) sorted.sortedByDescending { it.key in favKeys } else sorted
     }
 
+    val voice = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        r.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let { q = it }
+    }
+    fun startVoice() {
+        try {
+            voice.launch(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM).putExtra(RecognizerIntent.EXTRA_LANGUAGE, "tr-TR"))
+        } catch (e: Exception) { Toast.makeText(ctx, "Sesli arama bu cihazda desteklenmiyor", Toast.LENGTH_SHORT).show() }
+    }
+    if (catDialog) AlertDialog(
+        onDismissRequest = { catDialog = false }, title = { Text("Kategori") },
+        text = {
+            LazyColumn(Modifier.heightIn(max = 420.dp)) {
+                val opts = listOf("all" to "Tümü", "fav" to "★ Favori") + cats.map { it.id to it.name }
+                items(opts, key = { it.first }) { o ->
+                    Row(Modifier.fillMaxWidth().tvFocus(10.dp).clickable { setSel(o.first); catDialog = false }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(sel == o.first, { setSel(o.first); catDialog = false }); Text(o.second, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { catDialog = false }) { Text("Kapat") } }
+    )
+
     val ls = rememberLazyListState(ScrollMem.m["$tag-l"] ?: 0)
     val gs = rememberLazyGridState(ScrollMem.m["$tag-g"] ?: 0)
     DisposableEffect(tag) { onDispose { ScrollMem.m["$tag-l"] = ls.firstVisibleItemIndex; ScrollMem.m["$tag-g"] = gs.firstVisibleItemIndex } }
@@ -67,11 +105,32 @@ fun ContentScreen(kind: Kind, cat: Catalog, st: AppState, profile: Profile, radi
     LaunchedEffect(sel, q, sort) { if (firstRun) firstRun = false else { ls.scrollToItem(0); gs.scrollToItem(0) } }
 
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(q, { q = it }, Modifier.weight(1f), singleLine = true, placeholder = { Text("Ara…") }, shape = RoundedCornerShape(16.dp), leadingIcon = { Text("🔍") })
-            SquareBtn(listOf("☰", "▦", "◉")[mode]) { pf.set("vm_$tag", (mode + 1) % 3) }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                q, { q = it }, Modifier.weight(1f), singleLine = true, placeholder = { Text(if (kind == Kind.LIVE) "Kanal ara" else "Ara…") },
+                shape = RoundedCornerShape(28.dp), leadingIcon = { Text("🔍") },
+                trailingIcon = { Text("🎤", Modifier.tvFocus(16.dp).clickable { startVoice() }.padding(10.dp)) }
+            )
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (catMode == 3) {
+                val curName = when (sel) { "all" -> "Tümü"; "fav" -> "★ Favori"; else -> catName[sel].orEmpty() }
+                Row(
+                    Modifier.weight(1f).clip(RoundedCornerShape(28.dp)).background(Color(0xFF2A2F55)).tvFocus(28.dp).clickable { catDialog = true }.padding(horizontal = 18.dp, vertical = 13.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("☰", fontSize = 18.sp); Spacer(Modifier.width(10.dp))
+                    Text(curName, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
+                    Text("▾", fontSize = 16.sp)
+                }
+            } else Spacer(Modifier.weight(1f))
+            listOf("☰", "▦", "◉").forEachIndexed { i, g ->
+                Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(if (mode == i) Color(0x55FFFFFF) else Color.Transparent).tvFocus(12.dp).clickable { pf.set("vm_$tag", i) }, contentAlignment = Alignment.Center) {
+                    Text(g, fontSize = 20.sp, color = if (mode == i) Color.White else Color.White.copy(alpha = 0.7f))
+                }
+            }
             SquareBtn(listOf("⇅", "A-Z", "Yeni")[sort]) { pf.set("so_$tag", (sort + 1) % 3) }
-            SquareBtn(listOf("🏷▭", "🏷◉", "🏷▦")[catMode]) { pf.set("cm", (catMode + 1) % 3) }
+            SquareBtn(listOf("🏷▭", "🏷◉", "🏷▦", "🏷▾")[catMode]) { pf.set("cm_$tag", (catMode + 1) % 4) }
         }
         when (catMode) {
             1 -> LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -86,6 +145,7 @@ fun ContentScreen(kind: Kind, cat: Catalog, st: AppState, profile: Profile, radi
                     cats.forEach { c -> CatCard(c.name, sel == c.id) { setSel(c.id) } }
                 }
             }
+            3 -> {}
             else -> LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 item { FilterChip(sel == "all", { setSel("all") }, { Text("Tümü") }) }
                 item { FilterChip(sel == "fav", { setSel("fav") }, { Text("★ Favori") }) }
@@ -107,24 +167,61 @@ fun ContentScreen(kind: Kind, cat: Catalog, st: AppState, profile: Profile, radi
                 items(list, key = { it.key }) { PosterCard(it) { onOpen(it) } }
             }
         } else {
-            LazyColumn(Modifier.fillMaxSize(), ls, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(list, key = { it.key }) { ch ->
-                    val live = kind == Kind.LIVE
-                    Row(Modifier.fillMaxWidth().frame(16.dp).clickable { onOpen(ch) }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        if (!live || pf.bool("showLogos", true)) {
-                            AsyncImage(ch.image.ifEmpty { null }, null,
-                                (if (live) Modifier.size(52.dp) else Modifier.width(56.dp).aspectRatio(2f / 3f)).clip(RoundedCornerShape(12.dp)).background(Color(0xFF23253B)),
-                                contentScale = if (live) ContentScale.Fit else ContentScale.Crop)
-                            Spacer(Modifier.width(12.dp))
-                        }
+            LazyColumn(Modifier.fillMaxSize(), ls, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(if (kind == Kind.LIVE) 14.dp else 8.dp)) {
+                itemsIndexed(list, key = { _, it -> it.key }) { idx, ch ->
+                    if (kind == Kind.LIVE) LiveRow(idx + 1, ch, ch.key in favKeys, apiOf(ch), pf.bool("showEpg", true), pf.bool("showLogos", true), catName[ch.catId].orEmpty(),
+                        { onOpen(ch) }) { st.toggleFav(profile.id, ch) }
+                    else Row(Modifier.fillMaxWidth().frame(16.dp).clickable { onOpen(ch) }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        AsyncImage(ch.image.ifEmpty { null }, null, Modifier.width(56.dp).aspectRatio(2f / 3f).clip(RoundedCornerShape(12.dp)).background(Color(0xFF23253B)), contentScale = ContentScale.Crop)
+                        Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
-                            Text(ch.title, maxLines = if (live) 1 else 2, overflow = TextOverflow.Ellipsis)
+                            Text(ch.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             Text(catName[ch.catId].orEmpty(), fontSize = 12.sp, color = Color.White.copy(alpha = 0.5f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         TextButton(onClick = { st.toggleFav(profile.id, ch) }) { Text(if (ch.key in favKeys) "★" else "☆", fontSize = 20.sp) }
                     }
                 }
             }
+        }
+    }
+}
+
+/** Canlı TV satırı: sıra no, logo karosu, kanal adı, şimdi oynayan program ve ilerleme çubuğu. Uzun bas: favori. */
+@Composable
+private fun LiveRow(no: Int, ch: Item, fav: Boolean, api: XtreamApi?, showEpg: Boolean, showLogo: Boolean, catLabel: String, onClick: () -> Unit, onLong: () -> Unit) {
+    var epg by remember(ch.key) { mutableStateOf(EpgCache.m[ch.key]?.second.orEmpty()) }
+    LaunchedEffect(ch.key) {
+        if (api != null && showEpg) {
+            val c = EpgCache.m[ch.key]
+            if (c == null || System.currentTimeMillis() - c.first > 300_000) {
+                try {
+                    val l = withContext(Dispatchers.IO) { api.shortEpg(ch.id) }
+                    EpgCache.m[ch.key] = System.currentTimeMillis() to l; epg = l
+                } catch (e: Exception) { }
+            }
+        }
+    }
+    val now = System.currentTimeMillis() / 1000
+    val cur = epg.firstOrNull { now >= it.start && now < it.stop }
+    val tile = RoundedCornerShape(14.dp)
+    Row(
+        Modifier.fillMaxWidth().tvFocus(16.dp).combinedClickable(onClick = onClick, onLongClick = onLong).padding(vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(if (fav) "★" else "$no", Modifier.width(34.dp), fontSize = 14.sp, color = if (fav) Color(0xFFFFD54F) else Color.White.copy(alpha = 0.5f))
+        if (showLogo) {
+            Box(Modifier.width(78.dp).height(52.dp).clip(tile).background(Color(0xFF262A48)).border(1.dp, Color(0x44FFFFFF), tile).padding(6.dp), contentAlignment = Alignment.Center) {
+                AsyncImage(ch.image.ifEmpty { null }, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+            }
+            Spacer(Modifier.width(14.dp))
+        }
+        Column(Modifier.weight(1f)) {
+            Text(ch.title, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (cur != null) {
+                Text(SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(cur.start * 1000)) + "  " + cur.title, fontSize = 13.sp, color = Color.White.copy(alpha = 0.65f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val frac = ((now - cur.start).toFloat() / (cur.stop - cur.start).coerceAtLeast(1)).coerceIn(0f, 1f)
+                Box(Modifier.padding(top = 5.dp).fillMaxWidth().height(3.dp).background(Color(0x33FFFFFF))) { Box(Modifier.fillMaxWidth(frac).fillMaxHeight().background(Color(0xFF26C6DA))) }
+            } else Text(catLabel, fontSize = 12.sp, color = Color.White.copy(alpha = 0.45f), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

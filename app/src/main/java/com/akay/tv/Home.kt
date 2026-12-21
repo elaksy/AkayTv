@@ -43,8 +43,8 @@ fun HomeScreen(st: AppState, profile: Profile, cat: Catalog, account: Account?, 
     }
     val moviesByCat = remember(cat) { movies.groupBy { it.catId } }
     val seriesByCat = remember(cat) { series.groupBy { it.catId } }
-    val movieShelves = remember(cat) { cat.cats[Kind.MOVIE].orEmpty().filter { (moviesByCat[it.id]?.size ?: 0) >= 6 }.take(3) }
-    val seriesShelves = remember(cat) { cat.cats[Kind.SERIES].orEmpty().filter { (seriesByCat[it.id]?.size ?: 0) >= 6 }.take(2) }
+    val movieShelves = remember(cat) { cat.cats[Kind.MOVIE].orEmpty().filter { (moviesByCat[it.id]?.size ?: 0) >= 1 }.take(4) }
+    val seriesShelves = remember(cat) { cat.cats[Kind.SERIES].orEmpty().filter { (seriesByCat[it.id]?.size ?: 0) >= 1 }.take(2) }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
         item {
@@ -69,18 +69,16 @@ fun HomeScreen(st: AppState, profile: Profile, cat: Catalog, account: Account?, 
         if (recents.isNotEmpty() && pf.bool("sec_continue", true)) item { Shelf("▶ Devam et", recents, onOpen) { st.removeRecent(profile.id, it) } }
         if (favs.isNotEmpty() && pf.bool("sec_fav", true)) item { Shelf("★ Favorilerim", favs, onOpen) }
         if (live.isNotEmpty() && pf.bool("sec_live", true)) item {
-            Column {
-                SectionTitle("🔴 Şimdi canlıda", Modifier.padding(horizontal = 16.dp))
-                Spacer(Modifier.height(10.dp))
-                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            NeonBox("🔴 Şimdi canlıda") {
+                LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(live, key = { it.key }) { ChannelTile(it) { onOpen(it) } }
                 }
             }
         }
         if (newMovies.isNotEmpty() && pf.bool("sec_newmovies", true)) item { Shelf("🎬 Yeni eklenen filmler", newMovies, onOpen) }
-        if (pf.bool("sec_cats", true)) movieShelves.forEach { c -> item(key = "m" + c.id) { NeonShelf(c.name, moviesByCat[c.id].orEmpty().take(20), onOpen) } }
+        if (pf.bool("sec_cats", true)) movieShelves.forEach { c -> item(key = "m" + c.id) { Shelf(c.name, moviesByCat[c.id].orEmpty().take(20), onOpen) } }
         if (newSeries.isNotEmpty() && pf.bool("sec_newseries", true)) item { Shelf("🎞 Yeni eklenen diziler", newSeries, onOpen) }
-        if (pf.bool("sec_cats", true)) seriesShelves.forEach { c -> item(key = "s" + c.id) { NeonShelf(c.name, seriesByCat[c.id].orEmpty().take(20), onOpen) } }
+        if (pf.bool("sec_cats", true)) seriesShelves.forEach { c -> item(key = "s" + c.id) { Shelf(c.name, seriesByCat[c.id].orEmpty().take(20), onOpen) } }
         if (account != null && pf.bool("showAccountCard", true)) item {
             AkayCard(Modifier.padding(horizontal = 16.dp)) {
                 SectionTitle("Hesap durumu")
@@ -125,12 +123,25 @@ private fun Hero(list: List<Item>, onOpen: (Item) -> Unit) {
     }
 }
 
+/** Neon çizgili raf çerçevesi: üstte ve altta parlayan çizgi, gradyan kenarlık. */
+@Composable
+fun NeonBox(title: String, content: @Composable ColumnScope.() -> Unit) {
+    val sh = RoundedCornerShape(22.dp)
+    val neon = LocalPrefs.current.bool("neonShelves", true)
+    Column(
+        Modifier.padding(horizontal = 10.dp).then(if (neon) Modifier.clip(sh).background(Color(0x1F0E0F1A)).border(1.6.dp, AkaiGradient, sh) else Modifier).padding(vertical = 8.dp)
+    ) {
+        if (neon) NeonLine()
+        SectionTitle(title, Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
+        content()
+        if (neon) { Spacer(Modifier.height(6.dp)); NeonLine() }
+    }
+}
+
 @Composable
 fun Shelf(title: String, list: List<Item>, onOpen: (Item) -> Unit, onRemove: ((Item) -> Unit)? = null) {
-    Column {
-        SectionTitle(title, Modifier.padding(horizontal = 16.dp))
-        Spacer(Modifier.height(10.dp))
-        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    NeonBox(title) {
+        LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             items(list, key = { it.key }) { it0 ->
                 Box {
                     PosterCard(it0) { onOpen(it0) }
@@ -138,21 +149,6 @@ fun Shelf(title: String, list: List<Item>, onOpen: (Item) -> Unit, onRemove: ((I
                 }
             }
         }
-    }
-}
-
-/** Ana sayfadaki kategori rafları: neon çizgili çerçeve içinde. */
-@Composable
-fun NeonShelf(title: String, list: List<Item>, onOpen: (Item) -> Unit) {
-    val sh = RoundedCornerShape(22.dp)
-    Column(Modifier.padding(horizontal = 10.dp).clip(sh).background(Color(0x120E0F1A)).border(1.4.dp, AkaiGradient, sh).padding(vertical = 8.dp)) {
-        NeonLine()
-        SectionTitle(title, Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
-        LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(list, key = { it.key }) { PosterCard(it) { onOpen(it) } }
-        }
-        Spacer(Modifier.height(4.dp))
-        NeonLine()
     }
 }
 

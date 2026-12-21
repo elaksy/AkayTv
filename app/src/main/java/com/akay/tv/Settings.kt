@@ -222,6 +222,13 @@ fun SettingsScreen(st: AppState, profile: Profile, cat: Catalog?, onSwitch: () -
 
         when (page) {
             "acc" -> {
+                Group("❓ İçerik nasıl eklenir?") {
+                    Text("1) Aboneliğin varsa: sağlayıcının verdiği Xtream bilgilerini (sunucu, kullanıcı, şifre) ya da M3U adresini “Liste ekle” ile gir.\n" +
+                        "2) Dosyan varsa: “Liste ekle” › Dosya ile .m3u seç; .json için “{ } JSON / Repo ekle”.\n" +
+                        "3) Hazır yasal içerik: aşağıdaki “Türkiye ulusal kanalları” ve “Telifsiz film arşivi” düğmeleri.\n" +
+                        "4) GitHub’da herkese açık liste deposu için: “{ } JSON / Repo ekle” › Repo.\n" +
+                        "Eklenen tüm listeler Canlı, Film ve Dizi bölümlerinde birlikte görünür; geçici kapatmak için listenin yanındaki anahtarı kullan.", fontSize = 13.sp, color = Color.White.copy(alpha = 0.7f))
+                }
                 Group("📡 Listelerim") {
                     st.accounts.forEachIndexed { i, a ->
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -321,12 +328,13 @@ fun SettingsScreen(st: AppState, profile: Profile, cat: Catalog?, onSwitch: () -
                 SetSwitch(pf, "sec_newseries", true, "Yeni eklenen diziler")
                 SetSwitch(pf, "sec_cats", true, "Kategori rafları")
                 SetSwitch(pf, "showAccountCard", true, "Hesap durumu kartı")
+                SetSwitch(pf, "neonShelves", true, "Neon çizgili raflar", "Ana sayfadaki rafları parlayan neon çizgilerle çerçeveler")
             }
             "live" -> {
                 Group("📺 Kanal listesi") {
                     SetSwitch(pf, "showLogos", true, "Kanal logoları")
                     SetSwitch(pf, "favFirst", false, "Favoriler önce", "Favori kanallar listenin başında görünür")
-                    SetSwitch(pf, "showEpg", true, "EPG göster", "Oynatıcıda şimdi / sonra program bilgisi")
+                    SetSwitch(pf, "showEpg", true, "EPG göster", "Kanal listesinde ve oynatıcıda şimdi / sonra program bilgisi (Xtream)")
                 }
                 Group("🔁 Bağlantı") {
                     SetSwitch(pf, "autoRetry", true, "Yayın kesilirse yeniden bağlan")
