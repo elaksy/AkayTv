@@ -19,6 +19,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -211,7 +212,7 @@ fun MainScreen(st: AppState, profile: Profile, onSwitch: () -> Unit) {
             loading = true
             val tags = enabled.mapIndexed { i, a -> a to (if (i == 0) "" else a.id.take(6)) }
             val res = kotlinx.coroutines.coroutineScope {
-                tags.map { (a, t) -> kotlinx.coroutines.async(Dispatchers.IO) { Triple(t, a, runCatching { loadCatalog(a) }) } }.awaitAll()
+                tags.map { (a, t) -> async(Dispatchers.IO) { Triple(t, a, runCatching { loadCatalog(a) }) } }.awaitAll()
             }
             val ok = res.filter { it.third.isSuccess }
             val bad = res.filter { it.third.isFailure }
