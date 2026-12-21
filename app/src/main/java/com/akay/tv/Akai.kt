@@ -141,7 +141,6 @@ fun FloatingBack(onClick: () -> Unit, modifier: Modifier = Modifier) {
 }
 
 /** Yüzen, yuvarlak köşeli alt menü; seçili sekme gradyanla dolar. */
-@Composable
 val BarStyleNames = listOf("Gökkuşağı neon (hareketli)", "Tema rengi neon", "Mavi-pembe neon", "Yeşil-sarı neon", "Kırmızı-turuncu neon", "Düz (çizgisiz)")
 private val BarPalettes: List<List<Color>?> = listOf(
     listOf(Color(0xFFFF3B5C), Color(0xFFFFB400), Color(0xFF38E1C6), Color(0xFF3DA9FF), Color(0xFFB86BFF), Color(0xFFFF3B5C)),
