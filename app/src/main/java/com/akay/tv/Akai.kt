@@ -143,7 +143,7 @@ fun FloatingBack(onClick: () -> Unit, modifier: Modifier = Modifier) {
 /** Yüzen, yuvarlak köşeli alt menü; seçili sekme gradyanla dolar. */
 @Composable
 fun AkaiBottomBar(selected: Int, onSelect: (Int) -> Unit) {
-    val items = listOf("🏠" to "Ana", "📺" to "Canlı", "🎬" to "Film", "🎞" to "Dizi", "📻" to "Radyo", "⚙" to "Ayar")
+    val items = listOf("🏠" to "Ana Ekran", "📺" to "Canlı TV", "🎬" to "Filmler", "🎞" to "Diziler", "📻" to "Radyo", "⚙" to "Ayarlar")
     val iconStyle = LocalPrefs.current.int("iconSet", 0)
     val shape = RoundedCornerShape(28.dp)
     Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
@@ -161,7 +161,7 @@ fun AkaiBottomBar(selected: Int, onSelect: (Int) -> Unit) {
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     NeonIcon(i, iconStyle, 24.dp, sel)
-                    Text(label, fontSize = 11.sp, color = fg, fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
+                    Text(label, fontSize = 9.sp, color = fg, fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
                 }
             }
         }
