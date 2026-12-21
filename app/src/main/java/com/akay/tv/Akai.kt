@@ -142,13 +142,38 @@ fun FloatingBack(onClick: () -> Unit, modifier: Modifier = Modifier) {
 
 /** Yüzen, yuvarlak köşeli alt menü; seçili sekme gradyanla dolar. */
 @Composable
+val BarStyleNames = listOf("Gökkuşağı neon (hareketli)", "Tema rengi neon", "Mavi-pembe neon", "Yeşil-sarı neon", "Kırmızı-turuncu neon", "Düz (çizgisiz)")
+private val BarPalettes: List<List<Color>?> = listOf(
+    listOf(Color(0xFFFF3B5C), Color(0xFFFFB400), Color(0xFF38E1C6), Color(0xFF3DA9FF), Color(0xFFB86BFF), Color(0xFFFF3B5C)),
+    null,
+    listOf(Color(0xFF3DA9FF), Color(0xFFFF4FD8), Color(0xFF3DA9FF)),
+    listOf(Color(0xFF2ECC71), Color(0xFFFFE14D), Color(0xFF2ECC71)),
+    listOf(Color(0xFFFF3B5C), Color(0xFFFF9A3D), Color(0xFFFF3B5C)),
+    emptyList()
+)
+
+@Composable
 fun AkaiBottomBar(selected: Int, onSelect: (Int) -> Unit) {
     val items = listOf("🏠" to "Ana Ekran", "📺" to "Canlı TV", "🎬" to "Filmler", "🎞" to "Diziler", "📻" to "Radyo", "⚙" to "Ayarlar")
     val iconStyle = LocalPrefs.current.int("iconSet", 0)
     val shape = RoundedCornerShape(28.dp)
+    val style = LocalPrefs.current.int("barStyle", 0).coerceIn(0, BarPalettes.size - 1)
+    val colors = BarPalettes[style] ?: listOf(Violet, Pink, Violet)
+    val neon = colors.isNotEmpty()
+    val tr = androidx.compose.animation.core.rememberInfiniteTransition(label = "bar")
+    val shift by tr.animateFloat(
+        0f, 1400f,
+        androidx.compose.animation.core.infiniteRepeatable(tween(6000, easing = androidx.compose.animation.core.LinearEasing)),
+        label = "barShift"
+    )
+    val brush = if (neon) Brush.linearGradient(colors, start = androidx.compose.ui.geometry.Offset(shift, 0f), end = androidx.compose.ui.geometry.Offset(shift + 1400f, 0f), tileMode = androidx.compose.ui.graphics.TileMode.Repeated)
+        else Brush.linearGradient(listOf(Color(0x22FFFFFF), Color(0x22FFFFFF)))
+    val selBrush = if (neon) Brush.horizontalGradient(listOf(colors.first(), colors[colors.size / 2])) else AkaiGradient
     Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
         Row(
-            Modifier.fillMaxWidth().clip(shape).background(Color(0xFF12121F)).border(1.dp, Color(0x22FFFFFF), shape).padding(5.dp),
+            Modifier.fillMaxWidth()
+                .then(if (neon) Modifier.shadow(14.dp, shape, ambientColor = colors[colors.size / 2], spotColor = colors.first()) else Modifier)
+                .clip(shape).background(Color(0xFF12121F)).border(if (neon) 2.dp else 1.dp, brush, shape).padding(5.dp),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             items.forEachIndexed { i, (icon, label) ->
@@ -156,7 +181,7 @@ fun AkaiBottomBar(selected: Int, onSelect: (Int) -> Unit) {
                 val fg by animateColorAsState(if (sel) Ink else Color.White.copy(alpha = 0.75f), label = "fg")
                 Column(
                     Modifier.weight(1f).clip(RoundedCornerShape(22.dp))
-                        .then(if (sel) Modifier.background(AkaiGradient) else Modifier)
+                        .then(if (sel) Modifier.background(selBrush) else Modifier)
                         .tvFocus().clickable { onSelect(i) }.padding(vertical = 7.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
