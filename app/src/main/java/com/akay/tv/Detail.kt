@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
@@ -24,12 +25,17 @@ fun DetailScreen(item: Item, st: AppState, profile: Profile, api: XtreamApi?, on
     var eps by remember { mutableStateOf<List<Episode>>(emptyList()) }
     var season by remember { mutableIntStateOf(1) }
     var err by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    val ia = item.url.startsWith("ia:")
+    var busy by remember { mutableStateOf(false) }
 
     LaunchedEffect(item.key, st.tmdbKey) {
         info = try { withContext(Dispatchers.IO) { Tmdb.fetch(st.tmdbKey, item.title, item.kind == Kind.SERIES) } } catch (e: Exception) { null }
     }
     LaunchedEffect(item.key) {
-        if (item.kind == Kind.SERIES && api != null) {
+        if (item.kind == Kind.SERIES && ia) {
+            try { eps = withContext(Dispatchers.IO) { Archive.episodes(item.url) } } catch (e: Exception) { err = e.message }
+        } else if (item.kind == Kind.SERIES && api != null) {
             try { eps = withContext(Dispatchers.IO) { api.episodes(item.id) }; season = eps.firstOrNull()?.season ?: 1 } catch (e: Exception) { err = e.message }
         }
     }
@@ -54,10 +60,16 @@ fun DetailScreen(item: Item, st: AppState, profile: Profile, api: XtreamApi?, on
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (item.kind == Kind.MOVIE) {
                     val pos = st.progressOf(profile.id, item.key)
-                    GradButton(if (pos > 5000) "▶  Kaldığın yerden" else "▶  Oynat", Modifier.weight(1f)) { onPlay(item.url, item.title, item.key, emptyList()) }
+                    GradButton(if (busy) "Yükleniyor…" else if (pos > 5000) "▶  Kaldığın yerden" else "▶  Oynat", Modifier.weight(1f)) {
+                        if (!ia) onPlay(item.url, item.title, item.key, emptyList())
+                        else if (!busy) { busy = true; err = null; scope.launch {
+                            try { onPlay(withContext(Dispatchers.IO) { Archive.resolveMovie(item.url) }, item.title, item.key, emptyList()) } catch (e: Exception) { err = e.message ?: "Video adresi alınamadı" }
+                            busy = false } }
+                    }
                 }
                 GhostButton(if (fav) "★ Favoride" else "☆ Favori", if (item.kind == Kind.MOVIE) Modifier else Modifier.weight(1f)) { st.toggleFav(profile.id, item) }
             }
+            if (item.kind == Kind.MOVIE) err?.let { Text("Hata: $it", color = MaterialTheme.colorScheme.error) }
             info?.overview?.takeIf { it.isNotBlank() }?.let { Text(it, color = Color.White.copy(alpha = 0.85f), lineHeight = 21.sp) }
             info?.cast?.takeIf { it.isNotEmpty() }?.let {
                 AkayCard { SectionTitle("Oyuncular"); Spacer(Modifier.height(6.dp)); Text(it.joinToString("  •  "), fontSize = 13.sp, color = Color.White.copy(alpha = 0.75f)) }
@@ -66,7 +78,7 @@ fun DetailScreen(item: Item, st: AppState, profile: Profile, api: XtreamApi?, on
 
             if (item.kind == Kind.SERIES) {
                 SectionTitle("Bölümler")
-                if (api == null) Text("Dizi bölümleri yalnızca Xtream hesaplarında desteklenir.")
+                if (api == null && !ia) Text("Dizi bölümleri yalnızca Xtream hesaplarında desteklenir.")
                 err?.let { Text("Hata: $it", color = MaterialTheme.colorScheme.error) }
                 val seasons = eps.map { it.season }.distinct()
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -255,7 +255,7 @@ fun SettingsScreen(st: AppState, profile: Profile, cat: Catalog?, onSwitch: () -
                     Spacer(Modifier.height(4.dp))
                     GhostButton("🇹🇷  Türkiye ulusal kanallarını ekle") { st.addPreset(PresetTr); onReload(); Toast.makeText(ctx, "Eklendi (iptv-org herkese açık liste)", Toast.LENGTH_SHORT).show() }
                     Spacer(Modifier.height(6.dp))
-                    GhostButton("🎬  Telifsiz film arşivini ekle") { st.addPreset(PresetOpen); onReload(); Toast.makeText(ctx, "5 telifsiz film eklendi", Toast.LENGTH_SHORT).show() }
+                    GhostButton("🎬  Telifsiz film ve dizi arşivini ekle") { st.addPreset(PresetOpen); onReload(); Toast.makeText(ctx, "Telifsiz arşiv eklendi (internetten yüklenir)", Toast.LENGTH_SHORT).show() }
                     SetSwitch(pf, "autoPing", true, "Otomatik ping ölçümü", "Bu sayfa açılınca sunucu yanıt süresi ölçülür")
                 }
                 Group("👥 Profiller") {
