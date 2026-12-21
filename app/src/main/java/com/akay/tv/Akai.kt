@@ -114,6 +114,21 @@ fun AkaiHeader(title: String, profileName: String, onBack: (() -> Unit)? = null,
     }
 }
 
+/** Neon çizgi: parlayan, nefes alan gradyan ayraç. */
+@Composable
+fun NeonLine(modifier: Modifier = Modifier) {
+    val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "neon")
+    val a by t.animateFloat(
+        0.5f, 1f,
+        androidx.compose.animation.core.infiniteRepeatable(tween(1800, easing = androidx.compose.animation.core.LinearEasing), androidx.compose.animation.core.RepeatMode.Reverse),
+        label = "neonA"
+    )
+    Box(modifier.fillMaxWidth().height(7.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxWidth().height(7.dp).background(Brush.horizontalGradient(listOf(Color.Transparent, Violet.copy(alpha = 0.28f * a), Pink.copy(alpha = 0.28f * a), Color.Transparent))))
+        Box(Modifier.fillMaxWidth().height(2.dp).background(Brush.horizontalGradient(listOf(Color.Transparent, Violet.copy(alpha = a), Pink.copy(alpha = a), Color.Transparent))))
+    }
+}
+
 /** Her sayfada sol üstte sabit duran geri düğmesi (kaydırınca yerinden oynamaz). */
 @Composable
 fun FloatingBack(onClick: () -> Unit, modifier: Modifier = Modifier) {
