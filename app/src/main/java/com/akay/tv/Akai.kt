@@ -100,14 +100,28 @@ fun AkaiWordmark(size: TextUnit = 22.sp) {
 
 /** Her sekmenin üstündeki başlık şeridi: logo, sayfa adı, profil avatarı. */
 @Composable
-fun AkaiHeader(title: String, profileName: String, onProfile: () -> Unit) {
+fun AkaiHeader(title: String, profileName: String, onBack: (() -> Unit)? = null, onProfile: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (onBack != null) {
+            Text("←", Modifier.clip(androidx.compose.foundation.shape.CircleShape).tvFocus(20.dp).clickable(onClick = onBack).padding(horizontal = 10.dp, vertical = 4.dp), fontSize = 22.sp, color = Color.White)
+            Spacer(Modifier.width(6.dp))
+        }
         AkaiWordmark(22.sp)
         Spacer(Modifier.weight(1f))
         Text(title, color = Color.White.copy(alpha = 0.6f), fontSize = 14.sp)
         Spacer(Modifier.width(10.dp))
         Avatar(profileName, 34.dp, Modifier.tvFocus().clickable(onClick = onProfile))
     }
+}
+
+/** Her sayfada sol üstte sabit duran geri düğmesi (kaydırınca yerinden oynamaz). */
+@Composable
+fun FloatingBack(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val c = androidx.compose.foundation.shape.CircleShape
+    Box(
+        modifier.padding(12.dp).size(44.dp).clip(c).background(Color(0xDD0E0F1A)).border(1.dp, AkaiGradient, c).tvFocus(22.dp).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) { Text("←", fontSize = 20.sp, color = Color.White) }
 }
 
 /** Yüzen, yuvarlak köşeli alt menü; seçili sekme gradyanla dolar. */

@@ -40,7 +40,6 @@ fun DetailScreen(item: Item, st: AppState, profile: Profile, api: XtreamApi?, on
         Box(Modifier.fillMaxWidth().height(340.dp)) {
             AsyncImage(image, null, Modifier.fillMaxSize().background(CardBg), contentScale = ContentScale.Crop, alignment = Alignment.TopCenter)
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x55000000), Color(0x00000000), MaterialTheme.colorScheme.background))))
-            Text("←", Modifier.align(Alignment.TopStart).padding(14.dp).clip(RoundedCornerShape(14.dp)).background(Color(0x99000000)).tvFocus().clickable(onClick = onBack).padding(horizontal = 16.dp, vertical = 8.dp), fontSize = 20.sp)
             Column(Modifier.align(Alignment.BottomStart).padding(16.dp)) {
                 Text(item.title, fontSize = 26.sp, fontWeight = FontWeight.Black, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 val r = info?.rating?.takeIf { it > 0 }?.let { "%.1f".format(it) } ?: item.rating.takeIf { it.isNotBlank() && it != "0" }
