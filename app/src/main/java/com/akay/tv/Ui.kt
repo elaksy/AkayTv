@@ -48,6 +48,7 @@ fun AppRoot(st: AppState) {
         st.accounts.isEmpty() && !st.setupSkipped -> Onboarding(st, onSkip = {
             st.skipSetup(); profile = st.profiles.firstOrNull { it.pin.isEmpty() }
         }) { profile = it }
+        !st.prefs.bool("profileDone", false) -> CreateProfile(st) { profile = it }
         p == null -> ProfileGate(st) { profile = it }
         else -> MainScreen(st, p) { profile = null }
     }
@@ -357,4 +358,32 @@ fun UpdateDialog() {
         },
         dismissButton = { TextButton(enabled = Updater.progress == null, onClick = { Updater.pending = null }) { Text("Sonra") } }
     )
+}
+
+// ======================= İLK KULLANIM: KENDİ PROFİLİNİ OLUŞTUR =======================
+@Composable
+fun CreateProfile(st: AppState, onDone: (Profile) -> Unit) {
+    var name by remember { mutableStateOf("") }
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF241660), Color(0xFF07070F))))) {
+        Column(Modifier.fillMaxSize().padding(28.dp).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            AkaiWordmark(40.sp)
+            Spacer(Modifier.height(10.dp))
+            Text("Hoş geldin! Profilini oluştur", color = Color.White.copy(alpha = 0.85f), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(6.dp))
+            Text("Favorilerin, izleme geçmişin ve ayarların bu profile kaydedilir.", color = Color.White.copy(alpha = 0.55f), fontSize = 13.sp)
+            Spacer(Modifier.height(22.dp))
+            Avatar(name.ifBlank { "?" }, 88.dp)
+            Spacer(Modifier.height(18.dp))
+            OutlinedTextField(name, { name = it.take(20) }, Modifier.widthIn(max = 380.dp).fillMaxWidth(), singleLine = true,
+                label = { Text("Adın") }, shape = RoundedCornerShape(16.dp))
+            Spacer(Modifier.height(18.dp))
+            GradButton("Devam et", Modifier.widthIn(max = 380.dp).fillMaxWidth()) {
+                val n = name.trim().ifEmpty { "Ben" }
+                val p = st.profiles.first()
+                st.renameProfile(p.id, n)
+                st.prefs.set("profileDone", true)
+                onDone(p.copy(name = n))
+            }
+        }
+    }
 }

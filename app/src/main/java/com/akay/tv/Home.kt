@@ -60,7 +60,7 @@ fun HomeScreen(st: AppState, profile: Profile, cat: Catalog, account: Account?, 
                     Column(
                         Modifier.weight(1f).frame(16.dp).clickable { onNav(idx) }.padding(vertical = 14.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
-                    ) { NeonIcon(ic, pf.int("iconSet", 0), 30.dp); Spacer(Modifier.height(6.dp)); Text(lb, fontSize = 12.sp) }
+                    ) { NeonIcon(ic, pf.int("iconSet", 2), 30.dp); Spacer(Modifier.height(6.dp)); Text(lb, fontSize = 12.sp) }
                 }
             }
             NeonLine(Modifier.padding(horizontal = 16.dp, vertical = 6.dp))

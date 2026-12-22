@@ -290,9 +290,9 @@ fun SettingsScreen(st: AppState, profile: Profile, cat: Catalog?, onSwitch: () -
                 }
                 Group("✨ İkonlar ve kartlar") {
                     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-                        listOf(Ic.HOME, Ic.LIVE, Ic.MOVIE, Ic.SERIES, Ic.RADIO, Ic.SETTINGS).forEach { NeonIcon(it, pf.int("iconSet", 0), 36.dp) }
+                        listOf(Ic.HOME, Ic.LIVE, Ic.MOVIE, Ic.SERIES, Ic.RADIO, Ic.SETTINGS).forEach { NeonIcon(it, pf.int("iconSet", 2), 36.dp) }
                     }
-                    SetChoice(pf, "iconSet", 0, "İkon seti", IconSetNames, "Alt menü ve kısayollardaki ikon stili")
+                    SetChoice(pf, "iconSet", 2, "İkon seti", IconSetNames, "Alt menü ve kısayollardaki ikon stili")
                     SetChoice(pf, "barStyle", 0, "Alt menü çizgileri", BarStyleNames, "Alt menü çerçevesinin neon renkleri")
                     SetChoice(pf, "cardStyle", 0, "Kart çerçevesi", listOf("Neon çerçeve", "Cam", "Düz"), "Poster, kanal ve ayar kartlarının görünümü")
                 }
