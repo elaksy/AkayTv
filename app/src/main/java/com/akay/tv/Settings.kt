@@ -329,6 +329,7 @@ fun SettingsScreen(st: AppState, profile: Profile, cat: Catalog?, onSwitch: () -
                 SetSwitch(pf, "sec_newseries", true, "Yeni eklenen diziler")
                 SetSwitch(pf, "sec_cats", true, "Kategori rafları")
                 SetSwitch(pf, "showAccountCard", true, "Hesap durumu kartı")
+                SetSwitch(pf, "surprise", true, "Sürpriz düğmesi", "Ana sayfada rastgele film, dizi veya kanal önerir")
                 SetSwitch(pf, "neonShelves", true, "Neon çizgili raflar", "Ana sayfadaki rafları parlayan neon çizgilerle çerçeveler")
             }
             "live" -> {

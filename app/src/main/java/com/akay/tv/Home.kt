@@ -50,6 +50,11 @@ fun HomeScreen(st: AppState, profile: Profile, cat: Catalog, account: Account?, 
         item {
             Text("Merhaba, ${profile.name} 👋", Modifier.padding(horizontal = 16.dp), fontSize = 22.sp, fontWeight = FontWeight.Bold)
         }
+        if (pf.bool("surprise", true) && cat.items.values.any { it.isNotEmpty() }) item {
+            var show by remember { mutableStateOf(false) }
+            GradButton("🎲  Bana sürpriz yap", Modifier.padding(horizontal = 16.dp).fillMaxWidth()) { show = true }
+            if (show) SurpriseDialog(cat, radioIds, favKeys, { show = false }) { show = false; onOpen(it) }
+        }
         if (featured.isNotEmpty() && pf.bool("showHero", true)) item { Hero(featured, onOpen) }
         if (pf.bool("showShortcuts", false)) item {
             Column {
@@ -176,4 +181,47 @@ fun PosterCard(item: Item, onClick: () -> Unit) {
             fontSize = 11.sp, color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.Bold)
         Text(item.title, Modifier.align(Alignment.BottomStart).padding(8.dp), maxLines = 2, overflow = TextOverflow.Ellipsis, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
     }
+}
+
+/** Ne izleyeceğine karar veremeyenler için: türe göre rastgele bir film, dizi ya da kanal önerir. */
+@Composable
+fun SurpriseDialog(cat: Catalog, radioIds: Set<String>, favKeys: Set<String>, onClose: () -> Unit, onOpen: (Item) -> Unit) {
+    var filter by remember { mutableIntStateOf(0) } // 0 hepsi, 1 film, 2 dizi, 3 canlı
+    var seed by remember { mutableIntStateOf(0) }
+    val pool = remember(cat, filter) {
+        val m = cat.items[Kind.MOVIE].orEmpty(); val s = cat.items[Kind.SERIES].orEmpty()
+        val l = cat.items[Kind.LIVE].orEmpty().filter { it.catId !in radioIds }
+        when (filter) { 1 -> m; 2 -> s; 3 -> l; else -> (m + s).ifEmpty { l } }
+    }
+    // Posteri olanlar öne alınır; böylece öneri daha çok göze hoş gelir
+    val pick = remember(pool, seed) {
+        val withImg = pool.filter { it.image.isNotBlank() }
+        (withImg.ifEmpty { pool }).randomOrNull()
+    }
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text("🎲 Bugün bunu izle") },
+        text = {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("Hepsi", "Film", "Dizi", "Canlı").forEachIndexed { i, t -> FilterChip(filter == i, { filter = i }, { Text(t) }) }
+                }
+                Spacer(Modifier.height(14.dp))
+                if (pick == null) Text("Bu türde içerik yok.") else {
+                    AsyncImage(pick.image.ifEmpty { null }, null,
+                        Modifier.height(210.dp).aspectRatio(2f / 3f).clip(RoundedCornerShape(16.dp)).background(Color(0xFF23253B)), contentScale = ContentScale.Crop)
+                    Spacer(Modifier.height(10.dp))
+                    Text(pick.title, fontWeight = FontWeight.Bold, fontSize = 17.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                    Text(kindLabel(pick.kind) + (pick.rating.takeIf { it.isNotBlank() && it != "0" }?.let { "  ·  ★ $it" } ?: ""), fontSize = 12.sp, color = Color.White.copy(alpha = 0.6f))
+                }
+            }
+        },
+        confirmButton = { TextButton(enabled = pick != null, onClick = { pick?.let(onOpen) }) { Text("▶ Aç") } },
+        dismissButton = {
+            Row {
+                TextButton(onClick = { seed++ }) { Text("🎲 Başka") }
+                TextButton(onClick = onClose) { Text("Kapat") }
+            }
+        }
+    )
 }
