@@ -6,12 +6,20 @@ plugins {
 android {
     namespace = "com.akay.tv"
     compileSdk = 34
+    signingConfigs {
+        // Sabit imza anahtarı yalnızca GitHub'ın gizli değişkenlerinden gelir (depoda saklanmaz).
+        val ks = System.getenv("KEYSTORE_FILE")
+        if (ks != null) create("akay") {
+            storeFile = file(ks); storePassword = System.getenv("KEYSTORE_PASS"); keyAlias = "akaytv"; keyPassword = System.getenv("KEYSTORE_PASS")
+        }
+    }
     defaultConfig {
         applicationId = "com.akay.tv"
         minSdk = 23
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0.0"
+        val code = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
+        versionCode = code
+        versionName = "1.0.$code"
     }
     buildFeatures { compose = true }
     composeOptions { kotlinCompilerExtensionVersion = "1.5.14" }
@@ -20,7 +28,10 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
-    buildTypes { release { isMinifyEnabled = false } }
+    buildTypes {
+        debug { signingConfigs.findByName("akay")?.let { signingConfig = it } }
+        release { isMinifyEnabled = false; signingConfigs.findByName("akay")?.let { signingConfig = it } }
+    }
 }
 
 dependencies {

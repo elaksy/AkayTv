@@ -1,5 +1,8 @@
 name: APK derle
 
+permissions:
+  contents: write
+
 on:
   push:
     branches: [ '**' ]
@@ -23,10 +26,34 @@ jobs:
         with:
           gradle-version: 8.9
 
+      - name: İmza anahtarını hazırla
+        env:
+          KS_B64: ${{ secrets.KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/akaytv.p12"
+            echo "KEYSTORE_FILE=$RUNNER_TEMP/akaytv.p12" >> "$GITHUB_ENV"
+            echo "KEYSTORE_PASS=${{ secrets.KEYSTORE_PASS }}" >> "$GITHUB_ENV"
+          else
+            echo "::warning::KEYSTORE_B64 gizli değişkeni yok: APK sabit anahtarla imzalanmayacak, güncelleme yayınlanmayacak."
+          fi
+
       - name: Debug APK derle
         run: |
           set -o pipefail
           gradle assembleDebug --no-daemon --stacktrace 2>&1 | tee build.log
+
+      - name: Güncelleme sürümü yayınla (yalnızca main)
+        if: github.ref == 'refs/heads/main' && env.KEYSTORE_FILE != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cp app/build/outputs/apk/debug/*.apk AkayTV.apk
+          NOTES="$(git log -1 --pretty=%b | head -n1)"; [ -n "$NOTES" ] || NOTES="$(git log -1 --pretty=%s)"
+          SUM="$(sha256sum AkayTV.apk | cut -d' ' -f1)"
+          gh release create "build-${{ github.run_number }}" AkayTV.apk --title "AkayTV ${{ github.run_number }}" --notes "$NOTES
+
+sha256: $SUM" --latest
 
       - name: Hata özeti
         if: failure()

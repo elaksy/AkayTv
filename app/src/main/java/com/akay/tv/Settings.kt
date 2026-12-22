@@ -321,7 +321,7 @@ fun SettingsScreen(st: AppState, profile: Profile, cat: Catalog?, onSwitch: () -
             }
             "home" -> Group("🏠 Ana sayfa bölümleri") {
                 SetSwitch(pf, "showHero", true, "Öne çıkanlar (slayt)")
-                SetSwitch(pf, "showShortcuts", true, "Kısayol kartları")
+                SetSwitch(pf, "showShortcuts", false, "Kısayol kartları", "Ana sayfada Canlı TV/Filmler/Diziler/Radyo kartları (alt menüde zaten var)")
                 SetSwitch(pf, "sec_continue", true, "Devam et")
                 SetSwitch(pf, "sec_fav", true, "Favorilerim")
                 SetSwitch(pf, "sec_live", true, "Şimdi canlıda")
@@ -443,7 +443,22 @@ fun SettingsScreen(st: AppState, profile: Profile, cat: Catalog?, onSwitch: () -
             }
             "about" -> {
                 Group("ℹ AkayTV") {
-                    Text("Sürüm 1.0", fontSize = 15.sp)
+                    Text("Sürüm ${Updater.currentName(ctx)} (${Updater.currentCode(ctx)})", fontSize = 15.sp)
+                    SetSwitch(pf, "autoUpdate", true, "Açılışta güncellemeyi denetle", "Yeni sürüm varsa indirip kurmayı önerir")
+                    GhostButton("⟳  Güncellemeleri şimdi denetle") {
+                        scope.launch {
+                            try {
+                                val i = withContext(Dispatchers.IO) { Updater.check(ctx) }
+                                if (i == null) Toast.makeText(ctx, "Uygulama güncel", Toast.LENGTH_SHORT).show() else Updater.pending = i
+                            } catch (e: Exception) { Toast.makeText(ctx, "Denetlenemedi: ${e.message}", Toast.LENGTH_LONG).show() }
+                        }
+                    }
+                    GhostButton("⟳  Yayıncı listelerini şimdi yenile") {
+                        scope.launch {
+                            try { withContext(Dispatchers.IO) { RemoteSources.sync(st) }; onReload(); Toast.makeText(ctx, "Listeler yenilendi", Toast.LENGTH_SHORT).show() }
+                            catch (e: Exception) { Toast.makeText(ctx, "Yenilenemedi: ${e.message}", Toast.LENGTH_LONG).show() }
+                        }
+                    }
                     Text("Oynatıcı: Media3 ExoPlayer 1.4.1 (HLS, MP4, TS, altyazı, Chromecast)", fontSize = 12.sp, color = Dim)
                     Spacer(Modifier.height(8.dp))
                     Text("AkayTV bir medya oynatıcıdır; kendi içerik sağlamaz. Yalnızca senin eklediğin liste ve bağlantıları oynatır. İçeriklerin yasal kullanımı sana aittir.", fontSize = 13.sp, color = Dim)
@@ -454,7 +469,7 @@ fun SettingsScreen(st: AppState, profile: Profile, cat: Catalog?, onSwitch: () -
             }
         }
 
-        if (page.isEmpty()) Text("AkayTV 1.0", Modifier.fillMaxWidth(), color = Color.White.copy(alpha = 0.35f), fontSize = 12.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        if (page.isEmpty()) Text("AkayTV ${Updater.currentName(ctx)}", Modifier.fillMaxWidth(), color = Color.White.copy(alpha = 0.35f), fontSize = 12.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 
     if (page.isNotEmpty()) FloatingBack({ page = "" }, Modifier.align(Alignment.TopStart))
