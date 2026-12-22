@@ -51,9 +51,8 @@ jobs:
           cp app/build/outputs/apk/debug/*.apk AkayTV.apk
           NOTES="$(git log -1 --pretty=%b | head -n1)"; [ -n "$NOTES" ] || NOTES="$(git log -1 --pretty=%s)"
           SUM="$(sha256sum AkayTV.apk | cut -d' ' -f1)"
-          gh release create "build-${{ github.run_number }}" AkayTV.apk --title "AkayTV ${{ github.run_number }}" --notes "$NOTES
-
-sha256: $SUM" --latest
+          printf '%s\n\nsha256: %s\n' "$NOTES" "$SUM" > notes.txt
+          gh release create "build-${{ github.run_number }}" AkayTV.apk --title "AkayTV ${{ github.run_number }}" --notes-file notes.txt --latest
 
       - name: Hata özeti
         if: failure()
