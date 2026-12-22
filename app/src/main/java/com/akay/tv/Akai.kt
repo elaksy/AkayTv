@@ -154,7 +154,7 @@ private val BarPalettes: List<List<Color>?> = listOf(
 @Composable
 fun AkaiBottomBar(selected: Int, onSelect: (Int) -> Unit) {
     val items = listOf("🏠" to "Ana Ekran", "📺" to "Canlı TV", "🎬" to "Filmler", "🎞" to "Diziler", "📻" to "Radyo", "⚙" to "Ayarlar")
-    val iconStyle = LocalPrefs.current.int("iconSet", 0)
+    val iconStyle = LocalPrefs.current.int("iconSet", 2)
     val shape = RoundedCornerShape(28.dp)
     val style = LocalPrefs.current.int("barStyle", 0).coerceIn(0, BarPalettes.size - 1)
     val colors = BarPalettes[style] ?: listOf(Violet, Pink, Violet)
