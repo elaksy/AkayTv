@@ -60,6 +60,17 @@ class AppState(ctx: Context) {
         if (accounts.none { it.id == a.id }) { accounts = accounts + a; save("accounts", accounts) }
         setActive(a.id)
     }
+    /** Yayıncı listelerini uygular: "rm-" listeleri güncellenir/eklenir/kaldırılır, kullanıcının kendi listeleri korunur. */
+    fun applyRemote(remote: List<Account>) {
+        val urls = remote.map { it.url }.filter { it.isNotBlank() }.toSet()
+        val hasBuiltin = remote.any { it.type == "builtin" }
+        val mine = accounts.filter { a ->
+            !a.id.startsWith("rm-") && !(a.url.isNotBlank() && a.url in urls) && !(hasBuiltin && a.id == PRESET_OPEN_ID)
+        }
+        val merged = remote + mine
+        if (merged != accounts) { accounts = merged; save("accounts", accounts) }
+        if (activeAccountId.isEmpty() || accounts.none { it.id == activeAccountId }) setActive(accounts.firstOrNull()?.id ?: "")
+    }
     fun removeAccount(id: String) {
         accounts = accounts.filterNot { it.id == id }; save("accounts", accounts)
         if (activeAccountId == id) setActive(accounts.firstOrNull()?.id ?: "")

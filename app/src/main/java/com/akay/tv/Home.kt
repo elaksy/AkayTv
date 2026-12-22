@@ -51,7 +51,7 @@ fun HomeScreen(st: AppState, profile: Profile, cat: Catalog, account: Account?, 
             Text("Merhaba, ${profile.name} 👋", Modifier.padding(horizontal = 16.dp), fontSize = 22.sp, fontWeight = FontWeight.Bold)
         }
         if (featured.isNotEmpty() && pf.bool("showHero", true)) item { Hero(featured, onOpen) }
-        if (pf.bool("showShortcuts", true)) item {
+        if (pf.bool("showShortcuts", false)) item {
             Column {
             NeonLine(Modifier.padding(horizontal = 16.dp))
             SectionTitle("✦ Kategoriler", Modifier.padding(horizontal = 16.dp, vertical = 8.dp))

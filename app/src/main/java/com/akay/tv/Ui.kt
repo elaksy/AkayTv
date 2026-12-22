@@ -29,8 +29,22 @@ import java.util.UUID
 @Composable
 fun AppRoot(st: AppState) {
     var profile by remember { mutableStateOf<Profile?>(null) }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var synced by remember { mutableStateOf(false) }
+    // Açılışta: yayıncının listelerini al ve (açıksa) uygulama güncellemesini denetle
+    LaunchedEffect(Unit) {
+        try { withContext(Dispatchers.IO) { RemoteSources.sync(st) } } catch (e: Exception) { }
+        synced = true
+        if (st.prefs.bool("autoUpdate", true)) {
+            try { Updater.pending = withContext(Dispatchers.IO) { Updater.check(ctx) } } catch (e: Exception) { }
+        }
+    }
+    UpdateDialog()
     val p = profile
     when {
+        st.accounts.isEmpty() && !st.setupSkipped && !synced -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) { AkaiWordmark(40.sp); Spacer(Modifier.height(16.dp)); CircularProgressIndicator() }
+        }
         st.accounts.isEmpty() && !st.setupSkipped -> Onboarding(st, onSkip = {
             st.skipSetup(); profile = st.profiles.firstOrNull { it.pin.isEmpty() }
         }) { profile = it }
@@ -309,4 +323,38 @@ fun MainScreen(st: AppState, profile: Profile, onSwitch: () -> Unit) {
             }
         }
     }
+}
+
+@Composable
+fun UpdateDialog() {
+    val info = Updater.pending ?: return
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    var err by remember { mutableStateOf<String?>(null) }
+    AlertDialog(
+        onDismissRequest = { if (Updater.progress == null) Updater.pending = null },
+        title = { Text("Yeni sürüm var") },
+        text = {
+            Column {
+                Text(info.notes.ifBlank { "AkayTV için yeni bir güncelleme hazır." })
+                Updater.progress?.let { Spacer(Modifier.height(10.dp)); Text(it, color = MaterialTheme.colorScheme.secondary) }
+                err?.let { Spacer(Modifier.height(8.dp)); Text(it, color = MaterialTheme.colorScheme.error) }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = Updater.progress == null, onClick = {
+                err = null; Updater.progress = "İndiriliyor… %0"
+                scope.launch {
+                    try {
+                        val f = withContext(Dispatchers.IO) { Updater.download(ctx, info.url) { p -> Updater.progress = "İndiriliyor… %$p" } }
+                        Updater.verify(ctx, f, info.sha256)
+                        Updater.progress = null
+                        if (Updater.install(ctx, f)) Updater.pending = null
+                        else err = "Kurulum izni gerekli: açılan ayar sayfasında AkayTV için izin verip geri dönerek tekrar dene."
+                    } catch (e: Exception) { Updater.progress = null; err = e.message ?: "İndirilemedi" }
+                }
+            }) { Text("Güncelle") }
+        },
+        dismissButton = { TextButton(enabled = Updater.progress == null, onClick = { Updater.pending = null }) { Text("Sonra") } }
+    )
 }
