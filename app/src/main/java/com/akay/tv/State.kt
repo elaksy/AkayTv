@@ -85,6 +85,9 @@ class AppState(ctx: Context) {
         profiles = profiles.filterNot { it.id == id }; save("profiles", profiles)
     }
 
+    fun setTarget(id: String, t: String) {
+        accounts = accounts.map { if (it.id == id) it.copy(target = t) else it }; save("accounts", accounts)
+    }
     fun moveAccount(id: String, dir: Int) {
         val i = accounts.indexOfFirst { it.id == id }; val j = i + dir
         if (i < 0 || j !in accounts.indices) return

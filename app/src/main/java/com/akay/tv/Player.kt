@@ -87,11 +87,12 @@ import java.util.Date
 import java.util.Locale
 
 /** Sıradaki kanal / bölüm listesindeki bir öğe. */
-data class QItem(val title: String, val url: String, val key: String, val epgId: String? = null)
+data class QItem(val title: String, val url: String, val key: String, val epgId: String? = null, val image: String = "", val cat: String = "")
 
 data class PlayReq(
     val title: String, val url: String, val key: String, val live: Boolean,
-    val epgStreamId: String? = null, val channel: String = "", val queue: List<QItem> = emptyList()
+    val epgStreamId: String? = null, val channel: String = "", val queue: List<QItem> = emptyList(),
+    val cats: List<Pair<String, String>> = emptyList()
 )
 
 /** Picture-in-picture durumu (MainActivity ile paylaşılır). */
@@ -179,8 +180,14 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
     val view = LocalView.current
     val pf = st.prefs
     val live = req.live
-    val queue = remember(req) { req.queue.ifEmpty { listOf(QItem(req.title, req.url, req.key, req.epgStreamId)) } }
-    var cur by remember { mutableStateOf(queue.firstOrNull { it.key == req.key } ?: queue[0]) }
+    val allQ = remember(req) { req.queue.ifEmpty { listOf(QItem(req.title, req.url, req.key, req.epgStreamId)) } }
+    var cur by remember { mutableStateOf(allQ.firstOrNull { it.key == req.key } ?: allQ[0]) }
+    // Oynatıcı içi kategori şeridi: seçili kategori ve arama, kanal listesini (ve CH+/CH−) süzer
+    var catSel by remember { mutableStateOf(if (req.cats.isNotEmpty()) cur.cat.ifEmpty { "all" } else "all") }
+    var qry by remember { mutableStateOf("") }
+    val queue = remember(allQ, catSel, qry) {
+        allQ.filter { (catSel == "all" || it.cat == catSel) && (qry.isBlank() || it.title.contains(qry, true)) }.ifEmpty { allQ }
+    }
 
     val exo = remember {
         val to = pf.int("connTimeout", 15) * 1000
@@ -585,26 +592,42 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
                 }
             }
 
-            // Kanal paneli (Hızlı Menü): kumandada ◀ ile açılır
+            // Kanal paneli: renkli kategori sekmeleri + logolu kanal şeridi (kumandada ◀ veya Menü ile açılır)
             if (panel && !inPip) {
+                val tabColors = listOf(0xFF1FA89A, 0xFF2D3A5C, 0xFF2F6FB0, 0xFF1FB36B, 0xFF7B4FD0, 0xFF6B7A86, 0xFFE8663A, 0xFF22B8A6, 0xFF4F7C88)
+                val tabs = listOf("all" to "Tümü") + req.cats
                 val pls = rememberLazyListState(initialFirstVisibleItemIndex = (idx - 2).coerceAtLeast(0))
-                Column(Modifier.align(Alignment.CenterStart).fillMaxHeight().widthIn(max = 320.dp).fillMaxWidth(0.45f).background(Color(0xEE07070F)).padding(8.dp)) {
-                    Text("Kanallar", Modifier.padding(8.dp), fontWeight = FontWeight.Bold, color = Color.White)
-                    LazyColumn(state = pls, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        itemsIndexed(queue, key = { _, q -> q.key }) { i, q ->
+                var searchDlg by remember { mutableStateOf(false) }
+                Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0x00000000), Color(0xF207070F), Color(0xF207070F))))) {
+                    Spacer(Modifier.height(16.dp))
+                    Row(Modifier.horizontalScroll(rememberScrollState())) {
+                        PanelTab("🔍", "ARA", Color(tabColors[0]), qry.isNotEmpty()) { searchDlg = true }
+                        tabs.forEachIndexed { i, (id, name) -> PanelTab(catIcon(name), name.uppercase(), Color(tabColors[(i + 1) % tabColors.size]), catSel == id) { catSel = id } }
+                    }
+                    LazyRow(state = pls, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        itemsIndexed(queue, key = { _, q -> q.key }) { _, q ->
                             val sel = q.key == cur.key
-                            Row(
-                                Modifier.fillMaxWidth().then(if (sel) Modifier.focusRequester(panelFr) else Modifier).clip(RoundedCornerShape(10.dp))
-                                    .background(if (sel) Violet.copy(alpha = 0.3f) else Color(0x22FFFFFF)).tvFocus(10.dp)
-                                    .clickable { loadItem(q); panel = false }.padding(10.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                            Column(
+                                Modifier.width(104.dp).then(if (sel) Modifier.focusRequester(panelFr) else Modifier).clip(RoundedCornerShape(10.dp))
+                                    .background(if (sel) Color(0xAAB8651B) else Color.Transparent).tvFocus(10.dp)
+                                    .clickable { loadItem(q); panel = false }.padding(8.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                Text("${i + 1}", Modifier.width(34.dp), fontSize = 12.sp, color = Color.White.copy(alpha = 0.6f))
-                                Text(q.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 14.sp, color = Color.White)
+                                Box(Modifier.width(88.dp).height(64.dp), contentAlignment = Alignment.Center) {
+                                    if (q.image.isBlank()) Text(q.title.take(2).uppercase(), fontSize = 22.sp, fontWeight = FontWeight.Black, color = Color.White.copy(alpha = 0.7f))
+                                    else coil.compose.AsyncImage(q.image, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+                                }
+                                Text(q.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 12.sp, color = Color.White)
                             }
                         }
                     }
                 }
+                if (searchDlg) AlertDialog(
+                    onDismissRequest = { searchDlg = false }, title = { Text("Kanal ara") },
+                    text = { OutlinedTextField(qry, { qry = it }, singleLine = true, label = { Text("Kanal adı") }) },
+                    confirmButton = { TextButton(onClick = { searchDlg = false }) { Text("Tamam") } },
+                    dismissButton = { TextButton(onClick = { qry = ""; searchDlg = false }) { Text("Temizle") } }
+                )
             }
 
             // Kilit düğmesi
@@ -749,5 +772,27 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
             },
             confirmButton = { TextButton(onClick = { dialog = "" }) { Text("Kapat") } }
         )
+    }
+}
+
+private fun catIcon(n: String): String {
+    val l = n.lowercase()
+    return when {
+        "haber" in l || "news" in l -> "📰"; "spor" in l || "sport" in l -> "⚽"; "çocuk" in l || "cocuk" in l || "kid" in l || "cartoon" in l -> "🪁"
+        "belgesel" in l || "docu" in l -> "🌐"; "müzik" in l || "muzik" in l || "music" in l -> "🎵"; "dini" in l || "relig" in l -> "🕌"
+        "yerel" in l || "local" in l -> "📍"; "film" in l || "movie" in l || "sinema" in l -> "🎬"; "ulusal" in l || "national" in l -> "🇹🇷"
+        "tümü" in l -> "▦"; else -> "📺"
+    }
+}
+
+@Composable
+private fun PanelTab(icon: String, label: String, color: Color, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier.background(if (selected) Color.White else color).tvFocus(0.dp).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(icon, fontSize = 15.sp)
+        Spacer(Modifier.width(8.dp))
+        Text(label, fontSize = 15.sp, fontWeight = FontWeight.Black, color = if (selected) Color(0xFF12121F) else Color.White, maxLines = 1)
     }
 }

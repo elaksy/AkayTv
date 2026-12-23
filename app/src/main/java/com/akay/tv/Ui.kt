@@ -70,6 +70,7 @@ fun Onboarding(st: AppState, onSkip: () -> Unit, onDone: (Profile) -> Unit) {
     var fileLabel by remember { mutableStateOf("") }
     var err by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
+    var target by remember { mutableStateOf("auto") }
 
     val picker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) try {
@@ -117,13 +118,15 @@ fun Onboarding(st: AppState, onSkip: () -> Unit, onDone: (Profile) -> Unit) {
                     if (fileLabel.isNotEmpty()) { Spacer(Modifier.height(8.dp)); Text("Seçildi: $fileLabel", color = Violet, fontSize = 13.sp) }
                 }
             }
+            Spacer(Modifier.height(10.dp))
+            TargetChips(target) { target = it }
             err?.let { Spacer(Modifier.height(8.dp)); Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp) }
             Spacer(Modifier.height(14.dp))
             val ready = when (mode) { 0 -> server.isNotBlank() && user.isNotBlank() && pass.isNotBlank(); 1 -> url.isNotBlank(); else -> fileUrl.isNotBlank() }
             GradButton(if (busy) "Bağlanıyor…" else "Ekle ve başla", Modifier.fillMaxWidth(), enabled = ready && !busy) {
                 busy = true; err = null
                 val acc = Account(accId, listName.ifBlank { "Listem" }, if (mode == 0) "xtream" else "m3u", server.trim(), user.trim(), pass,
-                    if (mode == 2) fileUrl else url.trim())
+                    if (mode == 2) fileUrl else url.trim(), target)
                 scope.launch {
                     try {
                         val exp = withContext(Dispatchers.IO) {
@@ -259,12 +262,18 @@ fun MainScreen(st: AppState, profile: Profile, onSwitch: () -> Unit) {
 
     fun startPlay(item: Item, url: String, title: String, key: String = item.key, queue: List<QItem> = emptyList()) {
         st.addRecent(profile.id, item)
+        val liveCats = cat?.cats?.get(Kind.LIVE).orEmpty()
+        val radioIds = liveCats.filter { radioRx.containsMatchIn(it.name) }.map { it.id }.toSet()
+        val isRadio = item.catId in radioIds
         val q = if (item.kind == Kind.LIVE && queue.isEmpty()) {
-            cat?.items?.get(Kind.LIVE).orEmpty().filter { it.catId == item.catId }.take(500)
-                .map { QItem(it.title, it.url, it.key, if (apis[item.acc] != null) it.id else null) }
+            // Tüm canlı kanallar (aynı tür: TV ya da radyo); oynatıcıda kategoriye göre süzülür
+            cat?.items?.get(Kind.LIVE).orEmpty().filter { (it.catId in radioIds) == isRadio }.take(3000)
+                .map { QItem(it.title, it.url, it.key, if (apis[it.acc] != null) it.id else null, it.image, it.catId) }
         } else queue
+        val used = q.map { it.cat }.toSet()
+        val pcats = if (item.kind == Kind.LIVE && queue.isEmpty()) liveCats.filter { it.id in used }.map { it.id to it.name } else emptyList()
         playApi = apis[item.acc]
-        play = PlayReq(title, url, key, item.kind == Kind.LIVE, if (item.kind == Kind.LIVE && apis[item.acc] != null) item.id else null, item.title, q)
+        play = PlayReq(title, url, key, item.kind == Kind.LIVE, if (item.kind == Kind.LIVE && apis[item.acc] != null) item.id else null, item.title, q, pcats)
     }
     fun open(item: Item) { if (item.kind == Kind.LIVE) startPlay(item, item.url, item.title) else detail = item }
 
