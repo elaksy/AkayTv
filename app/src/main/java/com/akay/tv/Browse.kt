@@ -28,6 +28,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.ui.focus.focusRequester
 import android.content.Intent
 import android.speech.RecognizerIntent
 import android.widget.Toast
@@ -52,8 +54,10 @@ fun ContentScreen(kind: Kind, cat: Catalog, st: AppState, profile: Profile, radi
     // Görünüm, sıralama ve kategori seçimi kalıcı: içeriğe girip çıkınca aynı kalır
     val mode = pf.int("vm_$tag", if (kind == Kind.LIVE) (if (pf.bool("liveGrid", false)) 1 else 0) else (if (pf.bool("gridDefault", true)) 1 else 0))
     val sort = pf.int("so_$tag", pf.int("sortDef", 0))
-    val catMode = pf.int("cm_$tag", if (kind == Kind.LIVE) 3 else 0)
+    val catMode = pf.int("cs_$tag", 4) // 0 çipler, 1 yuvarlak, 2 kartlar, 3 açılır liste, 4 renkli sekme şeridi
     var catDialog by remember { mutableStateOf(false) }
+    var viewDlg by remember { mutableStateOf(false) }
+    val searchFr = remember { androidx.compose.ui.focus.FocusRequester() }
     val selRaw = pf.str("sel_$tag", "all")
     var q by remember(tag) { mutableStateOf("") }
 
@@ -83,6 +87,26 @@ fun ContentScreen(kind: Kind, cat: Catalog, st: AppState, profile: Profile, radi
             voice.launch(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM).putExtra(RecognizerIntent.EXTRA_LANGUAGE, "tr-TR"))
         } catch (e: Exception) { Toast.makeText(ctx, "Sesli arama bu cihazda desteklenmiyor", Toast.LENGTH_SHORT).show() }
     }
+    if (viewDlg) AlertDialog(
+        onDismissRequest = { viewDlg = false }, title = { Text("Görünüm") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
+                Text("Liste düzeni", fontSize = 12.sp, color = Color.White.copy(alpha = 0.6f))
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("☰ Liste", "▦ Izgara", "◉ Yuvarlak").forEachIndexed { i, t -> FilterChip(mode == i, { pf.set("vm_$tag", i) }, { Text(t) }) }
+                }
+                Text("Sıralama", fontSize = 12.sp, color = Color.White.copy(alpha = 0.6f))
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("Sıra", "A-Z", "Yeni").forEachIndexed { i, t -> FilterChip(sort == i, { pf.set("so_$tag", i) }, { Text(t) }) }
+                }
+                Text("Kategori gösterimi", fontSize = 12.sp, color = Color.White.copy(alpha = 0.6f))
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(4 to "Renkli şerit", 0 to "Çipler", 1 to "Yuvarlak", 2 to "Kartlar", 3 to "Açılır liste").forEach { (v, t) -> FilterChip(catMode == v, { pf.set("cs_$tag", v) }, { Text(t) }) }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { viewDlg = false }) { Text("Tamam") } }
+    )
     if (catDialog) AlertDialog(
         onDismissRequest = { catDialog = false }, title = { Text("Kategori") },
         text = {
@@ -105,32 +129,26 @@ fun ContentScreen(kind: Kind, cat: Catalog, st: AppState, profile: Profile, radi
     LaunchedEffect(sel, q, sort) { if (firstRun) firstRun = false else { ls.scrollToItem(0); gs.scrollToItem(0) } }
 
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(
-                q, { q = it }, Modifier.weight(1f), singleLine = true, placeholder = { Text(if (kind == Kind.LIVE) "Kanal ara" else "Ara…") },
+                q, { q = it }, Modifier.weight(1f).focusRequester(searchFr), singleLine = true, placeholder = { Text(if (kind == Kind.LIVE) "Kanal ara" else "Ara…") },
                 shape = RoundedCornerShape(28.dp), leadingIcon = { Text("🔍") },
                 trailingIcon = { Text("🎤", Modifier.tvFocus(16.dp).clickable { startVoice() }.padding(10.dp)) }
             )
-        }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (catMode == 3) {
-                val curName = when (sel) { "all" -> "Tümü"; "fav" -> "★ Favori"; else -> catName[sel].orEmpty() }
-                Row(
-                    Modifier.weight(1f).clip(RoundedCornerShape(28.dp)).background(Color(0xFF2A2F55)).tvFocus(28.dp).clickable { catDialog = true }.padding(horizontal = 18.dp, vertical = 13.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("☰", fontSize = 18.sp); Spacer(Modifier.width(10.dp))
-                    Text(curName, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
-                    Text("▾", fontSize = 16.sp)
-                }
-            } else Spacer(Modifier.weight(1f))
-            listOf("☰", "▦", "◉").forEachIndexed { i, g ->
-                Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(if (mode == i) Color(0x55FFFFFF) else Color.Transparent).tvFocus(12.dp).clickable { pf.set("vm_$tag", i) }, contentAlignment = Alignment.Center) {
-                    Text(g, fontSize = 20.sp, color = if (mode == i) Color.White else Color.White.copy(alpha = 0.7f))
-                }
+            Box(Modifier.size(52.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xFF2A2F55)).tvFocus(16.dp).clickable { viewDlg = true }, contentAlignment = Alignment.Center) {
+                Text("⚙", fontSize = 22.sp)
             }
-            SquareBtn(listOf("⇅", "A-Z", "Yeni")[sort]) { pf.set("so_$tag", (sort + 1) % 3) }
-            SquareBtn(listOf("🏷▭", "🏷◉", "🏷▦", "🏷▾")[catMode]) { pf.set("cm_$tag", (catMode + 1) % 4) }
+        }
+        if (catMode == 3) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+            val curName = when (sel) { "all" -> "Tümü"; "fav" -> "★ Favori"; else -> catName[sel].orEmpty() }
+            Row(
+                Modifier.weight(1f).clip(RoundedCornerShape(28.dp)).background(Color(0xFF2A2F55)).tvFocus(28.dp).clickable { catDialog = true }.padding(horizontal = 18.dp, vertical = 13.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("☰", fontSize = 18.sp); Spacer(Modifier.width(10.dp))
+                Text(curName, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
+                Text("▾", fontSize = 16.sp)
+            }
         }
         when (catMode) {
             1 -> LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -146,6 +164,15 @@ fun ContentScreen(kind: Kind, cat: Catalog, st: AppState, profile: Profile, radi
                 }
             }
             3 -> {}
+            4 -> {
+                val tabColors = listOf(0xFF1FA89A, 0xFF2D3A5C, 0xFF2F6FB0, 0xFF1FB36B, 0xFF7B4FD0, 0xFF6B7A86, 0xFFE8663A, 0xFF22B8A6, 0xFF4F7C88)
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy((-10).dp)) {
+                    PanelTab("🔍", "ARA", Color(tabColors[0]), q.isNotEmpty()) { try { searchFr.requestFocus() } catch (e: Exception) { } }
+                    PanelTab("▦", "TÜMÜ", Color(tabColors[1]), sel == "all") { setSel("all") }
+                    PanelTab("★", "FAVORİ", Color(tabColors[2]), sel == "fav") { setSel("fav") }
+                    cats.forEachIndexed { i, c -> PanelTab(catIcon(c.name), c.name.uppercase(), Color(tabColors[(i + 3) % tabColors.size]), sel == c.id) { setSel(c.id) } }
+                }
+            }
             else -> LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 item { FilterChip(sel == "all", { setSel("all") }, { Text("Tümü") }) }
                 item { FilterChip(sel == "fav", { setSel("fav") }, { Text("★ Favori") }) }
