@@ -108,7 +108,7 @@ object RemoteSources {
         val arr = JsonParser.parseString(txt).asJsonObject.get("sources")?.objs() ?: return false
         val remote = arr.mapNotNull { o ->
             val id = o.str("id"); val type = o.str("type").ifBlank { "m3u" }
-            if (id.isBlank()) null else Account("rm-$id", o.str("name").ifBlank { id }, type, o.str("server"), o.str("user"), o.str("pass"), o.str("url"))
+            if (id.isBlank()) null else Account("rm-$id", o.str("name").ifBlank { id }, type, o.str("server"), o.str("user"), o.str("pass"), o.str("url"), o.str("target").ifBlank { "auto" })
         }
         if (remote.isEmpty()) return false
         st.applyRemote(remote)
