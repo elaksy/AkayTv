@@ -2,6 +2,8 @@
   "_not": "AkayTV yayıncı listesi. Bu dosyayı değiştirince uygulamayı kullanan herkes bir sonraki açılışta yeni listeleri alır. type: m3u (url), json (url), xtream (server,user,pass) veya builtin (telifsiz film-dizi arşivi).",
   "sources": [
     { "id": "tr", "name": "Türkiye Ulusal Kanallar", "type": "m3u", "url": "https://iptv-org.github.io/iptv/countries/tr.m3u" },
-    { "id": "arsiv", "name": "Telifsiz Film ve Dizi Arşivi", "type": "builtin" }
+    { "id": "tr", "name": GÜncel Filmlerr", "type": "m3u", "url": "https://raw.githubusercontent.com/elaksy/AkayTv/main/lists/Yeni_Filmler.m3u" }
+    { "id": "tr", "name": GÜncel Diziler", "type": "m3u", "url": "https://raw.githubusercontent.com/elaksy/AkayTv/main/lists/Yeni_Diziler.m3u" }
+     { "id": "tr", "name": GÜncel İpTv", "type": "m3u", "url": "http://tv.alenkara.workers.dev/ID=Turkey.m3u" }
   ]
 }
