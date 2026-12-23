@@ -17,7 +17,8 @@ enum class Kind { LIVE, MOVIE, SERIES }
 data class Account(
     val id: String, val name: String, val type: String, // "xtream" | "m3u"
     val server: String = "", val user: String = "", val pass: String = "", val url: String = "",
-    val target: String? = "auto" // auto | live | movie | series: listenin hangi bölümde görüneceği
+    val target: String? = "auto", // auto | live | movie | series: listenin hangi bölümde görüneceği
+    val pack: String? = null // kodla açılan özel bölümün adı; doluysa tüm içerik tek kategoride toplanır
 )
 
 data class Profile(val id: String, val name: String, val pin: String = "", val kids: Boolean = false)
@@ -202,7 +203,19 @@ fun retarget(c: Catalog, target: String?): Catalog {
     )
 }
 
-fun loadCatalog(a: Account): Catalog = retarget(loadCatalogRaw(a), a.target)
+/** Kodla açılan özel bölümde tüm kategoriler tek kategoride (bölüm adıyla) toplanır. */
+fun packCollapse(c: Catalog, title: String?): Catalog {
+    if (title.isNullOrBlank()) return c
+    val cats = mutableMapOf<Kind, List<Cat>>(); val items = mutableMapOf<Kind, List<Item>>()
+    for (k in Kind.values()) {
+        val l = c.items[k].orEmpty()
+        cats[k] = if (l.isEmpty()) emptyList() else listOf(Cat("pk", title))
+        items[k] = l.map { it.copy(catId = "pk") }
+    }
+    return Catalog(cats, items)
+}
+
+fun loadCatalog(a: Account): Catalog = packCollapse(retarget(loadCatalogRaw(a), a.target), a.pack)
 
 private fun loadCatalogRaw(a: Account): Catalog {
     if (a.type == "builtin") return openCatalog()
