@@ -1,0 +1,107 @@
+package com.akay.tv
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+
+/** Başlıktan çıkarılan dizi/film bilgisi: ana ad, sezon ve sıra numarası. */
+class Parsed(val base: String, val season: Int, val num: Int)
+
+private val sxe = Regex("(?i)\\bS(\\d{1,2})\\s?[EB](\\d{1,3})\\b")
+private val seasonA = Regex("(?i)\\b(\\d{1,2})\\s*\\.?\\s*(sezon|season|s)\\b")
+private val seasonB = Regex("(?i)\\b(sezon|season)\\s*(\\d{1,2})\\b")
+private val epA = Regex("(?i)\\b(\\d{1,3})\\s*\\.?\\s*(b[öo]l[üu]m|episode|ep)\\b")
+private val epB = Regex("(?i)\\b(b[öo]l[üu]m|episode|ep)\\s*\\.?\\s*(\\d{1,3})\\b")
+private val tail = Regex("[\\s:\\-–—|·_.]+$")
+private val year = Regex("\\s*[\\(\\[]\\s*(19|20)\\d{2}\\s*[\\)\\]]")
+private val lang = Regex("(?i)\\b(dublaj|altyaz[ıi]l[ıi]|t[üu]rk[çc]e|turkce|hd|1080p|720p|4k)\\b")
+
+private fun roman(s: String): Int? = when (s.uppercase()) { "II" -> 2; "III" -> 3; "IV" -> 4; "V" -> 5; "VI" -> 6; "VII" -> 7; "VIII" -> 8; "IX" -> 9; "X" -> 10; else -> null }
+
+fun parseTitle(title: String, series: Boolean): Parsed {
+    var t = year.replace(title, "")
+    if (series) {
+        var season = 1; var ep = 0; var cut = t.length
+        fun mark(m: MatchResult?) { if (m != null && m.range.first < cut) cut = m.range.first }
+        sxe.find(t)?.let { season = it.groupValues[1].toInt(); ep = it.groupValues[2].toInt(); mark(it) }
+        seasonB.find(t)?.let { if (ep == 0 || true) season = it.groupValues[2].toInt(); mark(it) }
+        seasonA.find(t)?.let { season = it.groupValues[1].toInt(); mark(it) }
+        epB.find(t)?.let { ep = it.groupValues[2].toInt(); mark(it) }
+        epA.find(t)?.let { ep = it.groupValues[1].toInt(); mark(it) }
+        val base = lang.replace(t.substring(0, cut), "").replace(tail, "").trim().ifEmpty { title }
+        return Parsed(base, season, ep)
+    }
+    // Film: sondaki "2", "III" gibi devam numarası
+    t = lang.replace(t, "").trim()
+    val m = Regex("^(.*?)[\\s:\\-–]*\\b(\\d{1,2}|[IVX]{2,4})\\s*$").find(t)
+    if (m != null) {
+        val n = m.groupValues[2].toIntOrNull() ?: roman(m.groupValues[2])
+        val b = m.groupValues[1].replace(tail, "").trim()
+        if (n != null && b.length >= 3) return Parsed(b, 1, n)
+    }
+    return Parsed(t.replace(tail, "").trim().ifEmpty { title }, 1, 1)
+}
+
+private fun String.normKey() = lowercase().replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
+
+/** Aynı ana ada sahip 2 veya daha fazla öğeyi tek bir "grup" öğesinde toplar. Dönüş: gösterilecek liste ve grup üyeleri. */
+fun groupItems(list: List<Item>, kind: Kind): Pair<List<Item>, Map<String, List<Item>>> {
+    val series = kind == Kind.SERIES
+    val parsed = list.associateWith { parseTitle(it.title, series) }
+    val byBase = LinkedHashMap<String, MutableList<Item>>()
+    list.forEach { byBase.getOrPut(parsed.getValue(it).base.normKey()) { mutableListOf() } += it }
+    val members = HashMap<String, List<Item>>()
+    val out = ArrayList<Item>(); val done = HashSet<String>()
+    for (it in list) {
+        val bk = parsed.getValue(it).base.normKey()
+        val g = byBase.getValue(bk)
+        if (g.size < 2) { out += it; continue }
+        if (!done.add(bk)) continue
+        val sorted = g.sortedWith(compareBy({ parsed.getValue(it).season }, { parsed.getValue(it).num }, { it.title }))
+        val first = sorted.first()
+        val gid = "grp:$bk"
+        members[gid] = sorted
+        val cnt = sorted.size
+        out += first.copy(id = gid, title = parsed.getValue(first).base + (if (series) "  ·  $cnt bölüm" else "  ·  $cnt film"), url = "", from = "grp", rating = "")
+    }
+    return out to members
+}
+
+/** Grup içeriği: filmler numara sırasıyla, diziler sezon ve bölüm sırasıyla. */
+@Composable
+fun GroupDialog(title: String, members: List<Item>, series: Boolean, onOpen: (Item) -> Unit, onClose: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onClose, title = { Text(title.substringBefore("  ·  ")) },
+        text = {
+            LazyColumn(Modifier.heightIn(max = 440.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                items(members, key = { it.key }) { m ->
+                    val p = parseTitle(m.title, series)
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0x22FFFFFF)).tvFocus(12.dp).clickable { onOpen(m) }.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        AsyncImage(m.image.ifEmpty { null }, null, Modifier.width(44.dp).aspectRatio(2f / 3f).clip(RoundedCornerShape(8.dp)).background(Color(0xFF23253B)), contentScale = ContentScale.Crop)
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(if (series) (if (p.num > 0) "S${p.season} · Bölüm ${p.num}" else "S${p.season}") else "${p.num}. film", fontSize = 12.sp, color = Color.White.copy(alpha = 0.6f))
+                            Text(m.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        }
+                        Text("▶", fontSize = 16.sp)
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onClose) { Text("Kapat") } }
+    )
+}
