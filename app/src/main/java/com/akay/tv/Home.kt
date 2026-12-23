@@ -100,7 +100,7 @@ fun HomeScreen(st: AppState, profile: Profile, cat: Catalog, account: Account?, 
 private fun Hero(list: List<Item>, onOpen: (Item) -> Unit) {
     val pager = rememberPagerState { list.size }
     LaunchedEffect(list.size) {
-        while (list.size > 1) { delay(5000); pager.animateScrollToPage((pager.currentPage + 1) % list.size) }
+        while (list.size > 1) { delay(5000); if (!Power.low) pager.animateScrollToPage((pager.currentPage + 1) % list.size) }
     }
     Column {
         HorizontalPager(pager, Modifier.fillMaxWidth().height(230.dp), contentPadding = PaddingValues(horizontal = 16.dp), pageSpacing = 12.dp) { i ->

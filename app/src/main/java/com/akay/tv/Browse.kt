@@ -38,13 +38,14 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.lazy.itemsIndexed
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
 object ScrollMem { val m = HashMap<String, Int>() }
-object EpgCache { val m = HashMap<String, Pair<Long, List<Epg>>>() }
+object EpgCache { val m = HashMap<String, Pair<Long, List<Epg>>>(); val gate = kotlinx.coroutines.sync.Semaphore(4) }
 
 @Composable
 fun ContentScreen(kind: Kind, cat: Catalog, st: AppState, profile: Profile, radio: Boolean, apiOf: (Item) -> XtreamApi?, onOpen: (Item) -> Unit) {
@@ -80,7 +81,10 @@ fun ContentScreen(kind: Kind, cat: Catalog, st: AppState, profile: Profile, radi
     }
     // Aynı filmin devamları (Recep İvedik 1-2-3…) ve dizi bölümleri tek kartta toplanır
     val groupOn = kind != Kind.LIVE && pf.bool("grp_$tag", true)
-    val grouped = remember(listAll, groupOn) { if (groupOn) groupItems(listAll, kind) else (listAll to emptyMap()) }
+    // Gruplama binlerce başlık üzerinde çalışabildiği için arka planda yapılır (ekran takılmaz)
+    val grouped by produceState(initialValue = (listAll to emptyMap<String, List<Item>>()), listAll, groupOn) {
+        value = if (groupOn) kotlinx.coroutines.withContext(Dispatchers.Default) { groupItems(listAll, kind) } else (listAll to emptyMap())
+    }
     val list = grouped.first
     var groupOpen by remember { mutableStateOf<Item?>(null) }
     val open: (Item) -> Unit = { if (it.from == "grp") groupOpen = it else onOpen(it) }
@@ -233,7 +237,7 @@ private fun LiveRow(no: Int, ch: Item, fav: Boolean, api: XtreamApi?, showEpg: B
             val c = EpgCache.m[ch.key]
             if (c == null || System.currentTimeMillis() - c.first > 300_000) {
                 try {
-                    val l = withContext(Dispatchers.IO) { api.shortEpg(ch.id) }
+                    val l = EpgCache.gate.withPermit { withContext(Dispatchers.IO) { api.shortEpg(ch.id) } }
                     EpgCache.m[ch.key] = System.currentTimeMillis() to l; epg = l
                 } catch (e: Exception) { }
             }

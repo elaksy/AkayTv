@@ -38,3 +38,19 @@ val Accents = listOf(
 )
 
 object Theme { var idx by mutableIntStateOf(0) }
+
+/** Düşük güç durumu: kullanıcı ayarı, pil seviyesi veya sistemin pil tasarrufu moduna göre animasyonlar kısılır. */
+object Power {
+    var low by androidx.compose.runtime.mutableStateOf(false)
+    fun refresh(ctx: Context, pf: Prefs) {
+        try {
+            val bm = ctx.getSystemService(Context.BATTERY_SERVICE) as android.os.BatteryManager
+            val pct = bm.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)
+            val st = ctx.registerReceiver(null, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED))?.getIntExtra(android.os.BatteryManager.EXTRA_STATUS, -1) ?: -1
+            val charging = st == android.os.BatteryManager.BATTERY_STATUS_CHARGING || st == android.os.BatteryManager.BATTERY_STATUS_FULL
+            val saver = (ctx.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isPowerSaveMode
+            low = pf.bool("lowPower", false) || (pf.bool("autoLow", true) && ((pct in 1..20 && !charging) || saver))
+        } catch (e: Throwable) { low = pf.bool("lowPower", false) }
+    }
+    fun animOn(pf: Prefs) = !low && pf.bool("neonAnim", true)
+}

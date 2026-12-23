@@ -440,6 +440,8 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
         hud = "🔊 ${audioMgr.getStreamVolume(AudioManager.STREAM_MUSIC) * 100 / mx}%"
         touch++
     }
+    var openGroup by remember { mutableIntStateOf(-1) }
+    LaunchedEffect(controls) { if (!controls) openGroup = -1 }
     val opts: @Composable () -> Unit = {
         val items = buildList<Pair<String, () -> Unit>> {
             add("🔉 Ses −" to { volume(AudioManager.ADJUST_LOWER) })
@@ -456,23 +458,52 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
             add((if (full) "⤢ Küçült" else "⛶ Tam ekran") to { if (full) exitFull() else enterFull() })
             add("↗ Harici" to { external() })
         }
-        if (ctlStyle == 5) {
-            Row(
-                Modifier.padding(horizontal = 8.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp))
-                    .background(Brush.horizontalGradient(listOf(Color(0xAA0E0F1A), Color(0xAA1A1030)))).border(1.dp, AkaiGradient, RoundedCornerShape(18.dp))
-                    .horizontalScroll(rememberScrollState()).padding(vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                items.forEachIndexed { i, (label, act) ->
-                    if (i > 0) Text("/", Modifier.padding(horizontal = 2.dp), color = if (i % 2 == 0) Violet else Pink, fontSize = 26.sp, fontWeight = FontWeight.Black)
-                    CtlSeg(label) { touch++; act() }
+        @Composable
+        fun rowOf(list: List<Pair<String, () -> Unit>>) {
+            if (ctlStyle == 5) {
+                Row(
+                    Modifier.padding(horizontal = 8.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp))
+                        .background(Brush.horizontalGradient(listOf(Color(0xAA0E0F1A), Color(0xAA1A1030)))).border(1.dp, AkaiGradient, RoundedCornerShape(18.dp))
+                        .horizontalScroll(rememberScrollState()).padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    list.forEachIndexed { i, (label, act) ->
+                        if (i > 0) Text("/", Modifier.padding(horizontal = 2.dp), color = if (i % 2 == 0) Violet else Pink, fontSize = 26.sp, fontWeight = FontWeight.Black)
+                        CtlSeg(label) { touch++; act() }
+                    }
                 }
+            } else {
+                Row(
+                    Modifier.then(if (ctlStyle == 2) Modifier.padding(horizontal = 8.dp).clip(RoundedCornerShape(22.dp)).background(Color(0x66000000)) else Modifier).horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(if (ctlStyle == 1) 10.dp else 8.dp), verticalAlignment = Alignment.CenterVertically
+                ) { list.forEach { (label, act) -> CtlChip(ctlStyle, label) { touch++; act() } } }
             }
-        } else {
-            Row(
-                Modifier.then(if (ctlStyle == 2) Modifier.padding(horizontal = 8.dp).clip(RoundedCornerShape(22.dp)).background(Color(0x66000000)) else Modifier).horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(if (ctlStyle == 1) 10.dp else 8.dp), verticalAlignment = Alignment.CenterVertically
-            ) { items.forEach { (label, act) -> CtlChip(ctlStyle, label) { touch++; act() } } }
+
+        }
+        if (!pf.bool("ctlSimple", true)) rowOf(items) else {
+            // Sade görünüm: üstte birkaç ana düğme, gruplar dokununca açılıp kapanır
+            val vol = listOf<Pair<String, () -> Unit>>("🔉 Ses −" to { volume(AudioManager.ADJUST_LOWER) }, "🔊 Ses +" to { volume(AudioManager.ADJUST_RAISE) })
+            val sound = buildList<Pair<String, () -> Unit>> { addAll(vol); add("🎧 Ses dili" to { dialog = "audio" }); add("💬 Altyazı" to { dialog = "sub" }) }
+            val picture = buildList<Pair<String, () -> Unit>> {
+                add("▭ ${AspectNames[aspect]}" to { aspect = (aspect + 1) % AspectNames.size })
+                if (!live) add("⏩ ${"%.2f".format(speed).trimEnd('0').trimEnd('.')}x" to { dialog = "speed" })
+                add("⚙ Kalite" to { dialog = "quality" }); add("⟳ Döndür" to { rotate() })
+            }
+            val tools = buildList<Pair<String, () -> Unit>> {
+                add("🌙 Uyku${if (sleepMin > 0) " $sleepMin dk" else ""}" to { dialog = "sleep" })
+                if (Build.VERSION.SDK_INT >= 26) add("▣ PiP" to { enterPip() })
+                add("↗ Harici" to { external() })
+            }
+            val groups = listOf("🔊 Ses" to sound, "🖼 Görüntü" to picture, "🧰 Araçlar" to tools)
+            val main = buildList<Pair<String, () -> Unit>> {
+                groups.forEachIndexed { i, (n, _) -> add((if (openGroup == i) "$n ▴" else "$n ▾") to { openGroup = if (openGroup == i) -1 else i }) }
+                if (live && queue.size > 1) add("☰ Kanallar" to { panel = true })
+                add((if (full) "⤢ Küçült" else "⛶ Tam ekran") to { if (full) exitFull() else enterFull() })
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                rowOf(main)
+                if (openGroup in groups.indices) rowOf(groups[openGroup].second)
+            }
         }
     }
 
