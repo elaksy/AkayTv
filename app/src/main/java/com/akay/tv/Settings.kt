@@ -242,6 +242,11 @@ fun SettingsScreen(st: AppState, profile: Profile, cat: Catalog?, onSwitch: () -
                             Text("▼", Modifier.tvFocus().clickable { st.moveAccount(a.id, 1) }.padding(8.dp), color = if (i < st.accounts.lastIndex) Color.White else Color.DarkGray)
                             TextButton(onClick = { confirm = "“${a.name}” silinsin mi?" to { st.removeAccount(a.id) } }) { Text("Sil") }
                         }
+                        if (a.type != "builtin") Row(Modifier.horizontalScroll(rememberScrollState()).padding(start = 56.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf("auto" to "Otomatik", "live" to "📺 Canlı", "movie" to "🎬 Film", "series" to "🎞 Dizi").forEach { (k, l) ->
+                                FilterChip((a.target ?: "auto") == k, { st.setTarget(a.id, k); onReload() }, { Text(l, fontSize = 12.sp) })
+                            }
+                        }
                     }
                     if (st.accounts.isEmpty()) Text("Henüz liste eklenmedi.", color = Dim, fontSize = 13.sp)
                     Spacer(Modifier.height(8.dp))
@@ -505,6 +510,7 @@ private fun HiddenCats(pf: Prefs, key: String, hidden: Set<String>, list: List<C
 
 @Composable
 private fun AddAccountDialog(onDismiss: () -> Unit, onAdd: (Account, (String?) -> Unit) -> Unit) {
+    var target by remember { mutableStateOf("auto") }
     val ctx = LocalContext.current
     val accId = remember { UUID.randomUUID().toString() }
     var mode by remember { mutableIntStateOf(0) }
@@ -543,13 +549,14 @@ private fun AddAccountDialog(onDismiss: () -> Unit, onAdd: (Account, (String?) -
                         if (fileLabel.isNotEmpty()) Text("Seçildi: $fileLabel", fontSize = 13.sp)
                     }
                 }
+                TargetChips(target) { target = it }
                 err?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         },
         confirmButton = {
             TextButton(enabled = !busy && (mode != 2 || fileUrl.isNotEmpty()), onClick = {
                 busy = true; err = null
-                val acc = Account(accId, name.ifBlank { "Listem" }, if (mode == 0) "xtream" else "m3u", server.trim(), user.trim(), pass, if (mode == 2) fileUrl else url.trim())
+                val acc = Account(accId, name.ifBlank { "Listem" }, if (mode == 0) "xtream" else "m3u", server.trim(), user.trim(), pass, if (mode == 2) fileUrl else url.trim(), target)
                 onAdd(acc) { e -> busy = false; err = e }
             }) { Text(if (busy) "Bağlanıyor…" else "Ekle") }
         },

@@ -16,7 +16,8 @@ enum class Kind { LIVE, MOVIE, SERIES }
 
 data class Account(
     val id: String, val name: String, val type: String, // "xtream" | "m3u"
-    val server: String = "", val user: String = "", val pass: String = "", val url: String = ""
+    val server: String = "", val user: String = "", val pass: String = "", val url: String = "",
+    val target: String? = "auto" // auto | live | movie | series: listenin hangi bölümde görüneceği
 )
 
 data class Profile(val id: String, val name: String, val pin: String = "", val kids: Boolean = false)
@@ -173,7 +174,24 @@ object M3u {
     }
 }
 
-fun loadCatalog(a: Account): Catalog {
+/** Listeyi kullanıcının seçtiği bölüme (Canlı TV / Film / Dizi) taşır. */
+fun retarget(c: Catalog, target: String?): Catalog {
+    val k = when (target) { "live" -> Kind.LIVE; "movie" -> Kind.MOVIE; "series" -> Kind.SERIES; else -> return c }
+    val cats = ArrayList<Cat>(); val items = ArrayList<Item>()
+    for (src in Kind.values()) {
+        c.cats[src].orEmpty().forEach { cats += Cat("${src.name}-${it.id}", it.name) }
+        c.items[src].orEmpty().forEach { items += it.copy(kind = k, catId = "${src.name}-${it.catId}") }
+    }
+    val used = items.map { it.catId }.toSet()
+    return Catalog(
+        Kind.values().associateWith { if (it == k) cats.filter { c2 -> c2.id in used } else emptyList() },
+        Kind.values().associateWith { if (it == k) items else emptyList() }
+    )
+}
+
+fun loadCatalog(a: Account): Catalog = retarget(loadCatalogRaw(a), a.target)
+
+private fun loadCatalogRaw(a: Account): Catalog {
     if (a.type == "builtin") return openCatalog()
     if (a.type == "m3u") return M3u.parse(readList(a.url))
     if (a.type == "json") return JsonSource.parse(readList(a.url))

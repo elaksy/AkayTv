@@ -58,7 +58,7 @@ fun DetailScreen(item: Item, st: AppState, profile: Profile, api: XtreamApi?, on
         }
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (item.kind == Kind.MOVIE) {
+                if (item.kind == Kind.MOVIE || (item.kind == Kind.SERIES && api == null && !ia && item.url.isNotBlank())) {
                     val pos = st.progressOf(profile.id, item.key)
                     GradButton(if (busy) "Yükleniyor…" else if (pos > 5000) "▶  Kaldığın yerden" else "▶  Oynat", Modifier.weight(1f)) {
                         if (!ia) onPlay(item.url, item.title, item.key, emptyList())
@@ -67,7 +67,7 @@ fun DetailScreen(item: Item, st: AppState, profile: Profile, api: XtreamApi?, on
                             busy = false } }
                     }
                 }
-                GhostButton(if (fav) "★ Favoride" else "☆ Favori", if (item.kind == Kind.MOVIE) Modifier else Modifier.weight(1f)) { st.toggleFav(profile.id, item) }
+                GhostButton(if (fav) "★ Favoride" else "☆ Favori", if (item.kind == Kind.MOVIE || (item.kind == Kind.SERIES && api == null && !ia && item.url.isNotBlank())) Modifier else Modifier.weight(1f)) { st.toggleFav(profile.id, item) }
             }
             if (item.kind == Kind.MOVIE) err?.let { Text("Hata: $it", color = MaterialTheme.colorScheme.error) }
             info?.overview?.takeIf { it.isNotBlank() }?.let { Text(it, color = Color.White.copy(alpha = 0.85f), lineHeight = 21.sp) }
@@ -76,7 +76,7 @@ fun DetailScreen(item: Item, st: AppState, profile: Profile, api: XtreamApi?, on
             }
             if (st.tmdbKey.isBlank()) Text("İpucu: Ayarlar'a TMDB anahtarı girersen afiş, özet ve oyuncular görünür.", fontSize = 12.sp, color = Color.White.copy(alpha = 0.5f))
 
-            if (item.kind == Kind.SERIES) {
+            if (item.kind == Kind.SERIES && (api != null || ia)) {
                 SectionTitle("Bölümler")
                 if (api == null && !ia) Text("Dizi bölümleri yalnızca Xtream hesaplarında desteklenir.")
                 err?.let { Text("Hata: $it", color = MaterialTheme.colorScheme.error) }

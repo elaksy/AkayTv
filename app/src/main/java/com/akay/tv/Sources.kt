@@ -4,6 +4,7 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -140,13 +141,14 @@ fun AddSourceDialog(st: AppState, onDismiss: () -> Unit, onAdded: () -> Unit) {
     var msg by remember { mutableStateOf<String?>(null) }
     var files by remember { mutableStateOf<List<RepoFile>>(emptyList()) }
     val checked: SnapshotStateList<String> = remember { mutableStateListOf() }
+    var target by remember { mutableStateOf("auto") }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) try {
             val id = UUID.randomUUID().toString()
             val f = copyLocalFile(ctx, uri, id, "json")
             JsonSource.parse(readList(f))
-            st.addAccount(Account(id, name.ifBlank { "JSON listem" }, "json", url = f))
+            st.addAccount(Account(id, name.ifBlank { "JSON listem" }, "json", url = f, target = target))
             Toast.makeText(ctx, "JSON eklendi", Toast.LENGTH_SHORT).show()
             onAdded(); onDismiss()
         } catch (e: Exception) { msg = "JSON okunamadı: ${e.message}" }
@@ -195,6 +197,7 @@ fun AddSourceDialog(st: AppState, onDismiss: () -> Unit, onAdded: () -> Unit) {
                         }
                     }
                 }
+                TargetChips(target) { target = it }
                 msg?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp) }
             }
         },
@@ -206,14 +209,14 @@ fun AddSourceDialog(st: AppState, onDismiss: () -> Unit, onAdded: () -> Unit) {
                     scope.launch {
                         try {
                             withContext(Dispatchers.IO) { JsonSource.parse(Http.get(url.trim())) }
-                            st.addAccount(Account(UUID.randomUUID().toString(), name.ifBlank { "JSON listem" }, "json", url = url.trim()))
+                            st.addAccount(Account(UUID.randomUUID().toString(), name.ifBlank { "JSON listem" }, "json", url = url.trim(), target = target))
                             onAdded(); onDismiss()
                         } catch (e: Exception) { msg = "JSON okunamadı: ${e.message}"; busy = false }
                     }
                 } else {
                     val sel = files.filter { it.url in checked }
                     if (sel.isEmpty()) { msg = "En az bir dosya seç"; return@TextButton }
-                    sel.forEach { f -> st.addAccount(Account(UUID.randomUUID().toString(), f.name.substringAfterLast('/').substringBeforeLast('.').ifBlank { "Liste" }, f.type, url = f.url)) }
+                    sel.forEach { f -> st.addAccount(Account(UUID.randomUUID().toString(), f.name.substringAfterLast('/').substringBeforeLast('.').ifBlank { "Liste" }, f.type, url = f.url, target = target)) }
                     Toast.makeText(ctx, "${sel.size} liste eklendi", Toast.LENGTH_SHORT).show()
                     onAdded(); onDismiss()
                 }
@@ -221,4 +224,17 @@ fun AddSourceDialog(st: AppState, onDismiss: () -> Unit, onAdded: () -> Unit) {
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Kapat") } }
     )
+}
+
+/** "Bu liste nereye eklensin?" seçici: Otomatik / Canlı TV / Film / Dizi. */
+@Composable
+fun TargetChips(value: String, onChange: (String) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text("Bu liste nereye eklensin?", fontSize = 12.sp, color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.65f))
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("auto" to "Otomatik", "live" to "📺 Canlı TV", "movie" to "🎬 Film", "series" to "🎞 Dizi").forEach { (k, l) ->
+                FilterChip(value == k, { onChange(k) }, { Text(l) })
+            }
+        }
+    }
 }
