@@ -70,7 +70,7 @@ fun ContentScreen(kind: Kind, cat: Catalog, st: AppState, profile: Profile, radi
     val catName = remember(cats) { cats.associate { it.id to it.name } }
     val favKeys = st.favs[profile.id].orEmpty().toSet()
     val favFirst = pf.bool("favFirst", false)
-    val list = remember(cat, sel, q, favKeys, allowed, sort, favFirst) {
+    val listAll = remember(cat, sel, q, favKeys, allowed, sort, favFirst) {
         val l = cat.items[kind].orEmpty().filter {
             it.catId in allowed && (sel == "all" || (sel == "fav" && it.key in favKeys) || sel == it.catId) &&
                 (q.isBlank() || it.title.contains(q, true))
@@ -78,6 +78,13 @@ fun ContentScreen(kind: Kind, cat: Catalog, st: AppState, profile: Profile, radi
         val sorted = when (sort) { 1 -> l.sortedBy { it.title.lowercase() }; 2 -> l.asReversed(); else -> l }
         if (favFirst) sorted.sortedByDescending { it.key in favKeys } else sorted
     }
+    // Aynı filmin devamları (Recep İvedik 1-2-3…) ve dizi bölümleri tek kartta toplanır
+    val groupOn = kind != Kind.LIVE && pf.bool("grp_$tag", true)
+    val grouped = remember(listAll, groupOn) { if (groupOn) groupItems(listAll, kind) else (listAll to emptyMap()) }
+    val list = grouped.first
+    var groupOpen by remember { mutableStateOf<Item?>(null) }
+    val open: (Item) -> Unit = { if (it.from == "grp") groupOpen = it else onOpen(it) }
+    groupOpen?.let { g -> GroupDialog(g.title, grouped.second[g.id].orEmpty(), kind == Kind.SERIES, { m -> groupOpen = null; onOpen(m) }) { groupOpen = null } }
 
     val voice = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         r.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let { q = it }
@@ -98,6 +105,10 @@ fun ContentScreen(kind: Kind, cat: Catalog, st: AppState, profile: Profile, radi
                 Text("Sıralama", fontSize = 12.sp, color = Color.White.copy(alpha = 0.6f))
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("Sıra", "A-Z", "Yeni").forEachIndexed { i, t -> FilterChip(sort == i, { pf.set("so_$tag", i) }, { Text(t) }) }
+                }
+                if (kind != Kind.LIVE) {
+                    Text("Düzen", fontSize = 12.sp, color = Color.White.copy(alpha = 0.6f))
+                    FilterChip(groupOn, { pf.set("grp_$tag", !groupOn) }, { Text(if (kind == Kind.SERIES) "Dizileri ve bölümleri grupla" else "Devam filmlerini grupla (1-2-3…)") })
                 }
                 Text("Kategori gösterimi", fontSize = 12.sp, color = Color.White.copy(alpha = 0.6f))
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -179,26 +190,26 @@ fun ContentScreen(kind: Kind, cat: Catalog, st: AppState, profile: Profile, radi
                 items(cats, key = { it.id }) { c -> FilterChip(sel == c.id, { setSel(c.id) }, { Text(c.name, maxLines = 1) }) }
             }
         }
-        Text("${list.size} sonuç", Modifier.padding(horizontal = 16.dp, vertical = 6.dp), fontSize = 12.sp, color = Color.White.copy(alpha = 0.55f))
+        Text("${listAll.size} sonuç" + (if (list.size != listAll.size) " · ${list.size} kart" else ""), Modifier.padding(horizontal = 16.dp, vertical = 6.dp), fontSize = 12.sp, color = Color.White.copy(alpha = 0.55f))
 
         if (list.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Sonuç bulunamadı", color = Color.White.copy(alpha = 0.6f)) }
         } else if (mode == 2) {
             LazyVerticalGrid(GridCells.Adaptive(92.dp), Modifier.fillMaxSize(), gs, contentPadding = PaddingValues(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                items(list, key = { it.key }) { RoundTile(it) { onOpen(it) } }
+                items(list, key = { it.key }) { RoundTile(it) { open(it) } }
             }
         } else if (mode == 1) {
             if (kind == Kind.LIVE) LazyVerticalGrid(GridCells.Adaptive(100.dp), Modifier.fillMaxSize(), gs, contentPadding = PaddingValues(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(list, key = { it.key }) { ChannelTile(it) { onOpen(it) } }
+                items(list, key = { it.key }) { ChannelTile(it) { open(it) } }
             } else LazyVerticalGrid(GridCells.Adaptive(pf.int("posterW", 116).dp - 4.dp), Modifier.fillMaxSize(), gs, contentPadding = PaddingValues(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                items(list, key = { it.key }) { PosterCard(it) { onOpen(it) } }
+                items(list, key = { it.key }) { PosterCard(it) { open(it) } }
             }
         } else {
             LazyColumn(Modifier.fillMaxSize(), ls, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(if (kind == Kind.LIVE) 14.dp else 8.dp)) {
                 itemsIndexed(list, key = { _, it -> it.key }) { idx, ch ->
                     if (kind == Kind.LIVE) LiveRow(idx + 1, ch, ch.key in favKeys, apiOf(ch), pf.bool("showEpg", true), pf.bool("showLogos", true), catName[ch.catId].orEmpty(),
-                        { onOpen(ch) }) { st.toggleFav(profile.id, ch) }
-                    else Row(Modifier.fillMaxWidth().frame(16.dp).clickable { onOpen(ch) }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        { open(ch) }) { st.toggleFav(profile.id, ch) }
+                    else Row(Modifier.fillMaxWidth().frame(16.dp).clickable { open(ch) }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                         AsyncImage(ch.image.ifEmpty { null }, null, Modifier.width(56.dp).aspectRatio(2f / 3f).clip(RoundedCornerShape(12.dp)).background(Color(0xFF23253B)), contentScale = ContentScale.Crop)
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
