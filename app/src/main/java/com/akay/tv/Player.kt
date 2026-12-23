@@ -593,8 +593,30 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
                 }
             }
 
+            // Kanal paneli (Hızlı Menü): kumandada ◀ ile açılır
+            if (panel && !inPip && pf.int("panelStyle", 1) == 0) {
+                val pls = rememberLazyListState(initialFirstVisibleItemIndex = (idx - 2).coerceAtLeast(0))
+                Column(Modifier.align(Alignment.CenterStart).fillMaxHeight().widthIn(max = 320.dp).fillMaxWidth(0.45f).background(Color(0xEE07070F)).padding(8.dp)) {
+                    Text("Kanallar", Modifier.padding(8.dp), fontWeight = FontWeight.Bold, color = Color.White)
+                    LazyColumn(state = pls, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        itemsIndexed(queue, key = { _, q -> q.key }) { i, q ->
+                            val sel = q.key == cur.key
+                            Row(
+                                Modifier.fillMaxWidth().then(if (sel) Modifier.focusRequester(panelFr) else Modifier).clip(RoundedCornerShape(10.dp))
+                                    .background(if (sel) Violet.copy(alpha = 0.3f) else Color(0x22FFFFFF)).tvFocus(10.dp)
+                                    .clickable { loadItem(q); panel = false }.padding(10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("${i + 1}", Modifier.width(34.dp), fontSize = 12.sp, color = Color.White.copy(alpha = 0.6f))
+                                Text(q.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 14.sp, color = Color.White)
+                            }
+                        }
+                    }
+                }
+            }
+
             // Kanal paneli: renkli kategori sekmeleri + logolu kanal şeridi (kumandada ◀ veya Menü ile açılır)
-            if (panel && !inPip) {
+            if (panel && !inPip && pf.int("panelStyle", 1) == 1) {
                 val tabColors = listOf(0xFF1FA89A, 0xFF2D3A5C, 0xFF2F6FB0, 0xFF1FB36B, 0xFF7B4FD0, 0xFF6B7A86, 0xFFE8663A, 0xFF22B8A6, 0xFF4F7C88)
                 val tabs = listOf("all" to "Tümü") + req.cats
                 val pls = rememberLazyListState(initialFirstVisibleItemIndex = (idx - 2).coerceAtLeast(0))
@@ -609,16 +631,16 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
                         itemsIndexed(queue, key = { _, q -> q.key }) { _, q ->
                             val sel = q.key == cur.key
                             Column(
-                                Modifier.width(104.dp).then(if (sel) Modifier.focusRequester(panelFr) else Modifier).clip(RoundedCornerShape(10.dp))
-                                    .background(if (sel) Color(0xAAB8651B) else Color.Transparent).tvFocus(10.dp)
+                                Modifier.width(120.dp).then(if (sel) Modifier.focusRequester(panelFr) else Modifier)
+                                    .background(if (sel) Color(0xCC8A4B1B) else Color.Transparent).tvFocus(2.dp)
                                     .clickable { loadItem(q); panel = false }.padding(8.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                Box(Modifier.width(88.dp).height(64.dp), contentAlignment = Alignment.Center) {
+                                Box(Modifier.width(104.dp).height(76.dp), contentAlignment = Alignment.Center) {
                                     if (q.image.isBlank()) Text(q.title.take(2).uppercase(), fontSize = 22.sp, fontWeight = FontWeight.Black, color = Color.White.copy(alpha = 0.7f))
                                     else coil.compose.AsyncImage(q.image, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
                                 }
-                                Text(q.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 12.sp, color = Color.White)
+                                Text(q.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
                             }
                         }
                     }
@@ -789,11 +811,16 @@ private fun catIcon(n: String): String {
 @Composable
 private fun PanelTab(icon: String, label: String, color: Color, selected: Boolean, onClick: () -> Unit) {
     Row(
-        Modifier.background(if (selected) Color.White else color).tvFocus(0.dp).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 13.dp),
+        Modifier.clip(SlantShape).background(if (selected) Color.White else color).tvFocus(0.dp).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(icon, fontSize = 15.sp)
         Spacer(Modifier.width(8.dp))
         Text(label, fontSize = 15.sp, fontWeight = FontWeight.Black, color = if (selected) Color(0xFF12121F) else Color.White, maxLines = 1)
     }
+}
+
+private val SlantShape = androidx.compose.foundation.shape.GenericShape { size, _ ->
+    val d = size.height * 0.3f
+    moveTo(d, 0f); lineTo(size.width, 0f); lineTo(size.width - d, size.height); lineTo(0f, size.height); close()
 }

@@ -302,6 +302,7 @@ fun SettingsScreen(st: AppState, profile: Profile, cat: Catalog?, onSwitch: () -
                     SetChoice(pf, "cardStyle", 0, "Kart çerçevesi", listOf("Neon çerçeve", "Cam", "Düz"), "Poster, kanal ve ayar kartlarının görünümü")
                 }
                 Group("🎛 Oynatıcı düğmeleri") {
+                    SetChoice(pf, "panelStyle", 1, "Kanal paneli", listOf("Yan liste (klasik)", "Alt şerit: kategori sekmeli"), "Canlı yayında ☰ Kanallar / Menü ile açılan panel")
                     SetChoice(pf, "ctlStyle", 5, "Düğme stili", CtlStyleNames, "Oynatıcının altındaki hız / ses / döndür düğmeleri")
                     Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         val pv = listOf("🔉 Ses −", "🔊 Ses +", "⏩ 1x", "💬 Altyazı", "⟳ Döndür", "⛶ Tam ekran")

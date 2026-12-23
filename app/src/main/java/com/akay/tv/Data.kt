@@ -24,8 +24,9 @@ data class Profile(val id: String, val name: String, val pin: String = "", val k
 data class Cat(val id: String, val name: String)
 data class Item(
     val kind: Kind, val id: String, val title: String, val image: String, val catId: String,
-    val url: String = "", val ext: String = "", val epgId: String = "", val rating: String = "", val acc: String = ""
-) { val key get() = if (acc.isEmpty()) "${kind.name}:$id" else "${kind.name}:$acc:$id" }
+    val url: String = "", val ext: String = "", val epgId: String = "", val rating: String = "", val acc: String = "",
+    val from: String = "" // bölüm değiştirilmişse özgün tür (kimlik çakışmasını önler)
+) { val key get() = (if (acc.isEmpty()) "${kind.name}:$id" else "${kind.name}:$acc:$id") + (if (from.isEmpty()) "" else "@$from") }
 
 data class Episode(val id: String, val title: String, val season: Int, val num: Int, val url: String, val image: String, val plot: String)
 data class Catalog(val cats: Map<Kind, List<Cat>>, val items: Map<Kind, List<Item>>)
@@ -145,9 +146,21 @@ class XtreamApi(private val a: Account) {
 object M3u {
     private val attr = Regex("([A-Za-z0-9_-]+)=\"(.*?)\"")
 
+    private val vodExt = Regex("\\.(mp4|mkv|avi|mov|m4v|webm)(\\?.*)?$", RegexOption.IGNORE_CASE)
+    private val serTitle = Regex("(?i)\\bS\\d{1,2}\\s?[EB]\\d{1,3}\\b|\\d+\\s*\\.?\\s*(sezon|bölüm|bolum)|season\\s*\\d+")
+    private val serGroup = Regex("(?i)dizi|series|serie|sezon|season")
+    private val movGroup = Regex("(?i)film|movie|vod|sinema|cinema")
+
+    /** Başlık, grup ve adresten türü tahmin eder: dizi / film / canlı. */
+    fun kindOf(title: String, group: String, url: String): Kind = when {
+        serGroup.containsMatchIn(group) || serTitle.containsMatchIn(title) -> if (vodExt.containsMatchIn(url) || serGroup.containsMatchIn(group)) Kind.SERIES else Kind.LIVE
+        vodExt.containsMatchIn(url) || movGroup.containsMatchIn(group) && !url.contains(".m3u8", true) -> Kind.MOVIE
+        else -> Kind.LIVE
+    }
+
     fun parse(text: String): Catalog {
-        val cats = LinkedHashMap<String, Cat>()
-        val live = mutableListOf<Item>(); val movies = mutableListOf<Item>()
+        val cats = Kind.values().associateWith { LinkedHashMap<String, Cat>() }
+        val lists = Kind.values().associateWith { mutableListOf<Item>() }
         var name = ""; var logo = ""; var group = ""; var tvgId = ""; var n = 0
         for (raw in text.lineSequence()) {
             val l = raw.trim()
@@ -157,20 +170,13 @@ object M3u {
                 logo = at["tvg-logo"].orEmpty(); group = at["group-title"].orEmpty().ifEmpty { "Diğer" }; tvgId = at["tvg-id"].orEmpty()
             } else if (l.isNotEmpty() && !l.startsWith("#") && name.isNotEmpty()) {
                 val cid = group.lowercase()
-                cats.getOrPut(cid) { Cat(cid, group) }
-                val isVod = Regex("\\.(mp4|mkv|avi)(\\?.*)?$", RegexOption.IGNORE_CASE).containsMatchIn(l)
-                val k = if (isVod) Kind.MOVIE else Kind.LIVE
-                val it = Item(k, "m${n++}", name, logo, cid, l, epgId = tvgId)
-                if (isVod) movies += it else live += it
+                val k = kindOf(name, group, l)
+                cats.getValue(k).getOrPut(cid) { Cat(cid, group) }
+                lists.getValue(k) += Item(k, "m${n++}", name, logo, cid, l, epgId = tvgId)
                 name = ""
             }
         }
-        val all = cats.values.toList()
-        val liveIds = live.map { it.catId }.toSet(); val vodIds = movies.map { it.catId }.toSet()
-        return Catalog(
-            mapOf(Kind.LIVE to all.filter { it.id in liveIds }, Kind.MOVIE to all.filter { it.id in vodIds }, Kind.SERIES to emptyList()),
-            mapOf(Kind.LIVE to live, Kind.MOVIE to movies, Kind.SERIES to emptyList())
-        )
+        return Catalog(cats.mapValues { it.value.values.toList() }, lists)
     }
 }
 
@@ -180,7 +186,8 @@ fun retarget(c: Catalog, target: String?): Catalog {
     val cats = ArrayList<Cat>(); val items = ArrayList<Item>()
     for (src in Kind.values()) {
         c.cats[src].orEmpty().forEach { cats += Cat("${src.name}-${it.id}", it.name) }
-        c.items[src].orEmpty().forEach { items += it.copy(kind = k, catId = "${src.name}-${it.catId}") }
+        // Xtream dizileri bölümleri API'den alır; film/canlıya taşınırsa oynatılamaz, atlanır
+        c.items[src].orEmpty().filter { src == k || it.url.isNotBlank() }.forEach { items += it.copy(kind = k, catId = "${src.name}-${it.catId}", from = if (src == k) it.from else src.name) }
     }
     val used = items.map { it.catId }.toSet()
     return Catalog(

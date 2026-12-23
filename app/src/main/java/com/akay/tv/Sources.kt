@@ -34,7 +34,7 @@ object JsonSource {
 
     fun parse(text: String): Catalog {
         val root = JsonParser.parseString(text.trim().removePrefix("\uFEFF"))
-        val liveL = mutableListOf<Item>(); val movL = mutableListOf<Item>()
+        val liveL = mutableListOf<Item>(); val movL = mutableListOf<Item>(); val serL = mutableListOf<Item>()
         val cats = mapOf(Kind.LIVE to linkedMapOf<String, String>(), Kind.MOVIE to linkedMapOf<String, String>(), Kind.SERIES to linkedMapOf<String, String>())
         var n = 0
         fun addAll(arr: JsonArray, forced: Kind?) {
@@ -45,14 +45,20 @@ object JsonSource {
                 if (url.isBlank()) continue
                 val title = o.s("name", "title", "channel", "label").ifBlank { url.substringAfterLast('/') }
                 val t = o.s("type", "kind", "category_type").lowercase()
-                val kind = forced ?: if (t.startsWith("live") || t == "tv" || t == "channel" || (t.isEmpty() && url.contains(".m3u8"))) Kind.LIVE else Kind.MOVIE
-                val group = o.s("group", "category", "cat", "genre", "group-title").ifBlank { if (kind == Kind.LIVE) "Kanallar" else "Filmler" }
+                val grp0 = o.s("group", "category", "cat", "genre", "group-title")
+                val kind = forced ?: when {
+                    t.startsWith("series") || t.startsWith("dizi") || t == "tv_series" || t == "show" -> Kind.SERIES
+                    t.startsWith("live") || t == "tv" || t == "channel" -> Kind.LIVE
+                    t.startsWith("movie") || t.startsWith("film") || t == "vod" -> Kind.MOVIE
+                    else -> M3u.kindOf(title, grp0, url)
+                }
+                val group = o.s("group", "category", "cat", "genre", "group-title").ifBlank { when (kind) { Kind.LIVE -> "Kanallar"; Kind.MOVIE -> "Filmler"; Kind.SERIES -> "Diziler" } }
                 val cmap = cats.getValue(kind)
                 val cid = cmap.getOrPut(group) { "g${cmap.size}" }
                 val clean = url.substringBefore('?')
                 val ext = if (clean.substringAfterLast('/').contains('.')) clean.substringAfterLast('.').take(4) else ""
                 val item = Item(kind, "j${n++}", title, o.s("logo", "image", "poster", "icon", "thumbnail", "tvg_logo"), cid, url, ext, o.s("epg_id", "tvg_id", "epgId"), o.s("rating", "imdb"))
-                if (kind == Kind.LIVE) liveL += item else movL += item
+                when (kind) { Kind.LIVE -> liveL += item; Kind.MOVIE -> movL += item; Kind.SERIES -> serL += item }
             }
         }
         if (root.isJsonArray) addAll(root.asJsonArray, null)
@@ -62,14 +68,15 @@ object JsonSource {
                 when (k.lowercase()) {
                     "channels", "live", "tv", "kanallar" -> addAll(v.asJsonArray, Kind.LIVE)
                     "movies", "films", "vod", "filmler" -> addAll(v.asJsonArray, Kind.MOVIE)
+                    "series", "shows", "diziler", "tv_series" -> addAll(v.asJsonArray, Kind.SERIES)
                     "items", "streams", "list", "playlist", "entries" -> addAll(v.asJsonArray, null)
                 }
             }
         }
-        if (liveL.isEmpty() && movL.isEmpty()) throw RuntimeException("JSON içinde oynatılabilir kayıt (url) bulunamadı")
+        if (liveL.isEmpty() && movL.isEmpty() && serL.isEmpty()) throw RuntimeException("JSON içinde oynatılabilir kayıt (url) bulunamadı")
         return Catalog(
             cats.mapValues { (_, m) -> m.map { (name, id) -> Cat(id, name) } },
-            mapOf(Kind.LIVE to liveL, Kind.MOVIE to movL, Kind.SERIES to emptyList())
+            mapOf(Kind.LIVE to liveL, Kind.MOVIE to movL, Kind.SERIES to serL)
         )
     }
 }
