@@ -177,6 +177,7 @@ fun SettingsScreen(st: AppState, profile: Profile, cat: Catalog?, onSwitch: () -
     LaunchedEffect(page) { if (page == "acc" && pf.bool("autoPing", true)) pingAll() }
 
     val pages = listOf(
+        Triple("code", "🔑", "Kod ekle") to "Kod girerek özel bölümü aç",
         Triple("acc", "📡", "Hesap yönetimi") to "Listeler, profiller, ping ölçümü, sıralama",
         Triple("look", "🎨", "Görünüm ve tema") to "Renk teması, yazı boyutu, açılış sekmesi, poster boyutu",
         Triple("home", "🏠", "Ana sayfa") to "Bölümleri göster / gizle",
@@ -445,6 +446,36 @@ fun SettingsScreen(st: AppState, profile: Profile, cat: Catalog?, onSwitch: () -
                     SetAction("Favorileri temizle", "Bu profilin favorileri silinir", true) { confirm = "Favoriler silinsin mi?" to { st.clearFavs(profile.id) } }
                     SetAction("Tüm ayarları varsayılana döndür", "Listeler ve profiller silinmez", true) {
                         confirm = "Tüm ayarlar sıfırlansın mı?" to { pf.resetAll(); Theme.idx = 0 }
+                    }
+                }
+            }
+            "code" -> {
+                var codeTxt by remember { mutableStateOf("") }
+                var busy by remember { mutableStateOf(false) }
+                var codeRefresh by remember { mutableIntStateOf(0) }
+                Group("🔑 Kod ekle") {
+                    Text("Sana verilen kodu gir. Kod doğruysa kategorilerin en başında ayrı bir bölüm açılır.", fontSize = 13.sp, color = Color.White.copy(alpha = 0.7f))
+                    OutlinedTextField(codeTxt, { codeTxt = it }, Modifier.fillMaxWidth().padding(vertical = 6.dp), singleLine = true, label = { Text("Kod") }, shape = RoundedCornerShape(12.dp))
+                    GradButton(if (busy) "Kontrol ediliyor…" else "Etkinleştir", Modifier.fillMaxWidth()) {
+                        if (!busy && codeTxt.isNotBlank()) { busy = true
+                            scope.launch {
+                                try {
+                                    val title = withContext(Dispatchers.IO) { Codes.activate(st, codeTxt) }
+                                    if (title == null) Toast.makeText(ctx, "Kod geçersiz", Toast.LENGTH_LONG).show()
+                                    else { Toast.makeText(ctx, "“$title” bölümü açıldı", Toast.LENGTH_LONG).show(); codeTxt = ""; codeRefresh++; onReload() }
+                                } catch (e: Exception) { Toast.makeText(ctx, "Kontrol edilemedi: ${e.message}", Toast.LENGTH_LONG).show() }
+                                busy = false
+                            }
+                        }
+                    }
+                }
+                val act = remember(codeRefresh) { pf.csv("codes").toList() }
+                if (act.isNotEmpty()) Group("Etkin kodlar") {
+                    act.forEach { c ->
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text("🔑  " + c.take(2) + "•".repeat((c.length - 2).coerceAtLeast(1)), Modifier.weight(1f))
+                            TextButton(onClick = { scope.launch { withContext(Dispatchers.IO) { Codes.deactivate(st, c) }; codeRefresh++; onReload() } }) { Text("Kaldır") }
+                        }
                     }
                 }
             }

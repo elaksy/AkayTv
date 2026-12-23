@@ -1,0 +1,12 @@
+{
+  "_not": "AkayTV kod dosyası. Her kod ayrı bir özel bölüm açar. code: kodun kendisi (küçük harf). Kodu açık yazmak istemezsen code yerine hash yaz (kodun küçük harfli SHA-256 özeti). title: bölüm adı. sources[].type: m3u, json, xtream, builtin veya repo (GitHub deposu adresi: içindeki m3u/json dosyaları eklenir). target: auto, live, movie, series. Kodu değiştirmek için code değerini güncelle; eski kod bir sonraki açılışta kapanır.",
+  "codes": [
+    {
+      "code": "akay1",
+      "title": "Özel",
+      "sources": [
+        { "id": "a", "name": "Telifsiz Film ve Dizi Arşivi", "type": "builtin" }
+      ]
+    }
+  ]
+}

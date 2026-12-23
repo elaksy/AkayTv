@@ -64,10 +64,19 @@ class AppState(ctx: Context) {
     fun applyRemote(remote: List<Account>) {
         val urls = remote.map { it.url }.filter { it.isNotBlank() }.toSet()
         val hasBuiltin = remote.any { it.type == "builtin" }
+        val codeAccs = accounts.filter { it.id.startsWith("cd-") }
         val mine = accounts.filter { a ->
-            !a.id.startsWith("rm-") && !(a.url.isNotBlank() && a.url in urls) && !(hasBuiltin && a.id == PRESET_OPEN_ID)
+            !a.id.startsWith("rm-") && !a.id.startsWith("cd-") && !(a.url.isNotBlank() && a.url in urls) && !(hasBuiltin && a.id == PRESET_OPEN_ID)
         }
-        val merged = remote + mine
+        val merged = codeAccs + remote + mine
+        if (merged != accounts) { accounts = merged; save("accounts", accounts) }
+        if (activeAccountId.isEmpty() || accounts.none { it.id == activeAccountId }) setActive(accounts.firstOrNull()?.id ?: "")
+    }
+    /** Kodla açılan özel bölüm hesaplarını değiştirir; hep listenin en başında durur. */
+    fun applyCodes(codeAccs: List<Account>, replace: Boolean) {
+        if (!replace) return
+        val rest = accounts.filterNot { it.id.startsWith("cd-") }
+        val merged = codeAccs + rest
         if (merged != accounts) { accounts = merged; save("accounts", accounts) }
         if (activeAccountId.isEmpty() || accounts.none { it.id == activeAccountId }) setActive(accounts.firstOrNull()?.id ?: "")
     }

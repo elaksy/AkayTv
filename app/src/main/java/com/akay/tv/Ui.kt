@@ -34,6 +34,7 @@ fun AppRoot(st: AppState) {
     // Açılışta: yayıncının listelerini al ve (açıksa) uygulama güncellemesini denetle
     LaunchedEffect(Unit) {
         try { withContext(Dispatchers.IO) { RemoteSources.sync(st) } } catch (e: Exception) { }
+        try { withContext(Dispatchers.IO) { Codes.syncActive(st) } } catch (e: Exception) { }
         synced = true
         if (st.prefs.bool("autoUpdate", true)) {
             try { Updater.pending = withContext(Dispatchers.IO) { Updater.check(ctx) } } catch (e: Exception) { }
