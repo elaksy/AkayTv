@@ -26,7 +26,13 @@ data class Item(
     val kind: Kind, val id: String, val title: String, val image: String, val catId: String,
     val url: String = "", val ext: String = "", val epgId: String = "", val rating: String = "", val acc: String = "",
     val from: String = "" // bölüm değiştirilmişse özgün tür (kimlik çakışmasını önler)
-) { val key get() = (if (acc.isEmpty()) "${kind.name}:$id" else "${kind.name}:$acc:$id") + (if (from.isEmpty()) "" else "@$from") }
+) {
+    // Eski kayıtlı (Gson ile yüklenen) öğelerde sonradan eklenen alanlar null gelebilir; çökmemesi için güvenli okunur
+    val key: String get() {
+        val a = (acc as String?).orEmpty(); val f = (from as String?).orEmpty()
+        return (if (a.isEmpty()) "${kind.name}:$id" else "${kind.name}:$a:$id") + (if (f.isEmpty()) "" else "@$f")
+    }
+}
 
 data class Episode(val id: String, val title: String, val season: Int, val num: Int, val url: String, val image: String, val plot: String)
 data class Catalog(val cats: Map<Kind, List<Cat>>, val items: Map<Kind, List<Item>>)
@@ -187,7 +193,7 @@ fun retarget(c: Catalog, target: String?): Catalog {
     for (src in Kind.values()) {
         c.cats[src].orEmpty().forEach { cats += Cat("${src.name}-${it.id}", it.name) }
         // Xtream dizileri bölümleri API'den alır; film/canlıya taşınırsa oynatılamaz, atlanır
-        c.items[src].orEmpty().filter { src == k || it.url.isNotBlank() }.forEach { items += it.copy(kind = k, catId = "${src.name}-${it.catId}", from = if (src == k) it.from else src.name) }
+        c.items[src].orEmpty().filter { src == k || it.url.isNotBlank() }.forEach { items += it.copy(kind = k, catId = "${src.name}-${it.catId}", from = if (src == k) (it.from as String?).orEmpty() else src.name) }
     }
     val used = items.map { it.catId }.toSet()
     return Catalog(
