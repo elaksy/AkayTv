@@ -798,7 +798,7 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
     }
 }
 
-private fun catIcon(n: String): String {
+fun catIcon(n: String): String {
     val l = n.lowercase()
     return when {
         "haber" in l || "news" in l -> "📰"; "spor" in l || "sport" in l -> "⚽"; "çocuk" in l || "cocuk" in l || "kid" in l || "cartoon" in l -> "🪁"
@@ -809,18 +809,18 @@ private fun catIcon(n: String): String {
 }
 
 @Composable
-private fun PanelTab(icon: String, label: String, color: Color, selected: Boolean, onClick: () -> Unit) {
+fun PanelTab(icon: String, label: String, color: Color, selected: Boolean, onClick: () -> Unit) {
     Row(
-        Modifier.clip(SlantShape).background(if (selected) Color.White else color).tvFocus(0.dp).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 13.dp),
+        Modifier.widthIn(max = 260.dp).clip(SlantShape).background(if (selected) Color.White else color).tvFocus(0.dp).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(icon, fontSize = 15.sp)
         Spacer(Modifier.width(8.dp))
-        Text(label, fontSize = 15.sp, fontWeight = FontWeight.Black, color = if (selected) Color(0xFF12121F) else Color.White, maxLines = 1)
+        Text(label, fontSize = 15.sp, fontWeight = FontWeight.Black, color = if (selected) Color(0xFF12121F) else Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
-private val SlantShape = androidx.compose.foundation.shape.GenericShape { size, _ ->
+val SlantShape = androidx.compose.foundation.shape.GenericShape { size, _ ->
     val d = size.height * 0.3f
     moveTo(d, 0f); lineTo(size.width, 0f); lineTo(size.width - d, size.height); lineTo(0f, size.height); close()
 }
