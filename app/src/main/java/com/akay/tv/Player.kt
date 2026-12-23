@@ -557,6 +557,14 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
                         AndroidView(factory = { c ->
                             MediaRouteButton(c).also { b -> try { CastButtonFactory.setUpMediaRouteButton(c, b) } catch (e: Throwable) { } }
                         }, modifier = Modifier.size(44.dp))
+                        // Telefon ekranını yansıtma (Miracast / sistem "Ekranı yansıt" ayarı)
+                        Text("🖥", Modifier.clip(CircleShape).tvFocus(28.dp).clickable {
+                            try { ctx.startActivity(Intent(android.provider.Settings.ACTION_CAST_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                            catch (e: Exception) {
+                                try { ctx.startActivity(Intent("android.settings.WIFI_DISPLAY_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                                catch (e2: Exception) { android.widget.Toast.makeText(ctx, "Bu cihazda ekran yansıtma ayarı açılamadı", android.widget.Toast.LENGTH_LONG).show() }
+                            }
+                        }.padding(10.dp), fontSize = 18.sp)
                         Text("🔒", Modifier.clip(CircleShape).tvFocus(28.dp).clickable { locked = true; controls = false }.padding(10.dp), fontSize = 18.sp)
                     }
                     Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
