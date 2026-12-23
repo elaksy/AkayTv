@@ -3,5 +3,9 @@
         <item name="android:windowBackground">#0E0F1A</item>
         <item name="android:statusBarColor">#0E0F1A</item>
         <item name="android:navigationBarColor">#0E0F1A</item>
+        <item name="mediaRouteButtonStyle">@style/AkayRouteButton</item>
+    </style>
+    <style name="AkayRouteButton" parent="Widget.MediaRouter.MediaRouteButton">
+        <item name="mediaRouteButtonTint">#FFFFFF</item>
     </style>
 </resources>
