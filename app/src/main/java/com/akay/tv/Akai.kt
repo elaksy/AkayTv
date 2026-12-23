@@ -18,6 +18,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
@@ -118,16 +120,19 @@ fun AkaiHeader(title: String, profileName: String, onBack: (() -> Unit)? = null,
 /** Neon çizgi: parlayan, nefes alan gradyan ayraç. */
 @Composable
 fun NeonLine(modifier: Modifier = Modifier) {
-    val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "neon")
-    val a by t.animateFloat(
+    val on = Power.animOn(LocalPrefs.current)
+    val a: androidx.compose.runtime.State<Float> = if (on) androidx.compose.animation.core.rememberInfiniteTransition(label = "neon").animateFloat(
         0.5f, 1f,
         androidx.compose.animation.core.infiniteRepeatable(tween(1800, easing = androidx.compose.animation.core.LinearEasing), androidx.compose.animation.core.RepeatMode.Reverse),
         label = "neonA"
-    )
-    Box(modifier.fillMaxWidth().height(7.dp), contentAlignment = Alignment.Center) {
-        Box(Modifier.fillMaxWidth().height(7.dp).background(Brush.horizontalGradient(listOf(Color.Transparent, Violet.copy(alpha = 0.28f * a), Pink.copy(alpha = 0.28f * a), Color.Transparent))))
-        Box(Modifier.fillMaxWidth().height(2.dp).background(Brush.horizontalGradient(listOf(Color.Transparent, Violet.copy(alpha = a), Pink.copy(alpha = a), Color.Transparent))))
-    }
+    ) else remember { mutableStateOf(0.85f) }
+    val vi = Violet; val pk = Pink
+    // Değer yalnızca çizim aşamasında okunur: animasyon ekranı baştan oluşturmaz, pil ve işlemci yükü düşer
+    Box(modifier.fillMaxWidth().height(7.dp).drawBehind {
+        val v = a.value; val h = size.height; val line = 2.dp.toPx()
+        drawRect(Brush.horizontalGradient(listOf(Color.Transparent, vi.copy(alpha = 0.28f * v), pk.copy(alpha = 0.28f * v), Color.Transparent)), size = androidx.compose.ui.geometry.Size(size.width, h))
+        drawRect(Brush.horizontalGradient(listOf(Color.Transparent, vi.copy(alpha = v), pk.copy(alpha = v), Color.Transparent)), topLeft = androidx.compose.ui.geometry.Offset(0f, (h - line) / 2), size = androidx.compose.ui.geometry.Size(size.width, line))
+    })
 }
 
 /** Her sayfada sol üstte sabit duran geri düğmesi (kaydırınca yerinden oynamaz). */
@@ -159,20 +164,25 @@ fun AkaiBottomBar(selected: Int, onSelect: (Int) -> Unit) {
     val style = LocalPrefs.current.int("barStyle", 0).coerceIn(0, BarPalettes.size - 1)
     val colors = BarPalettes[style] ?: listOf(Violet, Pink, Violet)
     val neon = colors.isNotEmpty()
-    val tr = androidx.compose.animation.core.rememberInfiniteTransition(label = "bar")
-    val shift by tr.animateFloat(
+    val animBar = Power.animOn(LocalPrefs.current)
+    val shift: androidx.compose.runtime.State<Float> = if (animBar) androidx.compose.animation.core.rememberInfiniteTransition(label = "bar").animateFloat(
         0f, 1400f,
         androidx.compose.animation.core.infiniteRepeatable(tween(6000, easing = androidx.compose.animation.core.LinearEasing)),
         label = "barShift"
-    )
-    val brush = if (neon) Brush.linearGradient(colors, start = androidx.compose.ui.geometry.Offset(shift, 0f), end = androidx.compose.ui.geometry.Offset(shift + 1400f, 0f), tileMode = androidx.compose.ui.graphics.TileMode.Repeated)
-        else Brush.linearGradient(listOf(Color(0x22FFFFFF), Color(0x22FFFFFF)))
+    ) else remember { mutableStateOf(0f) }
     val selBrush = if (neon) Brush.horizontalGradient(listOf(colors.first(), colors[colors.size / 2])) else AkaiGradient
     Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
         Row(
             Modifier.fillMaxWidth()
                 .then(if (neon) Modifier.shadow(14.dp, shape, ambientColor = colors[colors.size / 2], spotColor = colors.first()) else Modifier)
-                .clip(shape).background(Color(0xFF12121F)).border(if (neon) 2.dp else 1.dp, brush, shape).padding(5.dp),
+                .clip(shape).background(Color(0xFF12121F))
+                .drawWithContent {
+                    drawContent()
+                    val w = (if (neon) 4.dp else 2.dp).toPx()
+                    val br = if (neon) Brush.linearGradient(colors, start = androidx.compose.ui.geometry.Offset(shift.value, 0f), end = androidx.compose.ui.geometry.Offset(shift.value + 1400f, 0f), tileMode = androidx.compose.ui.graphics.TileMode.Repeated)
+                        else Brush.linearGradient(listOf(Color(0x22FFFFFF), Color(0x22FFFFFF)))
+                    drawRoundRect(br, cornerRadius = androidx.compose.ui.geometry.CornerRadius(28.dp.toPx()), style = androidx.compose.ui.graphics.drawscope.Stroke(w))
+                }.padding(5.dp),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             items.forEachIndexed { i, (icon, label) ->

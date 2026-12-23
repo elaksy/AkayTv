@@ -1,5 +1,6 @@
 package com.akay.tv
 
+import android.content.Intent
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -186,6 +187,7 @@ fun SettingsScreen(st: AppState, profile: Profile, cat: Catalog?, onSwitch: () -
         Triple("subs", "💬", "Altyazı ve ses") to "Dil, boyut, renk, otomatik altyazı",
         Triple("content", "🗂", "İçerik ve kategoriler") to "Kategori gizleme, yetişkin içerik filtresi",
         Triple("data", "☁", "Yedekleme ve veri") to "Yedek, otomatik yedek, önbellek, temizlik, sıfırlama",
+        Triple("power", "🔋", "Pil ve performans") to "Düşük güç modu, animasyonlar, sistem pil ayarları",
         Triple("about", "ℹ", "Hakkında") to "Sürüm, gizlilik ve yasal bilgiler"
     )
 
@@ -303,6 +305,7 @@ fun SettingsScreen(st: AppState, profile: Profile, cat: Catalog?, onSwitch: () -
                     SetChoice(pf, "cardStyle", 0, "Kart çerçevesi", listOf("Neon çerçeve", "Cam", "Düz"), "Poster, kanal ve ayar kartlarının görünümü")
                 }
                 Group("🎛 Oynatıcı düğmeleri") {
+                    SetSwitch(pf, "ctlSimple", true, "Sade oynatıcı menüsü", "Ses, Görüntü ve Araçlar gruplarını dokununca açılıp kapanan menülerde toplar")
                     SetChoice(pf, "panelStyle", 1, "Kanal paneli", listOf("Yan liste (klasik)", "Alt şerit: kategori sekmeli"), "Canlı yayında ☰ Kanallar / Menü ile açılan panel")
                     SetChoice(pf, "ctlStyle", 5, "Düğme stili", CtlStyleNames, "Oynatıcının altındaki hız / ses / döndür düğmeleri")
                     Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -478,6 +481,27 @@ fun SettingsScreen(st: AppState, profile: Profile, cat: Catalog?, onSwitch: () -
                         }
                     }
                 }
+            }
+            "power" -> {
+                LaunchedEffect(pf.str("lowPower"), pf.str("autoLow")) { Power.refresh(ctx, pf) }
+                Group("🔋 Pil tasarrufu") {
+                    SetSwitch(pf, "lowPower", false, "Düşük güç modu", "Neon animasyonlarını ve ana sayfa otomatik kaydırmasını kapatır")
+                    SetSwitch(pf, "autoLow", true, "Pil azalınca otomatik", "Pil %20 ve altına inince ya da telefonun pil tasarrufu açıkken kendiliğinden düşük güç")
+                    SetSwitch(pf, "neonAnim", true, "Neon animasyonları", "Alt menü ve raflardaki hareketli çizgiler")
+                    SetSwitch(pf, "autoPing", true, "Açılışta liste ping ölçümü", "Kapatırsan arka planda ağ yoklaması yapılmaz")
+                    SetSwitch(pf, "keepOn", true, "Oynatırken ekranı açık tut", "Kapatırsan ekran kendi süresinde söner")
+                }
+                Group("⚙ Sistem ayarları") {
+                    SetAction("Pil optimizasyonu ayarları", "AkayTV'yi pil kısıtlamasından muaf tutmak ya da kısıtlamak için") {
+                        try { ctx.startActivity(Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                        catch (e: Exception) { Toast.makeText(ctx, "Ayar açılamadı", Toast.LENGTH_SHORT).show() }
+                    }
+                    SetAction("Uygulama pil kullanımı", "AkayTV'nin ne kadar pil harcadığını gör") {
+                        try { ctx.startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + ctx.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                        catch (e: Exception) { Toast.makeText(ctx, "Ayar açılamadı", Toast.LENGTH_SHORT).show() }
+                    }
+                }
+                Text("Güncel durum: " + (if (Power.low) "düşük güç etkin" else "normal"), fontSize = 12.sp, color = Dim)
             }
             "about" -> {
                 Group("ℹ AkayTV") {

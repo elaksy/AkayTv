@@ -53,6 +53,8 @@ class MainActivity : AppCompatActivity() {
         PipState.inPip = isInPictureInPictureMode
     }
 
+    override fun onResume() { super.onResume(); Power.refresh(this, st.prefs) }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Theme.idx = st.prefs.int("accent", 2)
@@ -67,6 +69,7 @@ class MainActivity : AppCompatActivity() {
                 .crossfade(true).build())
         } catch (e: Throwable) { }
         st.autoBackup(applicationContext)
+        Power.refresh(this, st.prefs)
         setContent {
             val perm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
             LaunchedEffect(Unit) {
