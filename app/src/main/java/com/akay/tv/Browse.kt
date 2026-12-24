@@ -62,18 +62,22 @@ fun ContentScreen(kind: Kind, cat: Catalog, st: AppState, profile: Profile, radi
     val selRaw = pf.str("sel_$tag", "all")
     var q by remember(tag) { mutableStateOf("") }
 
-    val cats = remember(cat, kind, radio) {
-        cat.cats[kind].orEmpty().filter { if (kind != Kind.LIVE) true else radioRx.containsMatchIn(it.name) == radio }
+    // Filmler ve diziler: 0 kaynak kategorileri, 1 türe göre (Aksiyon, Bilim Kurgu…), 2 yıla göre
+    val dim = if (kind == Kind.LIVE) 0 else pf.int("dm_$tag", 1)
+    val derived = remember(cat, kind, dim) { if (dim == 0) null else deriveCats(cat, kind, dim) }
+    val cats = remember(cat, kind, radio, derived) {
+        derived?.first ?: cat.cats[kind].orEmpty().filter { if (kind != Kind.LIVE) true else radioRx.containsMatchIn(it.name) == radio }
     }
+    val idOf: (Item) -> String = remember(derived) { if (derived == null) ({ it: Item -> it.catId }) else ({ it: Item -> derived.second[it] ?: "" }) }
     val allowed = remember(cats) { cats.map { it.id }.toSet() }
     val sel = if (selRaw == "all" || selRaw == "fav" || selRaw in allowed) selRaw else "all"
     fun setSel(v: String) = pf.set("sel_$tag", v)
     val catName = remember(cats) { cats.associate { it.id to it.name } }
     val favKeys = st.favs[profile.id].orEmpty().toSet()
     val favFirst = pf.bool("favFirst", false)
-    val listAll = remember(cat, sel, q, favKeys, allowed, sort, favFirst) {
+    val listAll = remember(cat, sel, q, favKeys, allowed, sort, favFirst, idOf) {
         val l = cat.items[kind].orEmpty().filter {
-            it.catId in allowed && (sel == "all" || (sel == "fav" && it.key in favKeys) || sel == it.catId) &&
+            idOf(it) in allowed && (sel == "all" || (sel == "fav" && it.key in favKeys) || sel == idOf(it)) &&
                 (q.isBlank() || it.title.contains(q, true))
         }
         val sorted = when (sort) { 1 -> l.sortedBy { it.title.lowercase() }; 2 -> l.asReversed(); else -> l }
@@ -115,6 +119,10 @@ fun ContentScreen(kind: Kind, cat: Catalog, st: AppState, profile: Profile, radi
                     listOf("Sıra", "A-Z", "Yeni").forEachIndexed { i, t -> FilterChip(sort == i, { pf.set("so_$tag", i) }, { Text(t) }) }
                 }
                 if (kind != Kind.LIVE) {
+                    Text("Kategorilere ayır", fontSize = 12.sp, color = Color.White.copy(alpha = 0.6f))
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(1 to "🎭 Türe göre", 2 to "📅 Yıla göre", 0 to "Kaynak kategorileri").forEach { (v, t) -> FilterChip(dim == v, { pf.set("dm_$tag", v) }, { Text(t) }) }
+                    }
                     Text("Düzen", fontSize = 12.sp, color = Color.White.copy(alpha = 0.6f))
                     FilterChip(groupOn, { pf.set("grp_$tag", !groupOn) }, { Text(if (kind == Kind.SERIES) "Dizileri ve bölümleri grupla" else "Devam filmlerini grupla (1-2-3…)") })
                 }
@@ -221,14 +229,14 @@ fun ContentScreen(kind: Kind, cat: Catalog, st: AppState, profile: Profile, radi
         } else {
             LazyColumn(Modifier.fillMaxSize(), ls, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(if (kind == Kind.LIVE) 14.dp else 8.dp)) {
                 itemsIndexed(list, key = { _, it -> it.key }) { idx, ch ->
-                    if (kind == Kind.LIVE) LiveRow(idx + 1, ch, ch.key in favKeys, apiOf(ch), pf.bool("showEpg", true), pf.bool("showLogos", true), catName[ch.catId].orEmpty(),
+                    if (kind == Kind.LIVE) LiveRow(idx + 1, ch, ch.key in favKeys, apiOf(ch), pf.bool("showEpg", true), pf.bool("showLogos", true), catName[idOf(ch)].orEmpty(),
                         { open(ch) }) { st.toggleFav(profile.id, ch) }
                     else Row(Modifier.fillMaxWidth().frame(16.dp).clickable { open(ch) }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                         AsyncImage(ch.image.ifEmpty { null }, null, Modifier.width(56.dp).aspectRatio(2f / 3f).clip(RoundedCornerShape(12.dp)).background(Color(0xFF23253B)), contentScale = ContentScale.Crop)
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(ch.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            Text(catName[ch.catId].orEmpty(), fontSize = 12.sp, color = Color.White.copy(alpha = 0.5f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(catName[idOf(ch)].orEmpty(), fontSize = 12.sp, color = Color.White.copy(alpha = 0.5f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         TextButton(onClick = { st.toggleFav(profile.id, ch) }) { Text(if (ch.key in favKeys) "★" else "☆", fontSize = 20.sp) }
                     }
