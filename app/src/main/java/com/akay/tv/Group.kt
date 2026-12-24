@@ -35,6 +35,8 @@ private val lang = Regex("\\b(dublaj|altyaz[ıi]l[ıi]|altyaz[ıi]|t[üu]rk[çc]
 private val movEnd = Regex("^(.*?)[\\s:\\-–]*\\b(\\d{1,2}|[IVX]{2,4})\\s*$")
 private val movMid = Regex("^(.*\\S)\\s+(\\d{1,2})\\s*[:–\\-]\\s*\\S.*$")
 private val movKw = Regex("^(.*\\S)[\\s:\\-–]+(?:chapter|part|volume|vol|b[öo]l[üu]m|k[ıi]s[ıi]m)\\.?\\s*(\\d{1,2}|[IVX]{1,4})\\b.*$", IC)
+private val ratingPre = Regex("^\\s*[\\(\\[][^\\d\\)\\]]{0,6}\\d{1,2}[.,]\\d\\s*[\\)\\]]\\s*")
+private val stop = setOf("the","a","an","of","and","in","on","to","for","bir","ve","ile","bu","de","da","le","la","el","los","las","der","die","das","un","une")
 private val nonWord = Regex("[^\\p{L}\\p{N}]+")
 private val cache = java.util.concurrent.ConcurrentHashMap<String, Parsed>()
 
@@ -43,7 +45,7 @@ private fun roman(s: String): Int? = when (s.uppercase()) { "I" -> 1; "II" -> 2;
 fun parseTitle(title: String, series: Boolean): Parsed = cache.getOrPut((if (series) "s|" else "m|") + title) { parse0(title, series) }
 
 private fun parse0(title: String, series: Boolean): Parsed {
-    var t = year.replace(title, "")
+    var t = year.replace(ratingPre.replace(title, ""), "")
     if (series) {
         var season = 1; var ep = 0; var cut = t.length
         fun mark(m: MatchResult?) { if (m != null && m.range.first < cut) cut = m.range.first }
@@ -112,6 +114,33 @@ private suspend fun groupItems0(list: List<Item>, kind: Kind): Pair<List<Item>, 
             }
         }
     }.forEach { it.await() }
+    if (!series) {
+        // 2. geçiş: "Açlık Oyunları", "Açlık Oyunları 2 Ateşi Yakalamak", "Açlık Oyunları - The Hunger Games" → ortak ilk kelimeler (en az 2 anlamlı kelime)
+        val toks = Array(n) { keyArr[it]!!.split(' ') }
+        val cnt = HashMap<String, Int>()
+        fun content(t: List<String>, k: Int) = t.take(k).count { it !in stop }
+        for (i in 0 until n) {
+            val t = toks[i]
+            for (k in 1..t.size) if (content(t, k) >= 2) cnt.merge(t.take(k).joinToString(" "), 1, Int::plus)
+        }
+        val shown = HashMap<String, String>()
+        for (i in 0 until n) {
+            val t = toks[i]
+            var pick = -1
+            for (k in 1..t.size) if (content(t, k) >= 2 && (cnt[t.take(k).joinToString(" ")] ?: 0) >= 2) { pick = k; break }
+            if (pick < 0) continue
+            val pk = t.take(pick).joinToString(" ")
+            val old = parsedArr[i]!!
+            val rest = t.drop(pick)
+            val numTok = rest.firstOrNull { it.length <= 2 && it.all { c -> c.isDigit() } }?.toIntOrNull()
+                ?: rest.firstNotNullOfOrNull { roman(it) }
+            val num = numTok ?: (if (rest.isEmpty() || old.num > 1) old.num else 1)
+            val orig = old.base.split(nonWord).filter { it.isNotEmpty() }
+            val disp = shown.getOrPut(pk) { if (orig.size >= pick) orig.take(pick).joinToString(" ") else pk }
+            keyArr[i] = pk
+            parsedArr[i] = Parsed(disp, 1, num)
+        }
+    }
     val parsed = java.util.IdentityHashMap<Item, Parsed>(n * 2)
     val byBase = LinkedHashMap<String, MutableList<Item>>()
     val keyOf = java.util.IdentityHashMap<Item, String>(n * 2)
