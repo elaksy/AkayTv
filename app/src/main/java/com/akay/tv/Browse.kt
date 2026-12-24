@@ -86,7 +86,7 @@ fun ContentScreen(kind: Kind, cat: Catalog, st: AppState, profile: Profile, radi
     val grouped by produceState(initialValue = (listAll to emptyMap<String, List<Item>>()), listAll, groupOn) {
         if (!groupOn) { computing = false; value = (listAll to emptyMap()); return@produceState }
         computing = true
-        value = try { kotlinx.coroutines.withContext(Dispatchers.Default) { groupItems(listAll, kind) } } catch (e: Throwable) { (listAll to emptyMap()) }
+        value = try { kotlinx.coroutines.withContext(Dispatchers.Default) { groupItems(listAll, kind) } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Throwable) { (listAll to emptyMap()) }
         computing = false
     }
     val list = grouped.first

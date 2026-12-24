@@ -1,5 +1,7 @@
 package com.akay.tv
 
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -32,15 +34,18 @@ private val year = Regex("\\s*[\\(\\[]\\s*(19|20)\\d{2}\\s*[\\)\\]]")
 private val lang = Regex("\\b(dublaj|altyaz[ıi]l[ıi]|altyaz[ıi]|t[üu]rk[çc]e|turkce|hd|1080p|720p|4k)\\b", IC)
 private val movEnd = Regex("^(.*?)[\\s:\\-–]*\\b(\\d{1,2}|[IVX]{2,4})\\s*$")
 private val movMid = Regex("^(.*\\S)\\s+(\\d{1,2})\\s*[:–\\-]\\s*\\S.*$")
+private val movKw = Regex("^(.*\\S)[\\s:\\-–]+(?:chapter|part|volume|vol|b[öo]l[üu]m|k[ıi]s[ıi]m)\\.?\\s*(\\d{1,2}|[IVX]{1,4})\\b.*$", IC)
+private val ratingPre = Regex("^\\s*[\\(\\[][^\\d\\)\\]]{0,6}\\d{1,2}[.,]\\d\\s*[\\)\\]]\\s*")
+private val stop = setOf("the","a","an","of","and","in","on","to","for","bir","ve","ile","bu","de","da","le","la","el","los","las","der","die","das","un","une")
 private val nonWord = Regex("[^\\p{L}\\p{N}]+")
 private val cache = java.util.concurrent.ConcurrentHashMap<String, Parsed>()
 
-private fun roman(s: String): Int? = when (s.uppercase()) { "II" -> 2; "III" -> 3; "IV" -> 4; "V" -> 5; "VI" -> 6; "VII" -> 7; "VIII" -> 8; "IX" -> 9; "X" -> 10; else -> null }
+private fun roman(s: String): Int? = when (s.uppercase()) { "I" -> 1; "II" -> 2; "III" -> 3; "IV" -> 4; "V" -> 5; "VI" -> 6; "VII" -> 7; "VIII" -> 8; "IX" -> 9; "X" -> 10; else -> null }
 
 fun parseTitle(title: String, series: Boolean): Parsed = cache.getOrPut((if (series) "s|" else "m|") + title) { parse0(title, series) }
 
 private fun parse0(title: String, series: Boolean): Parsed {
-    var t = year.replace(title, "")
+    var t = year.replace(ratingPre.replace(title, ""), "")
     if (series) {
         var season = 1; var ep = 0; var cut = t.length
         fun mark(m: MatchResult?) { if (m != null && m.range.first < cut) cut = m.range.first }
@@ -54,6 +59,11 @@ private fun parse0(title: String, series: Boolean): Parsed {
     }
     // Film: "Recep İvedik 5", "Rocky IV", "Recep İvedik 8: Veresiye" gibi devam numaraları
     t = lang.replace(t, "").trim()
+    movKw.find(t)?.let { m ->
+        val n = m.groupValues[2].toIntOrNull() ?: roman(m.groupValues[2]) ?: (if (m.groupValues[2].equals("I", true)) 1 else null)
+        val b = m.groupValues[1].replace(tail, "").trim()
+        if (n != null && b.length >= 3) return Parsed(b, 1, n)
+    }
     movMid.find(t)?.let { m ->
         val b = m.groupValues[1].replace(tail, "").trim()
         if (b.length >= 3) return Parsed(b, 1, m.groupValues[2].toInt())
@@ -70,15 +80,78 @@ private fun parse0(title: String, series: Boolean): Parsed {
 private fun String.normKey() = replace('İ', 'i').replace('I', 'i').replace('ı', 'i').lowercase().replace(nonWord, " ").trim()
 
 /** Aynı ana ada sahip 2 veya daha fazla öğeyi tek bir "grup" öğesinde toplar. Dönüş: gösterilecek liste ve grup üyeleri. */
-fun groupItems(list: List<Item>, kind: Kind): Pair<List<Item>, Map<String, List<Item>>> {
+private var memoKey = ""
+private var memoVal: Pair<List<Item>, Map<String, List<Item>>>? = null
+
+private fun sig(list: List<Item>, kind: Kind): String {
+    var h = list.size
+    val step = maxOf(1, list.size / 64)
+    var i = 0
+    while (i < list.size) { h = h * 31 + list[i].key.hashCode(); i += step }
+    return "$kind|${list.size}|$h"
+}
+
+suspend fun groupItems(list: List<Item>, kind: Kind): Pair<List<Item>, Map<String, List<Item>>> {
+    val k = sig(list, kind)
+    if (k == memoKey) memoVal?.let { return it }
+    val r = groupItems0(list, kind)
+    memoKey = k; memoVal = r
+    return r
+}
+
+private suspend fun groupItems0(list: List<Item>, kind: Kind): Pair<List<Item>, Map<String, List<Item>>> = coroutineScope {
     val series = kind == Kind.SERIES
-    val parsed = list.associateWith { parseTitle(it.title, series) }
+    val n = list.size
+    val parsedArr = arrayOfNulls<Parsed>(n)
+    val keyArr = arrayOfNulls<String>(n)
+    val parts = 4
+    val chunk = (n + parts - 1) / parts
+    (0 until parts).map { p ->
+        this@coroutineScope.async(kotlinx.coroutines.Dispatchers.Default) {
+            for (i in p * chunk until minOf(n, (p + 1) * chunk)) {
+                val pr = parseTitle(list[i].title, series)
+                parsedArr[i] = pr; keyArr[i] = pr.base.normKey()
+            }
+        }
+    }.forEach { it.await() }
+    if (!series) {
+        // 2. geçiş: "Açlık Oyunları", "Açlık Oyunları 2 Ateşi Yakalamak", "Açlık Oyunları - The Hunger Games" → ortak ilk kelimeler (en az 2 anlamlı kelime)
+        val toks = Array(n) { keyArr[it]!!.split(' ') }
+        val cnt = HashMap<String, Int>()
+        fun content(t: List<String>, k: Int) = t.take(k).count { it !in stop }
+        for (i in 0 until n) {
+            val t = toks[i]
+            for (k in 1..t.size) if (content(t, k) >= 2) cnt.merge(t.take(k).joinToString(" "), 1, Int::plus)
+        }
+        val shown = HashMap<String, String>()
+        for (i in 0 until n) {
+            val t = toks[i]
+            var pick = -1
+            for (k in 1..t.size) if (content(t, k) >= 2 && (cnt[t.take(k).joinToString(" ")] ?: 0) >= 2) { pick = k; break }
+            if (pick < 0) continue
+            val pk = t.take(pick).joinToString(" ")
+            val old = parsedArr[i]!!
+            val rest = t.drop(pick)
+            val numTok = rest.firstOrNull { it.length <= 2 && it.all { c -> c.isDigit() } }?.toIntOrNull()
+                ?: rest.firstNotNullOfOrNull { roman(it) }
+            val num = numTok ?: (if (rest.isEmpty() || old.num > 1) old.num else 1)
+            val orig = old.base.split(nonWord).filter { it.isNotEmpty() }
+            val disp = shown.getOrPut(pk) { if (orig.size >= pick) orig.take(pick).joinToString(" ") else pk }
+            keyArr[i] = pk
+            parsedArr[i] = Parsed(disp, 1, num)
+        }
+    }
+    val parsed = java.util.IdentityHashMap<Item, Parsed>(n * 2)
     val byBase = LinkedHashMap<String, MutableList<Item>>()
-    list.forEach { byBase.getOrPut(parsed.getValue(it).base.normKey()) { mutableListOf() } += it }
+    val keyOf = java.util.IdentityHashMap<Item, String>(n * 2)
+    for (i in 0 until n) {
+        val it = list[i]; parsed[it] = parsedArr[i]!!; keyOf[it] = keyArr[i]!!
+        byBase.getOrPut(keyArr[i]!!) { mutableListOf() } += it
+    }
     val members = HashMap<String, List<Item>>()
     val out = ArrayList<Item>(); val done = HashSet<String>()
     for (it in list) {
-        val bk = parsed.getValue(it).base.normKey()
+        val bk = keyOf.getValue(it)
         val g = byBase.getValue(bk)
         if (g.size < 2) { out += it; continue }
         if (!done.add(bk)) continue
@@ -89,7 +162,7 @@ fun groupItems(list: List<Item>, kind: Kind): Pair<List<Item>, Map<String, List<
         val cnt = sorted.size
         out += first.copy(id = gid, title = parsed.getValue(first).base + (if (series) "  ·  $cnt bölüm" else "  ·  $cnt film"), url = "", from = "grp", rating = "")
     }
-    return out to members
+    out to members
 }
 
 /** Grup içeriği: filmler numara sırasıyla, diziler sezon ve bölüm sırasıyla. */
