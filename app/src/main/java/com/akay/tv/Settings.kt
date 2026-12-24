@@ -379,6 +379,8 @@ fun SettingsScreen(st: AppState, profile: Profile, cat: Catalog?, onSwitch: () -
                         "Canlı yayında rakam tuşları: kanal numarasına git • CH+/CH−: kanal • ⏯ ⏩ ⏪: medya tuşları • Menü: kanal paneli • Geri: kapat", fontSize = 12.sp, color = Dim)
                 }
                 Group("⚙ Gelişmiş") {
+                    SetChoice(pf, "engine", 0, "Oynatıcı motoru", listOf("Otomatik (açılmazsa VLC'ye geç)", "Her zaman VLC motoru", "Her zaman ExoPlayer"), "VLC motoru AVI, WMV, FLV, RTMP, M3U gibi biçimleri de açar")
+                    SetSwitch(pf, "vlcFallback", true, "Açılmazsa VLC'ye geç", "ExoPlayer yayını açamazsa VLC motoruyla otomatik dener")
                     SetSwitch(pf, "fallback", true, "Decoder yedekleme", "Donanım çözücü başarısız olursa yazılım çözücüyü dene")
                     SetStepper(pf, "bufferSec", 50, 15, 120, 5, "Tampon süresi", " sn", "Yüksek değer daha akıcı, ama daha fazla veri kullanır")
                     SetStepper(pf, "connTimeout", 15, 5, 60, 5, "Bağlantı zaman aşımı", " sn")
