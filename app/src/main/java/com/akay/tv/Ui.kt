@@ -342,32 +342,96 @@ fun UpdateDialog() {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
     var err by remember { mutableStateOf<String?>(null) }
-    AlertDialog(
-        onDismissRequest = { if (Updater.progress == null) Updater.pending = null },
-        title = { Text("Yeni sürüm var") },
-        text = {
-            Column {
-                Text(info.notes.ifBlank { "AkayTV için yeni bir güncelleme hazır." })
-                Updater.progress?.let { Spacer(Modifier.height(10.dp)); Text(it, color = MaterialTheme.colorScheme.secondary) }
-                err?.let { Spacer(Modifier.height(8.dp)); Text(it, color = MaterialTheme.colorScheme.error) }
-            }
-        },
-        confirmButton = {
-            TextButton(enabled = Updater.progress == null, onClick = {
-                err = null; Updater.progress = "İndiriliyor… %0"
-                scope.launch {
-                    try {
-                        val f = withContext(Dispatchers.IO) { Updater.download(ctx, info.url) { p -> Updater.progress = "İndiriliyor… %$p" } }
-                        Updater.verify(ctx, f, info.sha256)
-                        Updater.progress = null
-                        if (Updater.install(ctx, f)) Updater.pending = null
-                        else err = "Kurulum izni gerekli: açılan ayar sayfasında AkayTV için izin verip geri dönerek tekrar dene."
-                    } catch (e: Exception) { Updater.progress = null; err = e.message ?: "İndirilemedi" }
+    var verified by remember { mutableStateOf(false) }
+    val busy = Updater.progress != null
+    val pct = Updater.progress?.filter { it.isDigit() }?.toIntOrNull()
+    val canInstall = remember(busy, err, verified) { android.os.Build.VERSION.SDK_INT < 26 || ctx.packageManager.canRequestPackageInstalls() }
+    val notes = remember(info.notes) {
+        info.notes.lines().map { it.trim() }
+            .filter { it.isNotEmpty() && !it.startsWith("Merge pull request") && !it.startsWith("🤖") && !it.startsWith("http") && !it.startsWith("Co-Authored") && !it.startsWith("Claude-Session") }
+    }
+    val card = Color(0x1AFFFFFF)
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = { if (!busy) Updater.pending = null },
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false)
+    ) {
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF241660), Color(0xFF0A0A18), Color(0xFF07070F))))) {
+            Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Spacer(Modifier.height(8.dp))
+                AkaiWordmark(34.sp)
+                Spacer(Modifier.height(18.dp))
+                Text("🚀 Yeni sürüm hazır", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(10.dp))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("v${Updater.currentName(ctx)}", color = Color.White.copy(alpha = 0.6f), fontSize = 14.sp,
+                        modifier = Modifier.clip(RoundedCornerShape(50)).background(card).padding(horizontal = 12.dp, vertical = 5.dp))
+                    Text("→", color = Color.White.copy(alpha = 0.6f))
+                    Text("v1.0.${info.code}", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.clip(RoundedCornerShape(50)).background(Brush.horizontalGradient(listOf(Color(0xFFFF3D77), Color(0xFF3D8BFF)))).padding(horizontal = 12.dp, vertical = 5.dp))
                 }
-            }) { Text("Güncelle") }
-        },
-        dismissButton = { TextButton(enabled = Updater.progress == null, onClick = { Updater.pending = null }) { Text("Sonra") } }
-    )
+                Spacer(Modifier.height(18.dp))
+
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(card).padding(16.dp)) {
+                    Text("✨ Neler yeni?", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+                    Spacer(Modifier.height(8.dp))
+                    if (notes.isEmpty()) Text("Performans, kararlılık ve görünüm iyileştirmeleri.", color = Color.White.copy(alpha = 0.8f), fontSize = 14.sp)
+                    else notes.forEach { Text("•  $it", color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp, modifier = Modifier.padding(vertical = 2.dp)) }
+                }
+                Spacer(Modifier.height(12.dp))
+
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0x1A33D69F)).padding(16.dp)) {
+                    Text("🛡 Güvenli güncelleme", color = Color(0xFF6BF0C0), fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+                    Spacer(Modifier.height(8.dp))
+                    listOf(
+                        (if (info.sha256.isNotBlank()) "✔" else "•") + "  Dosyanın SHA-256 parmak izi, yayıncının açıkladığı değerle karşılaştırılır.",
+                        "✔  Yüklü uygulamayla aynı imzaya sahip olmayan dosya kurulmaz.",
+                        "✔  Güncelleme yalnızca resmi GitHub sürümünden (elaksy/AkayTv) indirilir.",
+                        "✔  Verilerin ve ayarların korunur, üzerine kurulur."
+                    ).forEach { Text(it, color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp, modifier = Modifier.padding(vertical = 2.dp)) }
+                }
+                Spacer(Modifier.height(12.dp))
+
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(card).padding(16.dp)) {
+                    Text("ℹ️ Kurulum sırasında göreceklerin", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+                    Spacer(Modifier.height(8.dp))
+                    Text("1. \"Bilinmeyen kaynaklardan yükleme\" izni: Uygulama Play Store dışından güncellendiği için Android bu izni ister. İzni yalnızca AkayTV'ye ver; açılan ayar sayfasında anahtarı aç ve geri dön.", color = Color.White.copy(alpha = 0.8f), fontSize = 13.sp)
+                    Spacer(Modifier.height(6.dp))
+                    Text("2. Google Play Protect: Kurulumdan önce \"Uygulamayı tara\" seçeneği çıkarsa taramayı başlat. Play Protect, dosyayı Google'ın güvenlik veritabanıyla kontrol eder; güvenli bulunursa kur. Tarama kapalıysa Play Store › profil simgesi › Play Protect bölümünden açabilirsin.", color = Color.White.copy(alpha = 0.8f), fontSize = 13.sp)
+                    Spacer(Modifier.height(6.dp))
+                    Text("3. Kurulumdan sonra izni dilersen Ayarlar'dan geri kapatabilirsin.", color = Color.White.copy(alpha = 0.8f), fontSize = 13.sp)
+                    if (!canInstall) { Spacer(Modifier.height(8.dp)); Text("⚠️ Bu cihazda AkayTV için yükleme izni henüz verilmemiş. \"Güncelle\"ye bastığında ayar sayfası açılır.", color = Color(0xFFFFC857), fontSize = 13.sp) }
+                }
+
+                if (busy) {
+                    Spacer(Modifier.height(16.dp))
+                    if (pct != null && Updater.progress?.startsWith("İndiriliyor") == true) LinearProgressIndicator(progress = { pct / 100f }, Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(50)))
+                    else LinearProgressIndicator(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(50)))
+                    Spacer(Modifier.height(6.dp))
+                    Text(Updater.progress.orEmpty(), color = Color.White.copy(alpha = 0.8f), fontSize = 13.sp)
+                }
+                err?.let { Spacer(Modifier.height(10.dp)); Text(it, color = Color(0xFFFF8A8A), fontSize = 13.sp) }
+
+                Spacer(Modifier.height(18.dp))
+                GradButton(if (busy) "Lütfen bekle…" else "Güncelle", Modifier.fillMaxWidth()) {
+                    if (busy) return@GradButton
+                    err = null; Updater.progress = "İndiriliyor… %0"
+                    scope.launch {
+                        try {
+                            val f = withContext(Dispatchers.IO) { Updater.download(ctx, info.url) { p -> Updater.progress = "İndiriliyor… %$p" } }
+                            Updater.progress = "Güvenlik doğrulaması yapılıyor…"
+                            withContext(Dispatchers.IO) { Updater.verify(ctx, f, info.sha256) }
+                            verified = true
+                            Updater.progress = null
+                            if (Updater.install(ctx, f)) Updater.pending = null
+                            else err = "Kurulum izni gerekli: açılan ayar sayfasında AkayTV için izin verip geri dönerek tekrar dene."
+                        } catch (e: Exception) { Updater.progress = null; err = e.message ?: "İndirilemedi" }
+                    }
+                }
+                TextButton(enabled = !busy, onClick = { Updater.pending = null }) { Text("Daha sonra", color = Color.White.copy(alpha = 0.6f)) }
+                Spacer(Modifier.height(8.dp))
+            }
+        }
+    }
 }
 
 // ======================= İLK KULLANIM: KENDİ PROFİLİNİ OLUŞTUR =======================
