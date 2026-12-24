@@ -1,5 +1,7 @@
 package com.akay.tv
 
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -95,7 +97,7 @@ suspend fun groupItems(list: List<Item>, kind: Kind): Pair<List<Item>, Map<Strin
     return r
 }
 
-private suspend fun groupItems0(list: List<Item>, kind: Kind): Pair<List<Item>, Map<String, List<Item>>> = kotlinx.coroutines.coroutineScope {
+private suspend fun groupItems0(list: List<Item>, kind: Kind): Pair<List<Item>, Map<String, List<Item>>> = coroutineScope {
     val series = kind == Kind.SERIES
     val n = list.size
     val parsedArr = arrayOfNulls<Parsed>(n)
@@ -103,7 +105,7 @@ private suspend fun groupItems0(list: List<Item>, kind: Kind): Pair<List<Item>, 
     val parts = 4
     val chunk = (n + parts - 1) / parts
     (0 until parts).map { p ->
-        kotlinx.coroutines.async(kotlinx.coroutines.Dispatchers.Default) {
+        this@coroutineScope.async(kotlinx.coroutines.Dispatchers.Default) {
             for (i in p * chunk until minOf(n, (p + 1) * chunk)) {
                 val pr = parseTitle(list[i].title, series)
                 parsedArr[i] = pr; keyArr[i] = pr.base.normKey()
