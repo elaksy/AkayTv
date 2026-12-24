@@ -93,7 +93,7 @@ data class QItem(val title: String, val url: String, val key: String, val epgId:
 data class PlayReq(
     val title: String, val url: String, val key: String, val live: Boolean,
     val epgStreamId: String? = null, val channel: String = "", val queue: List<QItem> = emptyList(),
-    val cats: List<Pair<String, String>> = emptyList(), val vlc: Boolean = false
+    val cats: List<Pair<String, String>> = emptyList(), val vlc: Boolean = false, val exo: Boolean = false
 )
 
 /** Picture-in-picture durumu (MainActivity ile paylaşılır). */
