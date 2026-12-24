@@ -82,8 +82,12 @@ fun ContentScreen(kind: Kind, cat: Catalog, st: AppState, profile: Profile, radi
     // Aynı filmin devamları (Recep İvedik 1-2-3…) ve dizi bölümleri tek kartta toplanır
     val groupOn = kind != Kind.LIVE && pf.bool("grp_$tag", true)
     // Gruplama binlerce başlık üzerinde çalışabildiği için arka planda yapılır (ekran takılmaz)
+    var computing by remember { mutableStateOf(false) }
     val grouped by produceState(initialValue = (listAll to emptyMap<String, List<Item>>()), listAll, groupOn) {
-        value = if (groupOn) kotlinx.coroutines.withContext(Dispatchers.Default) { groupItems(listAll, kind) } else (listAll to emptyMap())
+        if (!groupOn) { computing = false; value = (listAll to emptyMap()); return@produceState }
+        computing = true
+        value = try { kotlinx.coroutines.withContext(Dispatchers.Default) { groupItems(listAll, kind) } } catch (e: Throwable) { (listAll to emptyMap()) }
+        computing = false
     }
     val list = grouped.first
     var groupOpen by remember { mutableStateOf<Item?>(null) }
@@ -194,7 +198,13 @@ fun ContentScreen(kind: Kind, cat: Catalog, st: AppState, profile: Profile, radi
                 items(cats, key = { it.id }) { c -> FilterChip(sel == c.id, { setSel(c.id) }, { Text(c.name, maxLines = 1) }) }
             }
         }
-        Text("${listAll.size} sonuç" + (if (list.size != listAll.size) " · ${list.size} kart" else ""), Modifier.padding(horizontal = 16.dp, vertical = 6.dp), fontSize = 12.sp, color = Color.White.copy(alpha = 0.55f))
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "${listAll.size} sonuç" + (if (computing) " · gruplanıyor…" else if (list.size != listAll.size) " · ${list.size} kart" else ""),
+                Modifier.weight(1f), fontSize = 12.sp, color = Color.White.copy(alpha = 0.55f)
+            )
+            if (kind != Kind.LIVE) FilterChip(groupOn, { pf.set("grp_$tag", !groupOn) }, { Text(if (groupOn) "Gruplu ✓" else "Grupla", fontSize = 12.sp) })
+        }
 
         if (list.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Sonuç bulunamadı", color = Color.White.copy(alpha = 0.6f)) }

@@ -21,34 +21,44 @@ import coil.compose.AsyncImage
 /** Başlıktan çıkarılan dizi/film bilgisi: ana ad, sezon ve sıra numarası. */
 class Parsed(val base: String, val season: Int, val num: Int)
 
-private val sxe = Regex("(?i)\\bS(\\d{1,2})\\s?[EB](\\d{1,3})\\b")
-private val seasonA = Regex("(?i)\\b(\\d{1,2})\\s*\\.?\\s*(sezon|season|s)\\b")
-private val seasonB = Regex("(?i)\\b(sezon|season)\\s*(\\d{1,2})\\b")
-private val epA = Regex("(?i)\\b(\\d{1,3})\\s*\\.?\\s*(b[öo]l[üu]m|episode|ep)\\b")
-private val epB = Regex("(?i)\\b(b[öo]l[üu]m|episode|ep)\\s*\\.?\\s*(\\d{1,3})\\b")
+private val IC = RegexOption.IGNORE_CASE // Kotlin'de UNICODE_CASE de açılır: BÖLÜM / Bölüm aynı sayılır
+private val sxe = Regex("\\bS(\\d{1,2})\\s?[EB](\\d{1,3})\\b", IC)
+private val seasonA = Regex("\\b(\\d{1,2})\\s*\\.?\\s*(sezon|season|s)\\b", IC)
+private val seasonB = Regex("\\b(sezon|season)\\s*(\\d{1,2})\\b", IC)
+private val epA = Regex("\\b(\\d{1,3})\\s*\\.?\\s*(b[öo]l[üu]m|episode|ep)\\b", IC)
+private val epB = Regex("\\b(b[öo]l[üu]m|episode|ep)\\s*\\.?\\s*(\\d{1,3})\\b", IC)
 private val tail = Regex("[\\s:\\-–—|·_.]+$")
 private val year = Regex("\\s*[\\(\\[]\\s*(19|20)\\d{2}\\s*[\\)\\]]")
-private val lang = Regex("(?i)\\b(dublaj|altyaz[ıi]l[ıi]|t[üu]rk[çc]e|turkce|hd|1080p|720p|4k)\\b")
+private val lang = Regex("\\b(dublaj|altyaz[ıi]l[ıi]|altyaz[ıi]|t[üu]rk[çc]e|turkce|hd|1080p|720p|4k)\\b", IC)
+private val movEnd = Regex("^(.*?)[\\s:\\-–]*\\b(\\d{1,2}|[IVX]{2,4})\\s*$")
+private val movMid = Regex("^(.*\\S)\\s+(\\d{1,2})\\s*[:–\\-]\\s*\\S.*$")
+private val nonWord = Regex("[^\\p{L}\\p{N}]+")
+private val cache = java.util.concurrent.ConcurrentHashMap<String, Parsed>()
 
 private fun roman(s: String): Int? = when (s.uppercase()) { "II" -> 2; "III" -> 3; "IV" -> 4; "V" -> 5; "VI" -> 6; "VII" -> 7; "VIII" -> 8; "IX" -> 9; "X" -> 10; else -> null }
 
-fun parseTitle(title: String, series: Boolean): Parsed {
+fun parseTitle(title: String, series: Boolean): Parsed = cache.getOrPut((if (series) "s|" else "m|") + title) { parse0(title, series) }
+
+private fun parse0(title: String, series: Boolean): Parsed {
     var t = year.replace(title, "")
     if (series) {
         var season = 1; var ep = 0; var cut = t.length
         fun mark(m: MatchResult?) { if (m != null && m.range.first < cut) cut = m.range.first }
         sxe.find(t)?.let { season = it.groupValues[1].toInt(); ep = it.groupValues[2].toInt(); mark(it) }
-        seasonB.find(t)?.let { if (ep == 0 || true) season = it.groupValues[2].toInt(); mark(it) }
+        seasonB.find(t)?.let { season = it.groupValues[2].toInt(); mark(it) }
         seasonA.find(t)?.let { season = it.groupValues[1].toInt(); mark(it) }
         epB.find(t)?.let { ep = it.groupValues[2].toInt(); mark(it) }
         epA.find(t)?.let { ep = it.groupValues[1].toInt(); mark(it) }
         val base = lang.replace(t.substring(0, cut), "").replace(tail, "").trim().ifEmpty { title }
         return Parsed(base, season, ep)
     }
-    // Film: sondaki "2", "III" gibi devam numarası
+    // Film: "Recep İvedik 5", "Rocky IV", "Recep İvedik 8: Veresiye" gibi devam numaraları
     t = lang.replace(t, "").trim()
-    val m = Regex("^(.*?)[\\s:\\-–]*\\b(\\d{1,2}|[IVX]{2,4})\\s*$").find(t)
-    if (m != null) {
+    movMid.find(t)?.let { m ->
+        val b = m.groupValues[1].replace(tail, "").trim()
+        if (b.length >= 3) return Parsed(b, 1, m.groupValues[2].toInt())
+    }
+    movEnd.find(t)?.let { m ->
         val n = m.groupValues[2].toIntOrNull() ?: roman(m.groupValues[2])
         val b = m.groupValues[1].replace(tail, "").trim()
         if (n != null && b.length >= 3) return Parsed(b, 1, n)
@@ -56,7 +66,8 @@ fun parseTitle(title: String, series: Boolean): Parsed {
     return Parsed(t.replace(tail, "").trim().ifEmpty { title }, 1, 1)
 }
 
-private fun String.normKey() = lowercase().replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
+// Türkçe harfler (İ/ı/I) aynı sayılır: "Recep İvedik" = "Recep Ivedik"
+private fun String.normKey() = replace('İ', 'i').replace('I', 'i').replace('ı', 'i').lowercase().replace(nonWord, " ").trim()
 
 /** Aynı ana ada sahip 2 veya daha fazla öğeyi tek bir "grup" öğesinde toplar. Dönüş: gösterilecek liste ve grup üyeleri. */
 fun groupItems(list: List<Item>, kind: Kind): Pair<List<Item>, Map<String, List<Item>>> {
