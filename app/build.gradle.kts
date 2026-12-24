@@ -51,7 +51,6 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer-dash:1.10.1")
     implementation("androidx.media3:media3-exoplayer-rtsp:1.10.1")
     implementation("androidx.media3:media3-ui:1.10.1")
-    implementation("org.videolan.android:libvlc-all:3.7.6")
     implementation("androidx.media3:media3-cast:1.10.1")
     implementation("androidx.mediarouter:mediarouter:1.7.0")
     implementation("com.google.android.gms:play-services-cast-framework:21.5.0")

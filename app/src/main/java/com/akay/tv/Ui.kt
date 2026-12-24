@@ -280,11 +280,9 @@ fun MainScreen(st: AppState, profile: Profile, onSwitch: () -> Unit) {
 
     val p = play
     val d = detail
-    var vlcOn by remember(p) { mutableStateOf(p != null && useVlcFirst(p.url, st.prefs)) }
     BackHandler(enabled = p == null && d == null && tab != 0) { tab = 0 }
     when {
-        p != null -> if (vlcOn) VlcPlayerScreen(p, st, profile.id, onExo = if (st.prefs.int("engine", 0) == 1) null else ({ vlcOn = false })) { play = null }
-        else PlayerScreen(p, st, profile.id, playApi, onVlc = if (st.prefs.int("engine", 0) == 2) null else ({ vlcOn = true })) { play = null }
+        p != null -> PlayerScreen(p, st, profile.id, playApi) { play = null }
         d != null -> {
             BackHandler { detail = null }
             Box(Modifier.fillMaxSize()) {
