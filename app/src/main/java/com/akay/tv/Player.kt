@@ -175,7 +175,7 @@ private class Opt(val label: String, val sel: Boolean, val act: () -> Unit)
 private val AspectNames = listOf("Sığdır", "Doldur", "Yakınlaştır", "16:9", "4:3")
 
 @Composable
-fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClose: () -> Unit) {
+fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onVlc: (() -> Unit)? = null, onClose: () -> Unit) {
     val ctx = LocalContext.current
     val act = remember { ctx.findActivity() }
     val view = LocalView.current
@@ -249,7 +249,12 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
     val idx = queue.indexOfFirst { it.key == cur.key }.coerceAtLeast(0)
 
     fun mi(q: QItem, forCast: Boolean): MediaItem {
-        val b = MediaItem.Builder().setUri(q.url)
+        val (cleanUrl, hdrs) = splitHeaders(q.url)
+        if (!forCast) {
+            httpF.setDefaultRequestProperties(hdrs.filterKeys { !it.equals("user-agent", true) })
+            hdrs.entries.firstOrNull { it.key.equals("user-agent", true) }?.let { httpF.setUserAgent(it.value) }
+        }
+        val b = MediaItem.Builder().setUri(cleanUrl)
         if (forCast) b.setMimeType(if (q.url.contains(".m3u8")) MimeTypes.APPLICATION_M3U8 else MimeTypes.VIDEO_MP4)
         else when (attempt) { 2 -> b.setMimeType(MimeTypes.APPLICATION_M3U8); 3 -> b.setMimeType(MimeTypes.VIDEO_MP2T) }
         return b.build()
@@ -302,6 +307,7 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
                     attempt++; if (attempt == 1) httpF.setUserAgent(uaList[1]) else if (attempt == 2) httpF.setUserAgent(uaList[0])
                     fmtTick++; return
                 }
+                if (onVlc != null && pf.bool("vlcFallback", true) && active !== cast) { onVlc(); return }
                 err = errText(error); behind = error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW; errTick++ }
         }
     }
@@ -820,6 +826,7 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
                         CtlChip(0, "↻ Tekrar dene") { err = null; retry = 0; active.prepare(); active.play() }
                         if (live && pf.bool("altChannel", true) && queue.size > 1) CtlChip(0, "⏭ Başka kanal") { (queue.getOrNull(idx + 1) ?: queue.getOrNull(idx - 1))?.let { loadItem(it) } }
                         CtlChip(0, "↗ Harici") { external() }
+                        if (onVlc != null) CtlChip(0, "▶ VLC motoru") { onVlc() }
                     }
                 }
             }

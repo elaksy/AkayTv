@@ -168,19 +168,24 @@ object M3u {
     fun parse(text: String): Catalog {
         val cats = Kind.values().associateWith { LinkedHashMap<String, Cat>() }
         val lists = Kind.values().associateWith { mutableListOf<Item>() }
-        var name = ""; var logo = ""; var group = ""; var tvgId = ""; var n = 0
+        var name = ""; var logo = ""; var group = ""; var tvgId = ""; var n = 0; var optUa = ""; var optRef = ""
         for (raw in text.lineSequence()) {
             val l = raw.trim()
             if (l.startsWith("#EXTINF")) {
                 val at = attr.findAll(l).associate { it.groupValues[1].lowercase() to it.groupValues[2] }
                 name = l.substringAfterLast(',').trim()
                 logo = at["tvg-logo"].orEmpty(); group = at["group-title"].orEmpty().ifEmpty { "Diğer" }; tvgId = at["tvg-id"].orEmpty()
+            } else if (l.startsWith("#EXTVLCOPT:", true)) {
+                val kv = l.substringAfter(':'); val k = kv.substringBefore('=').trim().lowercase(); val v = kv.substringAfter('=', "").trim()
+                if (k == "http-user-agent") optUa = v else if (k == "http-referrer" || k == "http-referer") optRef = v
             } else if (l.isNotEmpty() && !l.startsWith("#") && name.isNotEmpty()) {
                 val cid = group.lowercase()
                 val k = kindOf(name, group, l)
                 cats.getValue(k).getOrPut(cid) { Cat(cid, group) }
-                lists.getValue(k) += Item(k, "m${n++}", name, logo, cid, l, epgId = tvgId)
-                name = ""
+                val hdr = buildList { if (optUa.isNotEmpty()) add("User-Agent=" + java.net.URLEncoder.encode(optUa, "UTF-8")); if (optRef.isNotEmpty()) add("Referer=" + java.net.URLEncoder.encode(optRef, "UTF-8")) }
+                val fullUrl = if (hdr.isNotEmpty() && !l.contains('|')) l + "|" + hdr.joinToString("&") else l
+                lists.getValue(k) += Item(k, "m${n++}", name, logo, cid, fullUrl, epgId = tvgId)
+                name = ""; optUa = ""; optRef = ""
             }
         }
         return Catalog(cats.mapValues { it.value.values.toList() }, lists)
