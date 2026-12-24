@@ -41,6 +41,15 @@ fun AppRoot(st: AppState) {
         }
     }
     UpdateDialog()
+    val crashCtx = androidx.compose.ui.platform.LocalContext.current
+    var crash by remember { mutableStateOf(Diag.lastCrash()) }
+    if (crash != null) AlertDialog(
+        onDismissRequest = { Diag.clearCrash(); crash = null },
+        title = { Text("Uygulama son seferde kapandı") },
+        text = { Text("Hatanın yerini bulabilmem için tanılama raporunu paylaşabilirsin. Rapor yalnızca senin seçtiğin yere gider; adreslerdeki şifre ve anahtarlar silinir.") },
+        confirmButton = { TextButton(onClick = { Diag.share(crashCtx); Diag.clearCrash(); crash = null }) { Text("Raporu paylaş") } },
+        dismissButton = { TextButton(onClick = { Diag.clearCrash(); crash = null }) { Text("Kapat") } }
+    )
     val p = profile
     when {
         st.accounts.isEmpty() && !st.setupSkipped && !synced -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

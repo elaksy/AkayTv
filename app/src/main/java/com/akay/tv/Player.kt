@@ -262,7 +262,7 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
     }
     fun loadItem(q: QItem) {
         if (!live) st.setProgress(pid, cur.key, active.currentPosition)
-        cur = q; err = null; retry = 0; attempt = 0; httpF.setUserAgent(uaList[0])
+        Diag.log("oynatıcı", "açılıyor ${Diag.safe(q.url)}"); cur = q; err = null; retry = 0; attempt = 0; httpF.setUserAgent(uaList[0])
         var start = 0L
         if (!live && pf.bool("resume", true)) { val sp = st.progressOf(pid, q.key); if (sp > 5000) start = sp - 3000 }
         val p = active
@@ -302,6 +302,7 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
             }
             override fun onTracksChanged(t: Tracks) { tracks = t }
             override fun onPlayerError(error: PlaybackException) {
+                Diag.log("oynatıcı", "hata ${error.errorCodeName} · deneme $attempt · ${Diag.safe(cur.url)} · ${error.cause?.javaClass?.simpleName ?: "-"}: ${error.cause?.message ?: error.message}")
                 val decoder = error.errorCode == PlaybackException.ERROR_CODE_DECODER_INIT_FAILED || error.errorCode == PlaybackException.ERROR_CODE_DECODING_FAILED
                 if (error.errorCode != PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW && !decoder && attempt < 6 && active !== cast) {
                     // Açılmazsa sırayla: başka tarayıcı kimliği → HLS olarak → MPEG-TS olarak dene
@@ -389,7 +390,7 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
     LaunchedEffect(speed) { if (!live) exo.setPlaybackSpeed(speed) }
     LaunchedEffect(err) {
         probeInfo = ""
-        if (err != null) probeInfo = withContext(Dispatchers.IO) { probeUrl(cur.url, uaList[0]) }
+        if (err != null) { probeInfo = withContext(Dispatchers.IO) { probeUrl(cur.url, uaList[0]) }; Diag.log("oynatıcı", probeInfo) }
     }
     LaunchedEffect(fmtTick) {
         if (fmtTick > 0) { val p = active; p.setMediaItem(mi(cur, p === cast)); p.prepare(); p.play() }

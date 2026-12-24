@@ -507,6 +507,7 @@ fun SettingsScreen(st: AppState, profile: Profile, cat: Catalog?, onSwitch: () -
                 Group("ℹ AkayTV") {
                     Text("Sürüm ${Updater.currentName(ctx)} (${Updater.currentCode(ctx)})", fontSize = 15.sp)
                     SetSwitch(pf, "autoUpdate", true, "Açılışta güncellemeyi denetle", "Yeni sürüm varsa indirip kurmayı önerir")
+                    GhostButton("🩺  Tanılama raporunu paylaş") { Diag.share(ctx) }
                     GhostButton("⟳  Güncellemeleri şimdi denetle") {
                         scope.launch {
                             try {
