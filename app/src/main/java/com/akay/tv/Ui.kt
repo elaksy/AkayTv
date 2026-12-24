@@ -282,7 +282,8 @@ fun MainScreen(st: AppState, profile: Profile, onSwitch: () -> Unit) {
     val d = detail
     BackHandler(enabled = p == null && d == null && tab != 0) { tab = 0 }
     when {
-        p != null -> PlayerScreen(p, st, profile.id, playApi) { play = null }
+        p != null && (p.vlc || st.prefs.int("engine", 0) == 2) -> VlcPlayerScreen(p, st, profile.id, { q -> play = p.copy(title = q.title, url = q.url, key = q.key, vlc = false); st.prefs.set("engine_once", true) }) { play = null }
+        p != null -> PlayerScreen(p, st, profile.id, playApi, onVlc = { q -> play = p.copy(title = q.title, url = q.url, key = q.key, vlc = true) }) { play = null }
         d != null -> {
             BackHandler { detail = null }
             Box(Modifier.fillMaxSize()) {

@@ -93,7 +93,7 @@ data class QItem(val title: String, val url: String, val key: String, val epgId:
 data class PlayReq(
     val title: String, val url: String, val key: String, val live: Boolean,
     val epgStreamId: String? = null, val channel: String = "", val queue: List<QItem> = emptyList(),
-    val cats: List<Pair<String, String>> = emptyList()
+    val cats: List<Pair<String, String>> = emptyList(), val vlc: Boolean = false
 )
 
 /** Picture-in-picture durumu (MainActivity ile paylaşılır). */
@@ -175,7 +175,7 @@ private class Opt(val label: String, val sel: Boolean, val act: () -> Unit)
 private val AspectNames = listOf("Sığdır", "Doldur", "Yakınlaştır", "16:9", "4:3")
 
 @Composable
-fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClose: () -> Unit) {
+fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onVlc: ((QItem) -> Unit)? = null, onClose: () -> Unit) {
     val ctx = LocalContext.current
     val act = remember { ctx.findActivity() }
     val view = LocalView.current
@@ -193,6 +193,7 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
     val uaList = remember { listOf(pf.str("ua").ifBlank { "VLC/3.0.18 LibVLC/3.0.18" }, "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36", "Lavf/60.16.100") }
     var attempt by remember { mutableIntStateOf(0) }   // 0 otomatik · 1 başka tarayıcı kimliği · 2 HLS olarak · 3 MPEG-TS olarak
     var fmtTick by remember { mutableIntStateOf(0) }
+    var readyOnce by remember { mutableStateOf(false) }
     val httpF = remember {
         val to = pf.int("connTimeout", 15) * 1000
         DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true).setConnectTimeoutMs(to).setReadTimeoutMs(to).setUserAgent(uaList[0])
@@ -291,7 +292,7 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
             override fun onIsPlayingChanged(isPlaying: Boolean) { playing = isPlaying }
             override fun onPlaybackStateChanged(state: Int) {
                 buffering = state == Player.STATE_BUFFERING
-                if (state == Player.STATE_READY) { err = null; retry = 0 }
+                if (state == Player.STATE_READY) { err = null; retry = 0; readyOnce = true }
                 if (state == Player.STATE_ENDED) ended++
             }
             override fun onTracksChanged(t: Tracks) { tracks = t }
@@ -302,6 +303,7 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
                     attempt++; if (attempt == 1) httpF.setUserAgent(uaList[1]) else if (attempt == 2) httpF.setUserAgent(uaList[0])
                     fmtTick++; return
                 }
+                if (onVlc != null && pf.int("engine", 0) != 1) { onVlc(cur); return }
                 err = errText(error); behind = error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW; errTick++ }
         }
     }
@@ -381,6 +383,12 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
         }
     }
     LaunchedEffect(speed) { if (!live) exo.setPlaybackSpeed(speed) }
+    LaunchedEffect(cur.key) {
+        // 15 sn içinde görüntü başlamazsa VLC motoruna geç
+        readyOnce = false
+        delay(15000)
+        if (!readyOnce && err == null && onVlc != null && pf.int("engine", 0) == 0 && active !== cast) onVlc(cur)
+    }
     LaunchedEffect(fmtTick) {
         if (fmtTick > 0) { val p = active; p.setMediaItem(mi(cur, p === cast)); p.prepare(); p.play() }
     }
@@ -819,6 +827,7 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         CtlChip(0, "↻ Tekrar dene") { err = null; retry = 0; active.prepare(); active.play() }
                         if (live && pf.bool("altChannel", true) && queue.size > 1) CtlChip(0, "⏭ Başka kanal") { (queue.getOrNull(idx + 1) ?: queue.getOrNull(idx - 1))?.let { loadItem(it) } }
+                        if (onVlc != null) CtlChip(0, "▶ VLC motoru") { onVlc(cur) }
                         CtlChip(0, "↗ Harici") { external() }
                     }
                 }

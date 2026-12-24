@@ -306,6 +306,7 @@ fun SettingsScreen(st: AppState, profile: Profile, cat: Catalog?, onSwitch: () -
                 }
                 Group("🎛 Oynatıcı düğmeleri") {
                     SetSwitch(pf, "ctlSimple", true, "Sade oynatıcı menüsü", "Ses, Görüntü ve Araçlar gruplarını dokununca açılıp kapanan menülerde toplar")
+                    SetChoice(pf, "engine", 0, "Oynatıcı motoru", listOf("Otomatik (ExoPlayer, açılmazsa VLC)", "Yalnızca ExoPlayer", "Yalnızca VLC (AVI, MKV, TS ve diğer tüm biçimler)"), "Hiçbir video açılmıyorsa VLC'yi seç")
                     SetChoice(pf, "panelStyle", 1, "Kanal paneli", listOf("Yan liste (klasik)", "Alt şerit: kategori sekmeli"), "Canlı yayında ☰ Kanallar / Menü ile açılan panel")
                     SetChoice(pf, "ctlStyle", 5, "Düğme stili", CtlStyleNames, "Oynatıcının altındaki hız / ses / döndür düğmeleri")
                     Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
