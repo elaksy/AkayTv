@@ -190,8 +190,8 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
         allQ.filter { (catSel == "all" || it.cat == catSel) && (qry.isBlank() || it.title.contains(qry, true)) }.ifEmpty { allQ }
     }
 
-    val uaList = remember { listOf(pf.str("ua").ifBlank { "VLC/3.0.18 LibVLC/3.0.18" }, "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36", "Lavf/60.16.100") }
-    var attempt by remember { mutableIntStateOf(0) }   // 0 otomatik · 1 başka tarayıcı kimliği · 2 HLS olarak · 3 MPEG-TS olarak
+    val uaList = remember { listOf(pf.str("ua").ifBlank { "VLC/3.0.18 LibVLC/3.0.18" }, "okhttp/4.12.0", "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36", "Dalvik/2.1.0 (Linux; U; Android 13; Pixel 7 Build/TQ3A.230901.001)", "Lavf/60.16.100") }
+    var attempt by remember { mutableIntStateOf(0) }   // 0 otomatik · 1-3 başka kimlikler · 4 HLS olarak · 5 MPEG-TS olarak · 6 son kimlik
     var fmtTick by remember { mutableIntStateOf(0) }
     val httpF = remember {
         val to = pf.int("connTimeout", 15) * 1000
@@ -221,6 +221,7 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
     var dur by remember { mutableLongStateOf(0L) }
     var err by remember { mutableStateOf<String?>(null) }
     var errTick by remember { mutableIntStateOf(0) }
+    var probeInfo by remember { mutableStateOf("") }
     var behind by remember { mutableStateOf(false) }
     var retry by remember { mutableIntStateOf(0) }
     var ended by remember { mutableIntStateOf(0) }
@@ -256,7 +257,7 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
         }
         val b = MediaItem.Builder().setUri(cleanUrl)
         if (forCast) b.setMimeType(if (q.url.contains(".m3u8")) MimeTypes.APPLICATION_M3U8 else MimeTypes.VIDEO_MP4)
-        else when (attempt) { 2 -> b.setMimeType(MimeTypes.APPLICATION_M3U8); 3 -> b.setMimeType(MimeTypes.VIDEO_MP2T) }
+        else when (attempt) { 4 -> b.setMimeType(MimeTypes.APPLICATION_M3U8); 5 -> b.setMimeType(MimeTypes.VIDEO_MP2T) }
         return b.build()
     }
     fun loadItem(q: QItem) {
@@ -302,9 +303,9 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
             override fun onTracksChanged(t: Tracks) { tracks = t }
             override fun onPlayerError(error: PlaybackException) {
                 val decoder = error.errorCode == PlaybackException.ERROR_CODE_DECODER_INIT_FAILED || error.errorCode == PlaybackException.ERROR_CODE_DECODING_FAILED
-                if (error.errorCode != PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW && !decoder && attempt < 3 && active !== cast) {
+                if (error.errorCode != PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW && !decoder && attempt < 6 && active !== cast) {
                     // Açılmazsa sırayla: başka tarayıcı kimliği → HLS olarak → MPEG-TS olarak dene
-                    attempt++; if (attempt == 1) httpF.setUserAgent(uaList[1]) else if (attempt == 2) httpF.setUserAgent(uaList[0])
+                    attempt++; httpF.setUserAgent(uaList[when (attempt) { 1 -> 1; 2 -> 2; 3 -> 3; 6 -> 4; else -> 0 }])
                     fmtTick++; return
                 }
                 err = errText(error); behind = error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW; errTick++ }
@@ -386,6 +387,10 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
         }
     }
     LaunchedEffect(speed) { if (!live) exo.setPlaybackSpeed(speed) }
+    LaunchedEffect(err) {
+        probeInfo = ""
+        if (err != null) probeInfo = withContext(Dispatchers.IO) { probeUrl(cur.url, uaList[0]) }
+    }
     LaunchedEffect(fmtTick) {
         if (fmtTick > 0) { val p = active; p.setMediaItem(mi(cur, p === cast)); p.prepare(); p.play() }
     }
@@ -819,6 +824,7 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
                 Column(Modifier.align(Alignment.Center).padding(16.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xDD000000)).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("Yayın açılamadı", color = Color.White, fontWeight = FontWeight.Bold)
                     Text(err ?: "", color = Color.LightGray, fontSize = 11.sp)
+                    if (probeInfo.isNotBlank()) Text(probeInfo, color = Color(0xFFFFC857), fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
                     if (pf.bool("autoRetry", true) && retry < 5) Text("Yeniden bağlanılıyor ($retry/5)…", color = Color.LightGray, fontSize = 12.sp)
                     Spacer(Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -952,7 +958,10 @@ fun catIcon(n: String): String {
         "haber" in l || "news" in l -> "📰"; "spor" in l || "sport" in l -> "⚽"; "çocuk" in l || "cocuk" in l || "kid" in l || "cartoon" in l -> "🪁"
         "belgesel" in l || "docu" in l -> "🌐"; "müzik" in l || "muzik" in l || "music" in l -> "🎵"; "dini" in l || "relig" in l -> "🕌"
         "yerel" in l || "local" in l -> "📍"; "film" in l || "movie" in l || "sinema" in l -> "🎬"; "ulusal" in l || "national" in l -> "🇹🇷"
-        "tümü" in l -> "▦"; else -> "📺"
+        "tümü" in l -> "▦"
+        "aksiyon" in l -> "💥"; "bilim" in l -> "🚀"; "korku" in l -> "👻"; "komedi" in l -> "😂"; "dram" in l -> "🎭"; "romantik" in l -> "💕"
+        "animasyon" in l -> "🧸"; "gerilim" in l -> "🔪"; "macera" in l -> "🧭"; "fantastik" in l -> "🧙"; "savaş" in l -> "🎖"; "suç" in l -> "🕵"
+        l.firstOrNull()?.isDigit() == true -> "📅"; else -> "📺"
     }
 }
 
@@ -998,3 +1007,22 @@ val SlantShape = androidx.compose.foundation.shape.GenericShape { size, _ ->
     val d = size.height * 0.3f
     moveTo(d, 0f); lineTo(size.width, 0f); lineTo(size.width - d, size.height); lineTo(0f, size.height); close()
 }
+
+
+/** Açılmayan adresin sunucudan ne yanıt verdiğini kısaca özetler (hata ekranında gösterilir). */
+fun probeUrl(raw: String, ua: String): String = try {
+    val (u, h) = splitHeaders(raw)
+    val rb = okhttp3.Request.Builder().url(u).header("User-Agent", h.entries.firstOrNull { it.key.equals("user-agent", true) }?.value ?: ua).header("Range", "bytes=0-1023")
+    h.forEach { (k, v) -> if (!k.equals("user-agent", true)) rb.header(k, v) }
+    Http.client.newCall(rb.build()).execute().use { r ->
+        val ct = r.header("Content-Type").orEmpty().substringBefore(';')
+        val head = r.body?.source()?.let { src -> try { src.request(16); src.buffer.snapshot().utf8().take(16) } catch (e: Exception) { "" } }.orEmpty()
+        val kind = when {
+            head.startsWith("#EXTM3U") -> "HLS/M3U listesi"
+            head.contains("<html", true) || head.contains("<!DOC", true) -> "web sayfası (video değil)"
+            head.contains("ftyp") -> "MP4"
+            else -> ct.ifBlank { "bilinmiyor" }
+        }
+        "Sunucu yanıtı: HTTP ${r.code} · $kind" + if (r.code == 403 || r.code == 401) " · erişim reddedildi (kimlik/IP kısıtı)" else if (r.code == 404 || r.code == 410) " · adres yok / süresi dolmuş" else ""
+    }
+} catch (e: Exception) { "Sunucuya ulaşılamadı: ${e.javaClass.simpleName}${e.message?.let { " – ${it.take(60)}" } ?: ""}" }

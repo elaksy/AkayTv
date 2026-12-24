@@ -375,7 +375,7 @@ fun UpdateDialog() {
                     Text("✨ Neler yeni?", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
                     Spacer(Modifier.height(8.dp))
                     if (notes.isEmpty()) Text("Performans, kararlılık ve görünüm iyileştirmeleri.", color = Color.White.copy(alpha = 0.8f), fontSize = 14.sp)
-                    else notes.forEach { Text("•  $it", color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp, modifier = Modifier.padding(vertical = 2.dp)) }
+                    else notes.forEach { Text("•  ${it.trimStart('-', '•', '*', ' ')}", color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp, modifier = Modifier.padding(vertical = 2.dp)) }
                 }
                 Spacer(Modifier.height(12.dp))
 

@@ -1,0 +1,12 @@
+- Filmler ve diziler artık Türe göre (Aksiyon, Bilim Kurgu, Komedi, Dram, Korku…) ve Yıla göre kategorilere ayrılıyor; ⚙ Görünüm menüsünden "Kaynak kategorileri"ne dönülebilir
+- Devam filmleri ve dizi bölümleri tek kartta toplanıyor (Açlık Oyunları, Recep İvedik, Chapter/Part numaraları, Türkçe harf uyumu)
+- 60 bin bölümlük dizi listelerinde gruplama hızlandırıldı; listede görünür "Grupla" düğmesi eklendi
+- Oynatıcı Media3 1.10.1 sürümüne yükseltildi (DASH ve RTSP desteği eklendi)
+- Açılmayan yayınlar için otomatik yedek denemeler: farklı kullanıcı kimlikleri, HLS ve MPEG-TS olarak açma
+- Yayın açılamazsa hata ekranında sunucunun gerçek yanıtı gösteriliyor (HTTP kodu, adres video mu web sayfası mı)
+- M3U listelerindeki User-Agent ve Referer satırları okunuyor, yayın isteklerine ekleniyor
+- Tam ekran oynatıcı yenilendi: üstte Görüntü, Bilgi, Ayarlar menüleri; altta kanal şeridi; ses düğmeleri kaldırıldı
+- Canlı TV kanal şeridi: dolgulu neon kategori sekmeleri, ayrı kanal kartları, yatay kaydırarak kanal değiştirme
+- Ekran yansıtma ve Cast düğmeleri Görüntü menüsüne taşındı
+- Yeni tam ekran güncelleme penceresi: yenilikler, güvenlik doğrulaması, bilinmeyen kaynak ve Google Play Protect açıklaması
+- VLC motoru kaldırıldı (çökme ve büyük APK boyutu nedeniyle)
