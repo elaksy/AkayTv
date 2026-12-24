@@ -444,8 +444,6 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
     LaunchedEffect(controls) { if (!controls) openGroup = -1 }
     val opts: @Composable () -> Unit = {
         val items = buildList<Pair<String, () -> Unit>> {
-            add("🔉 Ses −" to { volume(AudioManager.ADJUST_LOWER) })
-            add("🔊 Ses +" to { volume(AudioManager.ADJUST_RAISE) })
             if (!live) add("⏩ ${"%.2f".format(speed).trimEnd('0').trimEnd('.')}x" to { dialog = "speed" })
             add("▭ ${AspectNames[aspect]}" to { aspect = (aspect + 1) % AspectNames.size })
             add("🎧 Ses dili" to { dialog = "audio" })
@@ -482,8 +480,7 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
         }
         if (!pf.bool("ctlSimple", true)) rowOf(items) else {
             // Sade görünüm: üstte birkaç ana düğme, gruplar dokununca açılıp kapanır
-            val vol = listOf<Pair<String, () -> Unit>>("🔉 Ses −" to { volume(AudioManager.ADJUST_LOWER) }, "🔊 Ses +" to { volume(AudioManager.ADJUST_RAISE) })
-            val sound = buildList<Pair<String, () -> Unit>> { addAll(vol); add("🎧 Ses dili" to { dialog = "audio" }); add("💬 Altyazı" to { dialog = "sub" }) }
+            val sound = buildList<Pair<String, () -> Unit>> { add("🎧 Ses dili" to { dialog = "audio" }); add("💬 Altyazı" to { dialog = "sub" }) }
             val picture = buildList<Pair<String, () -> Unit>> {
                 add("▭ ${AspectNames[aspect]}" to { aspect = (aspect + 1) % AspectNames.size })
                 if (!live) add("⏩ ${"%.2f".format(speed).trimEnd('0').trimEnd('.')}x" to { dialog = "speed" })
@@ -494,7 +491,7 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
                 if (Build.VERSION.SDK_INT >= 26) add("▣ PiP" to { enterPip() })
                 add("↗ Harici" to { external() })
             }
-            val groups = listOf("🔊 Ses" to sound, "🖼 Görüntü" to picture, "🧰 Araçlar" to tools)
+            val groups = listOf("🎧 Dil" to sound, "🖼 Görüntü" to picture, "🧰 Araçlar" to tools)
             val main = buildList<Pair<String, () -> Unit>> {
                 groups.forEachIndexed { i, (n, _) -> add((if (openGroup == i) "$n ▴" else "$n ▾") to { openGroup = if (openGroup == i) -1 else i }) }
                 if (live && queue.size > 1) add("☰ Kanallar" to { panel = true })
@@ -580,7 +577,91 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
             )
 
             // Kontroller
-            if (controls && !locked && !inPip && err == null) {
+            if (controls && !locked && !inPip && err == null && !compact) {
+                var infoOpen by remember { mutableStateOf(false) }
+                LaunchedEffect(controls) { if (!controls) infoOpen = false }
+                val nowS = System.currentTimeMillis() / 1000
+                val epgNow = epg.firstOrNull { nowS in it.start until it.stop }
+                val epgNext = epg.firstOrNull { it.start > nowS }
+                val mirror = {
+                    try { ctx.startActivity(Intent(android.provider.Settings.ACTION_CAST_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    catch (e: Exception) {
+                        try { ctx.startActivity(Intent("android.settings.WIFI_DISPLAY_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                        catch (e2: Exception) { android.widget.Toast.makeText(ctx, "Bu cihazda ekran yansıtma ayarı açılamadı", android.widget.Toast.LENGTH_LONG).show() }
+                    }
+                }
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xAA000000), Color(0x22000000), Color(0xAA000000))))) {
+                    Row(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.Top) {
+                        Column(Modifier.weight(1f).padding(end = 10.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (cur.image.isNotBlank()) { coil.compose.AsyncImage(cur.image, null, Modifier.size(46.dp), contentScale = androidx.compose.ui.layout.ContentScale.Fit); Spacer(Modifier.width(10.dp)) }
+                                Text(cur.title, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            if (live && pf.bool("showEpg", true)) {
+                                epgNow?.let { Text("Şimdi: ${it.title}", Modifier.padding(top = 4.dp), color = Color.White, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                                epgNext?.let { Text("Sonra: ${it.title}", color = Color.White.copy(alpha = 0.65f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                            }
+                        }
+                        Column(horizontalAlignment = Alignment.End, modifier = Modifier.weight(1.6f, fill = false)) {
+                            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                NeonBtn("🖼 Görüntü" + if (openGroup == 0) " ▴" else " ▾", openGroup == 0) { touch++; infoOpen = false; openGroup = if (openGroup == 0) -1 else 0 }
+                                NeonBtn("ℹ Bilgi", infoOpen) { touch++; openGroup = -1; infoOpen = !infoOpen }
+                                NeonBtn("⚙ Ayarlar" + if (openGroup == 1) " ▴" else " ▾", openGroup == 1) { touch++; infoOpen = false; openGroup = if (openGroup == 1) -1 else 1 }
+                                AndroidView(factory = { c -> MediaRouteButton(c).also { b -> try { CastButtonFactory.setUpMediaRouteButton(c, b) } catch (e: Throwable) { } } }, modifier = Modifier.size(40.dp))
+                                NeonBtn("🔒") { locked = true; controls = false }
+                                NeonBtn("↩ Çıkış") { onClose() }
+                            }
+                            if (openGroup == 0 || openGroup == 1) {
+                                val sub = if (openGroup == 0) buildList<Pair<String, () -> Unit>> {
+                                    add("▭ ${AspectNames[aspect]}" to { aspect = (aspect + 1) % AspectNames.size })
+                                    if (!live) add("⏩ ${"%.2f".format(speed).trimEnd('0').trimEnd('.')}x" to { dialog = "speed" })
+                                    add("⚙ Kalite" to { dialog = "quality" }); add("⟳ Döndür" to { rotate() })
+                                    add("⤢ Küçült" to { exitFull() })
+                                } else buildList<Pair<String, () -> Unit>> {
+                                    add("🎧 Ses dili" to { dialog = "audio" }); add("💬 Altyazı" to { dialog = "sub" })
+                                    add("🌙 Uyku${if (sleepMin > 0) " $sleepMin dk" else ""}" to { dialog = "sleep" })
+                                    if (Build.VERSION.SDK_INT >= 26) add("▣ PiP" to { enterPip() })
+                                    add("🖥 Yansıt" to { mirror() }); add("↗ Harici" to { external() })
+                                }
+                                Row(Modifier.padding(top = 8.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    sub.forEach { (l, a) -> NeonBtn(l) { touch++; a() } }
+                                }
+                            }
+                            if (infoOpen) {
+                                val vs = active.videoSize
+                                Column(Modifier.padding(top = 8.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xCC0E0F1A)).border(1.dp, AkaiGradient, RoundedCornerShape(14.dp)).padding(12.dp)) {
+                                    Text(cur.title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                    if (vs.width > 0) Text("Çözünürlük: ${vs.width}×${vs.height}", color = Color.White.copy(alpha = 0.8f), fontSize = 13.sp)
+                                    Text("Kaynak: ${if (live) "Canlı yayın" else "Video"}", color = Color.White.copy(alpha = 0.8f), fontSize = 13.sp)
+                                    epgNow?.let { Text("Şimdi: ${it.title}", color = Color.White.copy(alpha = 0.8f), fontSize = 13.sp) }
+                                    epgNext?.let { Text("Sonra: ${it.title}", color = Color.White.copy(alpha = 0.8f), fontSize = 13.sp) }
+                                }
+                            }
+                        }
+                    }
+                    Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (live) Spacer(Modifier.weight(1f)) else {
+                            var drag by remember { mutableStateOf<Float?>(null) }
+                            Text(fmtTime(pos), color = Color.White, fontSize = 13.sp)
+                            Slider(
+                                value = drag ?: (if (dur > 0) (pos.toFloat() / dur).coerceIn(0f, 1f) else 0f),
+                                onValueChange = { drag = it; touch++ },
+                                onValueChangeFinished = { drag?.let { f -> active.seekTo((f * dur).toLong()) }; drag = null },
+                                modifier = Modifier.weight(1f).padding(horizontal = 6.dp)
+                            )
+                            Text(fmtTime(dur), color = Color.White, fontSize = 13.sp)
+                        }
+                        if (live) NeonBtn("● Canlı", tint = Color(0xFFFF4D4D)) { touch++ }
+                        if (queue.size > 1) NeonBtn("⏮") { queue.getOrNull(idx - 1)?.let { loadItem(it) } }
+                        if (!live) NeonBtn("⏪") { seekBy(-seekSec * 1000L); touch++ }
+                        Box(Modifier.focusRequester(playFr)) { NeonBtn(if (playing) "⏸ Duraklat" else "▶ Oynat") { if (active.isPlaying) active.pause() else active.play(); touch++ } }
+                        if (!live) NeonBtn("⏩") { seekBy(seekSec * 1000L); touch++ }
+                        if (queue.size > 1) NeonBtn("⏭") { queue.getOrNull(idx + 1)?.let { loadItem(it) } }
+                        if (live && queue.size > 1) NeonBtn("☰ Kanallar") { panel = true }
+                    }
+                }
+            }
+            if (controls && !locked && !inPip && err == null && compact) {
                 Box(Modifier.fillMaxSize().background(Color(0x66000000))) {
                     Row(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("←", Modifier.clip(CircleShape).tvFocus(28.dp).clickable { onClose() }.padding(horizontal = 14.dp, vertical = 6.dp), color = Color.White, fontSize = 22.sp)
@@ -656,15 +737,17 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
 
             // Kanal paneli: renkli kategori sekmeleri + logolu kanal şeridi (kumandada ◀ veya Menü ile açılır)
             if (panel && !inPip && pf.int("panelStyle", 1) == 1) {
-                val tabColors = listOf(0xFF1FA89A, 0xFF2D3A5C, 0xFF2F6FB0, 0xFF1FB36B, 0xFF7B4FD0, 0xFF6B7A86, 0xFFE8663A, 0xFF22B8A6, 0xFF4F7C88)
+                val tabColors = listOf(0xFF22D3EE, 0xFFA78BFA, 0xFFF472B6, 0xFF34D399, 0xFFFBBF24, 0xFF60A5FA, 0xFFFB923C, 0xFF2DD4BF, 0xFFF87171)
                 val tabs = listOf("all" to "Tümü") + req.cats
                 val pls = rememberLazyListState(initialFirstVisibleItemIndex = (idx - 2).coerceAtLeast(0))
                 var searchDlg by remember { mutableStateOf(false) }
-                Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0x00000000), Color(0xF207070F), Color(0xF207070F))))) {
-                    Spacer(Modifier.height(16.dp))
-                    Row(Modifier.horizontalScroll(rememberScrollState())) {
-                        PanelTab("🔍", "ARA", Color(tabColors[0]), qry.isNotEmpty()) { searchDlg = true }
-                        tabs.forEachIndexed { i, (id, name) -> PanelTab(catIcon(name), name.uppercase(), Color(tabColors[(i + 1) % tabColors.size]), catSel == id) { catSel = id } }
+                val panelShape = RoundedCornerShape(20.dp)
+                Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp).clip(panelShape).background(Color(0xEE07070F)).border(1.dp, AkaiGradient, panelShape)) {
+                    NeonLine()
+                    Spacer(Modifier.height(8.dp))
+                    Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        PanelTab("🔍", "ARA", Color(tabColors[0]), qry.isNotEmpty(), neon = true) { searchDlg = true }
+                        tabs.forEachIndexed { i, (id, name) -> PanelTab(catIcon(name), name.uppercase(), Color(tabColors[(i + 1) % tabColors.size]), catSel == id, neon = true) { catSel = id } }
                     }
                     LazyRow(state = pls, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         itemsIndexed(queue, key = { _, q -> q.key }) { _, q ->
@@ -848,7 +931,21 @@ fun catIcon(n: String): String {
 }
 
 @Composable
-fun PanelTab(icon: String, label: String, color: Color, selected: Boolean, onClick: () -> Unit) {
+fun PanelTab(icon: String, label: String, color: Color, selected: Boolean, neon: Boolean = false, onClick: () -> Unit) {
+    if (neon) {
+        // Neon stil: koyu zemin, kategoriye özel renkli ince çizgi; seçili olan degrade dolgulu
+        val bg: Modifier = if (selected) Modifier.background(AkaiGradient, SlantShape) else Modifier.background(Color(0xCC12121F), SlantShape)
+        Row(
+            Modifier.widthIn(max = 260.dp).clip(SlantShape).then(bg).border(1.2.dp, if (selected) Color.White else color.copy(alpha = 0.85f), SlantShape)
+                .tvFocus(0.dp).clickable(onClick = onClick).padding(horizontal = 18.dp, vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(icon, fontSize = 15.sp)
+            Spacer(Modifier.width(8.dp))
+            Text(label, fontSize = 14.sp, fontWeight = FontWeight.Black, color = if (selected) Color.White else color, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        return
+    }
     Row(
         Modifier.widthIn(max = 260.dp).clip(SlantShape).background(if (selected) Color.White else color).tvFocus(0.dp).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -857,6 +954,17 @@ fun PanelTab(icon: String, label: String, color: Color, selected: Boolean, onCli
         Spacer(Modifier.width(8.dp))
         Text(label, fontSize = 15.sp, fontWeight = FontWeight.Black, color = if (selected) Color(0xFF12121F) else Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
+}
+
+/** Tam ekran oynatıcının üst/alt düğmeleri: koyu zemin, ince neon çerçeve. */
+@Composable
+fun NeonBtn(label: String, on: Boolean = false, tint: Color? = null, onClick: () -> Unit) {
+    val sh = RoundedCornerShape(14.dp)
+    Text(
+        label,
+        Modifier.clip(sh).background(if (on) Color(0x66FFFFFF) else Color(0xAA0E0F1A)).border(1.dp, AkaiGradient, sh).tvFocus(14.dp).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 9.dp),
+        color = tint ?: Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1
+    )
 }
 
 val SlantShape = androidx.compose.foundation.shape.GenericShape { size, _ ->
