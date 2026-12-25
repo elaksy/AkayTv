@@ -2,6 +2,10 @@ package com.akay.tv
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -29,8 +33,11 @@ fun DetailScreen(item: Item, st: AppState, profile: Profile, api: XtreamApi?, on
     val ia = item.url.startsWith("ia:")
     var busy by remember { mutableStateOf(false) }
 
-    LaunchedEffect(item.key, st.tmdbKey) {
-        info = try { withContext(Dispatchers.IO) { Tmdb.fetch(st.tmdbKey, item.title, item.kind == Kind.SERIES) } } catch (e: Exception) { null }
+    val pf = LocalPrefs.current
+    var fixDialog by remember { mutableStateOf(false) }
+    val forced = pf.str("tmdbfix_${item.key}")
+    LaunchedEffect(item.key, st.tmdbKey, forced) {
+        info = try { withContext(Dispatchers.IO) { Tmdb.fetch(st.tmdbKey, item.title, item.kind == Kind.SERIES, forced) } } catch (e: Exception) { null }
     }
     LaunchedEffect(item.key) {
         if (item.kind == Kind.SERIES && ia) {
@@ -43,20 +50,32 @@ fun DetailScreen(item: Item, st: AppState, profile: Profile, api: XtreamApi?, on
     val image = info?.poster?.ifEmpty { null } ?: item.image.ifEmpty { null }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        Box(Modifier.fillMaxWidth().height(340.dp)) {
-            AsyncImage(image, null, Modifier.fillMaxSize().background(CardBg), contentScale = ContentScale.Crop, alignment = Alignment.TopCenter)
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x55000000), Color(0x00000000), MaterialTheme.colorScheme.background))))
-            Column(Modifier.align(Alignment.BottomStart).padding(16.dp)) {
-                Text(item.title, fontSize = 26.sp, fontWeight = FontWeight.Black, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                val r = info?.rating?.takeIf { it > 0 }?.let { "%.1f".format(it) } ?: item.rating.takeIf { it.isNotBlank() && it != "0" }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (r != null) Text("★ $r", color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.Bold)
-                    Text(if (item.kind == Kind.SERIES) "DİZİ" else "FİLM", fontSize = 11.sp, fontWeight = FontWeight.Black, color = Ink,
-                        modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(AkaiGradient).padding(horizontal = 8.dp, vertical = 2.dp))
+        Box(Modifier.fillMaxWidth().height(400.dp)) {
+            AsyncImage(info?.backdrop?.ifEmpty { null } ?: image, null, Modifier.fillMaxWidth().height(300.dp).background(CardBg), contentScale = ContentScale.Crop, alignment = Alignment.TopCenter)
+            Box(Modifier.fillMaxWidth().height(300.dp).background(Brush.verticalGradient(listOf(Color(0x66000000), Color(0x00000000), MaterialTheme.colorScheme.background))))
+            Text("←", Modifier.padding(12.dp).clip(CircleShape).background(Color(0x66000000)).clickable { onBack() }.padding(horizontal = 14.dp, vertical = 6.dp), fontSize = 22.sp)
+            Row(Modifier.align(Alignment.BottomStart).padding(horizontal = 16.dp), verticalAlignment = Alignment.Bottom) {
+                AsyncImage(image, null, Modifier.width(112.dp).aspectRatio(2f / 3f).clip(RoundedCornerShape(12.dp)).background(CardBg), contentScale = ContentScale.Crop)
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.padding(bottom = 4.dp)) {
+                    Text(item.title, fontSize = 22.sp, fontWeight = FontWeight.Black, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    val r = info?.rating?.takeIf { it > 0 }?.let { "%.1f".format(it) } ?: item.rating.takeIf { it.isNotBlank() && it != "0" }
+                    val meta = listOfNotNull(
+                        info?.year?.takeIf { it.isNotBlank() },
+                        info?.genres?.take(2)?.joinToString(", ")?.takeIf { it.isNotBlank() },
+                        r?.let { "★ $it" },
+                        info?.minutes?.takeIf { it > 0 }?.let { if (it >= 60) "${it / 60} sa ${it % 60} dk" else "$it dk" }
+                    ).ifEmpty { listOf(if (item.kind == Kind.SERIES) "Dizi" else "Film") }
+                    Text(meta.joinToString(" · "), fontSize = 13.sp, color = Color.White.copy(alpha = 0.65f), modifier = Modifier.padding(top = 4.dp))
                 }
             }
         }
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            info?.genres?.takeIf { it.isNotEmpty() }?.let { g ->
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    g.forEach { Text(it, Modifier.clip(RoundedCornerShape(20.dp)).background(Color(0x33FFFFFF)).padding(horizontal = 16.dp, vertical = 8.dp), fontSize = 13.sp) }
+                }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (item.kind == Kind.MOVIE || (item.kind == Kind.SERIES && !ia && item.url.isNotBlank())) {
                     val pos = st.progressOf(profile.id, item.key)
@@ -71,9 +90,29 @@ fun DetailScreen(item: Item, st: AppState, profile: Profile, api: XtreamApi?, on
             }
             if (item.kind == Kind.MOVIE) err?.let { Text("Hata: $it", color = MaterialTheme.colorScheme.error) }
             info?.overview?.takeIf { it.isNotBlank() }?.let { Text(it, color = Color.White.copy(alpha = 0.85f), lineHeight = 21.sp) }
-            info?.cast?.takeIf { it.isNotEmpty() }?.let {
-                AkayCard { SectionTitle("Oyuncular"); Spacer(Modifier.height(6.dp)); Text(it.joinToString("  •  "), fontSize = 13.sp, color = Color.White.copy(alpha = 0.75f)) }
+            info?.people?.takeIf { it.isNotEmpty() }?.let { ppl ->
+                SectionTitle("Oyuncular")
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    items(ppl) { p ->
+                        Column(Modifier.width(84.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Box(Modifier.size(76.dp).clip(CircleShape).background(Color(0xFF23253B)), contentAlignment = Alignment.Center) {
+                                if (p.photo.isNotEmpty()) AsyncImage(p.photo, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                                else Text(p.name.take(1), fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.6f))
+                            }
+                            Text(p.name, Modifier.padding(top = 6.dp), fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                            if (p.role.isNotBlank()) Text(p.role, fontSize = 11.sp, color = Color.White.copy(alpha = 0.55f), maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                        }
+                    }
+                }
             }
+            info?.let { i ->
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    if (i.creator.isNotBlank()) Text((if (item.kind == Kind.SERIES) "Yaratıcı: " else "Yönetmen: ") + i.creator, fontSize = 13.sp, color = Color.White.copy(alpha = 0.6f))
+                    if (i.country.isNotBlank()) Text("Ülke: ${i.country}", fontSize = 13.sp, color = Color.White.copy(alpha = 0.6f))
+                    if (i.language.isNotBlank()) Text("Dil: ${i.language}", fontSize = 13.sp, color = Color.White.copy(alpha = 0.6f))
+                }
+            }
+            if (st.tmdbKey.isNotBlank()) Text("Yanlış içerik mi eşleşti? Doğrusunu seç", Modifier.clickable { fixDialog = true }.padding(vertical = 6.dp), fontSize = 13.sp, color = Color(0xFFFFC857))
             if (st.tmdbKey.isBlank()) Text("İpucu: Ayarlar'a TMDB anahtarı girersen afiş, özet ve oyuncular görünür.", fontSize = 12.sp, color = Color.White.copy(alpha = 0.5f))
 
             if (item.kind == Kind.SERIES && (ia || (api != null && item.url.isBlank()))) {
@@ -105,5 +144,25 @@ fun DetailScreen(item: Item, st: AppState, profile: Profile, api: XtreamApi?, on
                 }
             }
         }
+    }
+    if (fixDialog) {
+        var hits by remember { mutableStateOf<List<TmdbHit>?>(null) }
+        LaunchedEffect(Unit) { hits = try { withContext(Dispatchers.IO) { Tmdb.search(st.tmdbKey, item.title, item.kind == Kind.SERIES) } } catch (e: Exception) { emptyList() } }
+        AlertDialog(onDismissRequest = { fixDialog = false }, confirmButton = { TextButton({ fixDialog = false }) { Text("Kapat") } },
+            dismissButton = if (forced.isNotEmpty()) ({ TextButton({ pf.set("tmdbfix_${item.key}", ""); fixDialog = false }) { Text("Otomatiğe dön") } }) else null,
+            title = { Text("Doğru içeriği seç") },
+            text = {
+                val h = hits
+                if (h == null) Text("Aranıyor…") else if (h.isEmpty()) Text("Sonuç bulunamadı")
+                else Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    h.forEach { x ->
+                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { pf.set("tmdbfix_${item.key}", x.id); fixDialog = false }.padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            AsyncImage(x.poster.ifEmpty { null }, null, Modifier.width(46.dp).aspectRatio(2f / 3f).clip(RoundedCornerShape(6.dp)).background(Color(0xFF23253B)), contentScale = ContentScale.Crop)
+                            Spacer(Modifier.width(10.dp))
+                            Column { Text(x.title, fontSize = 14.sp, maxLines = 2); if (x.year.isNotBlank()) Text(x.year, fontSize = 12.sp, color = Color.White.copy(alpha = 0.6f)) }
+                        }
+                    }
+                }
+            })
     }
 }

@@ -1,2 +1,3 @@
-- M3U listelerinde TV rehberi: listenin içinde rehber (XMLTV) adresi varsa kanal satırlarında şimdi oynayan program ve ilerleme çubuğu görünür.
-- Liste önbelleği: listeler cihazda saklanır, açılış hızlanır; internet yokken son liste gösterilir.
+- Film ve dizi detay sayfası yenilendi: geniş arka plan görseli, küçük afiş, yıl · tür · puan · süre bilgisi, tür etiketleri.
+- Oyuncular artık fotoğraflı ve rol adlı; yönetmen/yaratıcı, ülke ve dil bilgisi eklendi (TMDB anahtarı gerekir).
+- "Yanlış içerik mi eşleşti? Doğrusunu seç" ile yanlış eşleşen afiş ve bilgileri elle düzeltebilirsin.

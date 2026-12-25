@@ -50,7 +50,13 @@ fun mergeCatalogs(parts: List<Triple<String, Account, Catalog>>, multi: Boolean)
     return Catalog(cats, items)
 }
 data class Epg(val title: String, val start: Long, val stop: Long)
-data class TmdbInfo(val overview: String, val poster: String, val cast: List<String>, val rating: Double)
+data class Person(val name: String, val role: String, val photo: String)
+data class TmdbHit(val id: String, val title: String, val year: String, val poster: String)
+data class TmdbInfo(
+    val overview: String, val poster: String, val cast: List<String>, val rating: Double,
+    val backdrop: String = "", val genres: List<String> = emptyList(), val year: String = "", val minutes: Int = 0,
+    val people: List<Person> = emptyList(), val creator: String = "", val country: String = "", val language: String = "", val tmdbId: String = ""
+)
 
 val radioRx = Regex("radio|radyo", RegexOption.IGNORE_CASE)
 val adultRx = Regex("xxx|adult|18\\+|\\+18|erotik|yeti[şs]kin|porn", RegexOption.IGNORE_CASE)
@@ -307,18 +313,49 @@ private fun loadCatalogRaw(a: Account): Catalog {
 object Tmdb {
     private fun clean(t: String) = t.replace(Regex("[\\[(].*?[\\])]"), "").replace(Regex("^[A-Za-z]{2,3}\\s*[-|:]\\s*"), "").trim()
 
-    fun fetch(key: String, title: String, tv: Boolean): TmdbInfo? {
-        if (key.isBlank()) return null
+    private const val IMG = "https://image.tmdb.org/t/p/"
+
+    /** Başlığa en yakın sonuçlar (yanlış eşleşmeyi elle düzeltmek için). */
+    fun search(key: String, title: String, tv: Boolean): List<TmdbHit> {
+        if (key.isBlank()) return emptyList()
         val type = if (tv) "tv" else "movie"
         val s = JsonParser.parseString(Http.get("https://api.themoviedb.org/3/search/$type?api_key=${enc(key)}&language=tr-TR&query=${enc(clean(title))}")).asJsonObject
-        val r = s.get("results")?.objs()?.firstOrNull() ?: return null
-        val id = r.str("id")
-        val cast = try {
-            JsonParser.parseString(Http.get("https://api.themoviedb.org/3/$type/$id/credits?api_key=${enc(key)}"))
-                .asJsonObject.get("cast")?.objs().orEmpty().take(8).map { it.str("name") }
-        } catch (e: Exception) { emptyList() }
-        val poster = r.str("poster_path")
-        return TmdbInfo(r.str("overview"), if (poster.isEmpty()) "" else "https://image.tmdb.org/t/p/w500$poster", cast, r.str("vote_average").toDoubleOrNull() ?: 0.0)
+        return s.get("results")?.objs().orEmpty().take(8).map {
+            val p = it.str("poster_path")
+            TmdbHit(it.str("id"), it.str("title").ifEmpty { it.str("name") }, (it.str("release_date").ifEmpty { it.str("first_air_date") }).take(4), if (p.isEmpty()) "" else IMG + "w185" + p)
+        }
+    }
+
+    fun fetch(key: String, title: String, tv: Boolean, forcedId: String = ""): TmdbInfo? {
+        if (key.isBlank()) return null
+        val type = if (tv) "tv" else "movie"
+        val id = forcedId.ifEmpty {
+            val s = JsonParser.parseString(Http.get("https://api.themoviedb.org/3/search/$type?api_key=${enc(key)}&language=tr-TR&query=${enc(clean(title))}")).asJsonObject
+            s.get("results")?.objs()?.firstOrNull()?.str("id") ?: return null
+        }
+        val d = JsonParser.parseString(Http.get("https://api.themoviedb.org/3/$type/$id?api_key=${enc(key)}&language=tr-TR&append_to_response=credits")).asJsonObject
+        val tr = java.util.Locale("tr")
+        val credits = d.obj("credits")
+        val people = credits?.get("cast")?.objs().orEmpty().take(14).map {
+            val p = it.str("profile_path")
+            Person(it.str("name"), it.str("character"), if (p.isEmpty()) "" else IMG + "w185" + p)
+        }
+        val crew = credits?.get("crew")?.objs().orEmpty()
+        val creator = if (tv) d.get("created_by")?.objs().orEmpty().joinToString(", ") { it.str("name") }
+                      else crew.firstOrNull { it.str("job") == "Director" }?.str("name").orEmpty()
+        val country = if (tv) d.get("origin_country")?.let { e -> if (e.isJsonArray) e.asJsonArray.firstOrNull()?.asString else null }.orEmpty()
+                      else d.get("production_countries")?.objs().orEmpty().firstOrNull()?.str("iso_3166_1").orEmpty()
+        val lang = d.str("original_language")
+        val runtime = if (tv) (d.get("episode_run_time")?.let { e -> if (e.isJsonArray) e.asJsonArray.firstOrNull()?.asInt else null } ?: 0) else (d.str("runtime").toIntOrNull() ?: 0)
+        val poster = d.str("poster_path"); val back = d.str("backdrop_path")
+        return TmdbInfo(
+            d.str("overview"), if (poster.isEmpty()) "" else IMG + "w500" + poster, people.map { it.name }, d.str("vote_average").toDoubleOrNull() ?: 0.0,
+            backdrop = if (back.isEmpty()) "" else IMG + "w780" + back,
+            genres = d.get("genres")?.objs().orEmpty().map { it.str("name") },
+            year = (d.str("release_date").ifEmpty { d.str("first_air_date") }).take(4), minutes = runtime, people = people, creator = creator,
+            country = if (country.isEmpty()) "" else java.util.Locale("", country).getDisplayCountry(tr),
+            language = if (lang.isEmpty()) "" else java.util.Locale(lang).getDisplayLanguage(tr).replaceFirstChar { it.uppercase() }, tmdbId = id
+        )
     }
 }
 
