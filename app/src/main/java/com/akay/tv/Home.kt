@@ -44,8 +44,6 @@ fun HomeScreen(st: AppState, profile: Profile, cat: Catalog, account: Account?, 
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val wl = pf.csv("wl_${profile.id}")
     val watchList = remember(cat, wl) { if (wl.isEmpty()) emptyList() else cat.items.values.flatten().filter { it.key in wl } }
-    var dlTick by remember { mutableIntStateOf(0) }
-    val downloads = remember(dlTick) { Downloads.items(ctx) }
     val newMovies = remember(cat) { movies.asReversed().take(20) }
     val newSeries = remember(cat) { series.asReversed().take(20) }
     val featured = remember(cat, recents) {
@@ -106,7 +104,6 @@ fun HomeScreen(st: AppState, profile: Profile, cat: Catalog, account: Account?, 
         if (recents.isNotEmpty() && pf.bool("sec_continue", true)) item { Shelf("▶ Devam et", recents, onOpen) { st.removeRecent(profile.id, it) } }
         if (favs.isNotEmpty() && pf.bool("sec_fav", true)) item { Shelf("★ Favorilerim", favs, onOpen) }
         if (watchList.isNotEmpty()) item { Shelf("📌 İzleme listem", watchList, onOpen) }
-        if (downloads.isNotEmpty()) item { Shelf("⬇ İndirilenler", downloads, onOpen) }
         if (live.isNotEmpty() && pf.bool("sec_live", true)) item {
             NeonBox("🔴 Şimdi canlıda") {
                 LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

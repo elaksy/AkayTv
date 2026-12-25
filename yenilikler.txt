@@ -1,2 +1,1 @@
-- Detay sayfasında "⬇ İndir" düğmesi: doğrudan video dosyası olan filmler ve dizi bölümleri çevrimdışı izlemek için indirilebilir. Bitince Ana ekranda "İndirilenler" rafında çıkar, istersen "Sil" ile kaldırırsın.
 - "＋ Listem" düğmesi: filmleri ve dizileri favorilerden ayrı bir izleme listesine ekle; Ana ekranda "İzleme listem" rafında görünür.
