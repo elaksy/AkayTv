@@ -824,7 +824,15 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
             if (err != null && !inPip) {
                 Column(Modifier.align(Alignment.Center).padding(16.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xDD000000)).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("Yayın açılamadı", color = Color.White, fontWeight = FontWeight.Bold)
-                    Text(err ?: "", color = Color.LightGray, fontSize = 11.sp)
+                    val why = when {
+                        probeInfo.contains("web sayfası") -> "Bu adres bir video değil, bir web sayfası. Uygulama web sayfalarını oynatamaz; kaynak listesinde doğrudan video adresi (.mp4, .mkv, .m3u8) olmalı."
+                        probeInfo.contains("HTTP 403") || probeInfo.contains("HTTP 401") -> "Sunucu bu isteği reddediyor (erişim yasak). Adresin süresi dolmuş olabilir ya da kaynak giriş / özel başlık istiyor."
+                        probeInfo.contains("HTTP 404") || probeInfo.contains("HTTP 410") -> "Adres bulunamadı ya da süresi dolmuş."
+                        probeInfo.contains("ulaşılamadı") -> "Sunucuya bağlanılamadı. İnternet bağlantını ve adresi kontrol et."
+                        else -> ""
+                    }
+                    if (why.isNotEmpty()) Text(why, color = Color.White, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
+                    Text(err ?: "", color = Color.LightGray, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
                     if (probeInfo.isNotBlank()) Text(probeInfo, color = Color(0xFFFFC857), fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
                     if (pf.bool("autoRetry", true) && retry < 5) Text("Yeniden bağlanılıyor ($retry/5)…", color = Color.LightGray, fontSize = 12.sp)
                     Spacer(Modifier.height(10.dp))
