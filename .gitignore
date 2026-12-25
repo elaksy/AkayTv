@@ -3,3 +3,13 @@ build/
 local.properties
 *.iml
 .idea/
+
+# İmza anahtarları ve şifreler asla depoya girmesin
+*.p12
+*.jks
+*.keystore
+*.pfx
+ks.b64
+pw.txt
+*gizli-degerler*
+local.properties
