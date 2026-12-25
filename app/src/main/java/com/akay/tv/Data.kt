@@ -239,7 +239,7 @@ fun loadCatalog(a: Account): Catalog = packCollapse(retarget(loadCatalogRaw(a), 
 
 private fun loadCatalogRaw(a: Account): Catalog {
     if (a.type == "builtin") return openCatalog()
-    if (a.type == "m3u") return M3u.parse(readList(a.url))
+    if (a.type == "m3u") { val t = readList(a.url); Xmltv.registerFromHeader(t); return M3u.parse(t) }
     if (a.type == "json") return JsonSource.parse(readList(a.url))
     val api = XtreamApi(a)
     api.login()

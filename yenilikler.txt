@@ -1,2 +1,1 @@
-- Ana ekranın üstüne arama çubuğu eklendi: film, dizi ve kanallar tek yerden aranır.
-- Vitrin yenilendi: ortada büyük afiş, yanlarda küçülen afişler, altında başlık ile Oynat ve Bilgi düğmeleri.
+- M3U listelerinde TV rehberi: listenin içinde rehber (XMLTV) adresi varsa kanal satırlarında şimdi oynayan program ve ilerleme çubuğu görünür.

@@ -262,7 +262,9 @@ private fun LiveRow(no: Int, ch: Item, fav: Boolean, api: XtreamApi?, showEpg: B
         }
     }
     val now = System.currentTimeMillis() / 1000
-    val cur = epg.firstOrNull { now >= it.start && now < it.stop }
+    // M3U listelerinde rehber XMLTV dosyasından gelir (Xtream'de API'den)
+    val xml = if (api == null && showEpg) { Xmltv.version; Xmltv.forChannel(ch) } else emptyList()
+    val cur = (if (api == null) xml else epg).firstOrNull { now >= it.start && now < it.stop }
     val tile = RoundedCornerShape(14.dp)
     Row(
         Modifier.fillMaxWidth().tvFocus(16.dp).combinedClickable(onClick = onClick, onLongClick = onLong).padding(vertical = 2.dp),
