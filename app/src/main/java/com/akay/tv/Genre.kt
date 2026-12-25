@@ -2,6 +2,8 @@ package com.akay.tv
 
 import java.util.IdentityHashMap
 import java.io.File
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import java.util.concurrent.ConcurrentHashMap
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -108,14 +110,14 @@ object GenreCache {
     suspend fun enrich(tmdbKey: String, items: List<Item>, tv: Boolean) {
         if (tmdbKey.isBlank() || running) return
         ensureLoaded()
-        val todo = items.map { it.title }.distinctBy { key(it) }.filter { key(it).length >= 2 && key(it) !in map && key(it) !in tried }.take(800)
+        val todo = items.map { it.title }.distinctBy { key(it) }.filter { key(it).length >= 2 && !map.containsKey(key(it)) && !tried.contains(key(it)) }.take(800)
         if (todo.isEmpty()) return
         running = true
         try {
             var done = 0
-            kotlinx.coroutines.coroutineScope {
+            coroutineScope {
                 todo.chunked(4).forEach { chunk ->
-                    chunk.map { t -> kotlinx.coroutines.async(kotlinx.coroutines.Dispatchers.IO) {
+                    chunk.map { t -> this@coroutineScope.async(kotlinx.coroutines.Dispatchers.IO) {
                         tried += key(t)
                         try {
                             val r = Tmdb.genreIds(tmdbKey, t, tv)
