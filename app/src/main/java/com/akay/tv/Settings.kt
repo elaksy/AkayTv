@@ -253,7 +253,7 @@ fun SettingsScreen(st: AppState, profile: Profile, cat: Catalog?, onSwitch: () -
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         GradButton("+ Liste ekle") { addAcc = true }
-                        GhostButton("↻ Yenile") { onReload() }
+                        GhostButton("↻ Yenile") { ListCache.forceRefresh(); onReload() }
                         GhostButton("📶 Ping") { pingAll() }
                     }
                     Spacer(Modifier.height(6.dp))

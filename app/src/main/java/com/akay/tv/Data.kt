@@ -87,6 +87,54 @@ object Http {
             return r.body?.string() ?: ""
         }
     }
+
+    /**
+     * Önbellekli okuma. ttlMs = 0: her seferinde sunucuya "değişti mi?" diye sorar (ETag / Last-Modified),
+     * değişmediyse indirmeden eski kopyayı kullanır. ttlMs > 0: süre dolana kadar sunucuya hiç gitmez.
+     * Sunucuya ulaşılamazsa eldeki kopya kullanılır (çevrimdışı açılış).
+     */
+    fun getCached(url: String, ttlMs: Long = 0L): String {
+        val dir = ListCache.dir ?: return get(url)
+        val key = ListCache.key(url)
+        val body = File(dir, "$key.txt"); val meta = File(dir, "$key.meta")
+        val m = ListCache.readMeta(meta)
+        val have = body.exists() && body.length() > 0
+        val forced = System.currentTimeMillis() < ListCache.forceUntil
+        if (have && !forced && ttlMs > 0 && System.currentTimeMillis() - (m["time"]?.toLongOrNull() ?: 0L) < ttlMs) {
+            try { return body.readText() } catch (_: Exception) { }
+        }
+        val rb = Request.Builder().url(url)
+        if (have && !forced) { m["etag"]?.let { rb.header("If-None-Match", it) }; m["lm"]?.let { rb.header("If-Modified-Since", it) } }
+        try {
+            client.newCall(rb.build()).execute().use { r ->
+                if (r.code == 304 && have) { ListCache.writeMeta(meta, m + ("time" to System.currentTimeMillis().toString())); return body.readText() }
+                if (!r.isSuccessful) throw RuntimeException("HTTP ${r.code}")
+                val text = r.body?.string() ?: ""
+                if (text.isNotEmpty()) try {
+                    body.writeText(text)
+                    ListCache.writeMeta(meta, mapOf("etag" to r.header("ETag").orEmpty(), "lm" to r.header("Last-Modified").orEmpty(), "time" to System.currentTimeMillis().toString()).filterValues { it.isNotEmpty() })
+                } catch (_: Exception) { }
+                return text
+            }
+        } catch (e: Exception) {
+            if (have) try { return body.readText() } catch (_: Exception) { }
+            throw e
+        }
+    }
+}
+
+/** Liste önbelleği: açılışı hızlandırır, internet yokken son listeyi gösterir. */
+object ListCache {
+    @Volatile var dir: File? = null
+    /** "Yenile"ye basılınca kısa süre önbellek atlanır. */
+    @Volatile var forceUntil = 0L
+    fun init(ctx: Context) { dir = File(ctx.cacheDir, "lists").apply { mkdirs() } }
+    fun forceRefresh() { forceUntil = System.currentTimeMillis() + 60_000L }
+    fun key(url: String): String = java.security.MessageDigest.getInstance("SHA-1").digest(url.toByteArray()).joinToString("") { "%02x".format(it) }
+    fun readMeta(f: File): Map<String, String> = try {
+        if (!f.exists()) emptyMap() else f.readLines().mapNotNull { l -> l.indexOf('=').takeIf { it > 0 }?.let { l.substring(0, it) to l.substring(it + 1) } }.toMap()
+    } catch (_: Exception) { emptyMap() }
+    fun writeMeta(f: File, m: Map<String, String>) { try { f.writeText(m.entries.joinToString("\n") { "${it.key}=${it.value}" }) } catch (_: Exception) { } }
 }
 
 private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
@@ -95,9 +143,13 @@ private fun b64(s: String) = try { String(Base64.decode(s, Base64.DEFAULT)) } ca
 // ---------- Xtream ----------
 class XtreamApi(private val a: Account) {
     private val base = a.server.trim().trimEnd('/')
-    private fun call(action: String = "", extra: String = ""): String =
-        Http.get("$base/player_api.php?username=${enc(a.user)}&password=${enc(a.pass)}" +
-            (if (action.isNotEmpty()) "&action=$action" else "") + extra)
+    private fun call(action: String = "", extra: String = ""): String {
+        val url = "$base/player_api.php?username=${enc(a.user)}&password=${enc(a.pass)}" +
+            (if (action.isNotEmpty()) "&action=$action" else "") + extra
+        // Büyük kategori/içerik listeleri 3 saat önbellekte tutulur; giriş ve bölüm bilgisi her seferinde canlı alınır.
+        return if (action.startsWith("get_live_") || action.startsWith("get_vod_") || action == "get_series" || action == "get_series_categories")
+            Http.getCached(url, 3 * 60 * 60 * 1000L) else Http.get(url)
+    }
 
     /** Başarılıysa bitiş tarihini (varsa) döndürür, değilse hata fırlatır. */
     fun login(): String {
@@ -272,7 +324,7 @@ object Tmdb {
 
 /** "file:" ile başlayan adresler cihazdaki kopyadan, diğerleri internetten okunur. */
 fun readList(url: String): String =
-    if (url.startsWith("file:")) File(url.removePrefix("file:")).readText() else Http.get(url)
+    if (url.startsWith("file:")) File(url.removePrefix("file:")).readText() else Http.getCached(url)
 
 /** Seçilen yerel M3U dosyasını uygulamanın kendi alanına kopyalar ve "file:" adresini döndürür. */
 fun copyLocalFile(ctx: Context, uri: Uri, id: String, ext: String): String {
