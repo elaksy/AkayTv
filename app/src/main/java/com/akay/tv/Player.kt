@@ -202,7 +202,7 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
         val maxMs = pf.int("bufferSec", 50) * 1000
         val lc = DefaultLoadControl.Builder()
             .setBufferDurationsMs(minOf(15000, maxMs), maxMs, minOf(2500, maxMs), minOf(5000, maxMs)).build()
-        val rf = DefaultRenderersFactory(ctx).setEnableDecoderFallback(pf.bool("fallback", true))
+        val rf = DefaultRenderersFactory(ctx).setEnableDecoderFallback(pf.bool("fallback", true)).setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
         ExoPlayer.Builder(ctx, rf).setMediaSourceFactory(DefaultMediaSourceFactory(http)).setLoadControl(lc).build().apply {
             setHandleAudioBecomingNoisy(true)
             trackSelectionParameters = trackSelectionParameters.buildUpon()

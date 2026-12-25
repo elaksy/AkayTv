@@ -1,2 +1,2 @@
-- Yeni: Ayarlar › Hakkında › "Tanılama raporunu paylaş" düğmesi; son oynatıcı hataları, sunucu yanıtları ve cihaz bilgisi tek metinde toplanır (şifre ve anahtarlar silinir)
-- Uygulama çökerse bir sonraki açılışta raporu paylaşmanı isteyen pencere çıkar
+- Yeni: FFmpeg yedek çözücü eklendi; telefonun çözemediği ses biçimleri (AC3, EAC3, DTS gibi) artık yazılımla çözülür, sessiz açılan filmler azalır
+- APK boyutunu sınırlamak için yalnızca arm64 ve armeabi-v7a mimarileri paketlenir

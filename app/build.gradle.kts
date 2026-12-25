@@ -21,6 +21,7 @@ android {
         val code = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
         versionCode = code
         versionName = "1.0.$code"
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }   // FFmpeg eklentisi yalnızca bu iki mimaride: APK küçük kalır
     }
     buildFeatures { compose = true }
     compileOptions {
@@ -51,6 +52,7 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer-dash:1.10.1")
     implementation("androidx.media3:media3-exoplayer-rtsp:1.10.1")
     implementation("androidx.media3:media3-ui:1.10.1")
+    implementation("org.jellyfin.media3:media3-ffmpeg-decoder:1.9.0+1")   // AC3/EAC3/DTS vb. ses biçimleri için yedek çözücü
     implementation("androidx.media3:media3-cast:1.10.1")
     implementation("androidx.mediarouter:mediarouter:1.7.0")
     implementation("com.google.android.gms:play-services-cast-framework:21.5.0")
