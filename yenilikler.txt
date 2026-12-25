@@ -1,2 +1,1 @@
-- Yeni: FFmpeg yedek çözücü eklendi; telefonun çözemediği ses biçimleri (AC3, EAC3, DTS gibi) artık yazılımla çözülür, sessiz açılan filmler azalır
-- APK boyutunu sınırlamak için yalnızca arm64 ve armeabi-v7a mimarileri paketlenir
+- Hata mesajları anlaşılır oldu: açılmayan adres web sayfasıysa, sunucu erişimi reddediyorsa (403) ya da adres yoksa (404) oynatıcı bunu açıkça yazıyor
