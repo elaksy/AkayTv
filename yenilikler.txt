@@ -1,2 +1,2 @@
-- Oynatıcı: Altyazı menüsünden dosya yükledikten sonra "Altyazı gecikmesi" ile SRT/VTT altyazıyı ileri geri kaydırabilirsin (-5 ile +5 sn).
-- Oynatıcı: Ses parçası menüsünde "Ses artırma" (+3, +6, +9 dB). Kısık sesli videolar için.
+- Detay sayfasında "⬇ İndir" düğmesi: doğrudan video dosyası olan filmler ve dizi bölümleri çevrimdışı izlemek için indirilebilir. Bitince Ana ekranda "İndirilenler" rafında çıkar, istersen "Sil" ile kaldırırsın.
+- "＋ Listem" düğmesi: filmleri ve dizileri favorilerden ayrı bir izleme listesine ekle; Ana ekranda "İzleme listem" rafında görünür.

@@ -1,5 +1,6 @@
 package com.akay.tv
 
+import android.widget.Toast
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
@@ -34,6 +35,10 @@ fun DetailScreen(item: Item, st: AppState, profile: Profile, api: XtreamApi?, on
     var busy by remember { mutableStateOf(false) }
 
     val pf = LocalPrefs.current
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val local = item.url.startsWith("file:")
+    val wlKey = "wl_${profile.id}"
+    val inList = item.key in pf.csv(wlKey)
     var fixDialog by remember { mutableStateOf(false) }
     val forced = pf.str("tmdbfix_${item.key}")
     LaunchedEffect(item.key, st.tmdbKey, forced) {
@@ -87,6 +92,16 @@ fun DetailScreen(item: Item, st: AppState, profile: Profile, api: XtreamApi?, on
                     }
                 }
                 GhostButton(if (fav) "★ Favoride" else "☆ Favori", if (item.kind == Kind.MOVIE || (item.kind == Kind.SERIES && !ia && item.url.isNotBlank())) Modifier else Modifier.weight(1f)) { st.toggleFav(profile.id, item) }
+                GhostButton(if (inList) "✓ Listemde" else "＋ Listem") { pf.toggleCsv(wlKey, item.key) }
+                if (local) GhostButton("🗑 Sil") {
+                    try { java.io.File(item.url.removePrefix("file://")).delete() } catch (e: Exception) { }
+                    Toast.makeText(ctx, "İndirilen dosya silindi", Toast.LENGTH_SHORT).show(); onBack()
+                } else if (item.kind == Kind.MOVIE && (ia || Downloads.canDownload(item.url))) GhostButton(if (busy) "…" else "⬇ İndir") {
+                    if (!ia) Downloads.enqueue(ctx, item.url, item.title)
+                    else if (!busy) { busy = true; scope.launch {
+                        try { Downloads.enqueue(ctx, withContext(Dispatchers.IO) { Archive.resolveMovie(item.url) }, item.title) } catch (e: Exception) { err = e.message ?: "Video adresi alınamadı" }
+                        busy = false } }
+                }
             }
             if (item.kind == Kind.MOVIE) err?.let { Text("Hata: $it", color = MaterialTheme.colorScheme.error) }
             info?.overview?.takeIf { it.isNotBlank() }?.let { Text(it, color = Color.White.copy(alpha = 0.85f), lineHeight = 21.sp) }
@@ -140,6 +155,7 @@ fun DetailScreen(item: Item, st: AppState, profile: Profile, api: XtreamApi?, on
                             Text(e.title, maxLines = 2, overflow = TextOverflow.Ellipsis, fontSize = 14.sp)
                             if (pos > 5000) Text("▶ ${pos / 60000} dk'da kaldı", fontSize = 11.sp, color = MaterialTheme.colorScheme.secondary)
                         }
+                        if (Downloads.canDownload(e.url)) Text("⬇", Modifier.clickable { Downloads.enqueue(ctx, e.url, "${item.title} S${e.season}B${e.num}") }.padding(10.dp), fontSize = 20.sp)
                     }
                 }
             }
