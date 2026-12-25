@@ -1,1 +1,2 @@
-- Hız: kaynak ve kategori değiştirirken yaşanan 5-10 saniyelik takılmalar giderildi. Tür/yıl ayrımı, süzme ve birleştirme işleri arka plana alındı; daha önce hesaplananlar saklanıp anında açılıyor.
+- Oynatıcı: Altyazı menüsünden dosya yükledikten sonra "Altyazı gecikmesi" ile SRT/VTT altyazıyı ileri geri kaydırabilirsin (-5 ile +5 sn).
+- Oynatıcı: Ses parçası menüsünde "Ses artırma" (+3, +6, +9 dB). Kısık sesli videolar için.

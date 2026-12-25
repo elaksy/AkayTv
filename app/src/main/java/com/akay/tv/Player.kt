@@ -377,6 +377,15 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
     val panelFr = remember { FocusRequester() }
     var hud by remember { mutableStateOf("") }
     var extSub by remember { mutableStateOf<Uri?>(null) }
+    var subShift by remember { mutableStateOf(0L) }       // dosyadan yüklenen altyazının gecikmesi (ms)
+    var boostMb by remember { mutableStateOf(0) }          // ses artırma (milibel)
+    var enhancer by remember { mutableStateOf<android.media.audiofx.LoudnessEnhancer?>(null) }
+    fun applyBoost() {
+        try {
+            enhancer?.release(); enhancer = null
+            if (boostMb > 0) enhancer = android.media.audiofx.LoudnessEnhancer(exo.audioSessionId).apply { setTargetGain(boostMb); enabled = true }
+        } catch (e: Exception) { Toast.makeText(ctx, "Bu cihazda ses artırma desteklenmiyor", Toast.LENGTH_SHORT).show() }
+    }
     var epg by remember { mutableStateOf<List<Epg>>(emptyList()) }
 
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -396,7 +405,7 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
                 ?: httpF.setUserAgent(activeUa.ifBlank { plan?.ua?.takeIf { it.isNotBlank() } ?: uaList[0] })
         }
         val b = MediaItem.Builder().setUri(cleanUrl)
-        val sub = extSub
+        val sub = extSub?.let { shiftedSubtitle(ctx, it, subShift) }
         if (!forCast && sub != null && q.key == cur.key) {
             val nm = (sub.lastPathSegment ?: "").substringBefore('?').lowercase()
             val mt = when {
@@ -520,6 +529,7 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
         onDispose {
             if (!live) st.setProgress(pid, cur.key, active.currentPosition)
             cast?.setSessionAvailabilityListener(null)
+            try { enhancer?.release() } catch (e: Exception) { }
             cast?.release(); exo.release()
             view.keepScreenOn = false
             PipState.active = false; PipState.inPip = false
@@ -1114,13 +1124,30 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
                 title = "Uyku zamanlayıcı"
                 items = listOf(0, 15, 30, 45, 60, 90).map { m -> Opt(if (m == 0) "Kapalı" else "$m dakika", sleepMin == m) { sleepMin = m } }
             }
+            "subdelay" -> {
+                title = "Altyazı gecikmesi"
+                items = listOf(-5000L, -2000L, -1000L, -500L, 0L, 500L, 1000L, 2000L, 5000L).map { v ->
+                    Opt(if (v == 0L) "Gecikme yok" else (if (v > 0) "+" else "") + (v / 1000.0) + " sn" + (if (v > 0) " (altyazı geç çıkıyor)" else " (altyazı erken çıkıyor)"), subShift == v) {
+                        subShift = v
+                        val at = exo.currentPosition
+                        exo.setMediaItem(mi(cur, false), at); exo.prepare(); exo.play()
+                    }
+                }
+            }
+            "boost" -> {
+                title = "Ses artırma"
+                items = listOf(0 to "Kapalı", 300 to "+3 dB (yaklaşık %140)", 600 to "+6 dB (yaklaşık %200)", 900 to "+9 dB (çok yüksek)").map { (mb, l) ->
+                    Opt(l, boostMb == mb) { boostMb = mb; applyBoost() }
+                }
+            }
             "audio" -> {
                 title = "Ses parçası"
                 items = tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }.map { g ->
                     Opt(trackLabel(g.getTrackFormat(0), 0), g.isSelected) {
                         exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon().setOverrideForType(TrackSelectionOverride(g.mediaTrackGroup, 0)).build()
                     }
-                }.mapIndexed { i, o -> if (o.label.startsWith("Parça")) Opt("Parça ${i + 1}", o.sel, o.act) else o }
+                }.mapIndexed { i, o -> if (o.label.startsWith("Parça")) Opt("Parça ${i + 1}", o.sel, o.act) else o } +
+                    Opt("🔊 Ses artırma${if (boostMb > 0) " (+${boostMb / 100} dB)" else ""}…", false) { resolveScope.launch { delay(60); dialog = "boost" } }
             }
             "sub" -> {
                 title = "Altyazı"
@@ -1133,7 +1160,12 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
                                 .setOverrideForType(TrackSelectionOverride(g.mediaTrackGroup, 0)).build()
                         }
                     } +
-                    (if (live) emptyList() else listOf(Opt("📁 Altyazı dosyası yükle…", false) { subPicker.launch(arrayOf("*/*")) }))
+                    (if (live) emptyList() else listOf(
+                        Opt("📁 Altyazı dosyası yükle…", false) { subPicker.launch(arrayOf("*/*")) },
+                        Opt("⏱ Altyazı gecikmesi${if (subShift != 0L) " (${if (subShift > 0) "+" else ""}${subShift / 1000.0} sn)" else ""}…", false) {
+                            if (extSub == null) Toast.makeText(ctx, "Gecikme, dosyadan yüklenen altyazıda ayarlanır. Önce “Altyazı dosyası yükle”.", Toast.LENGTH_LONG).show()
+                            else resolveScope.launch { delay(60); dialog = "subdelay" }
+                        }))
             }
             else -> {
                 title = "Görüntü kalitesi"
@@ -1232,3 +1264,23 @@ val SlantShape = androidx.compose.foundation.shape.GenericShape { size, _ ->
 
 /** Açılmayan adresin sunucudan ne yanıt verdiğini kısaca özetler (hata ekranında gösterilir). */
 fun probeUrl(raw: String, ua: String): String = inspectStream(raw, ua).summary
+
+/** SRT/VTT altyazının zaman damgalarını shiftMs kadar kaydırıp geçici dosyaya yazar. Diğer biçimlerde özgün dosya döner. */
+fun shiftedSubtitle(ctx: Context, src: Uri, shiftMs: Long): Uri {
+    if (shiftMs == 0L) return src
+    val name = (src.lastPathSegment ?: "").substringBefore('?').lowercase()
+    val ext = when { name.endsWith(".vtt") -> "vtt"; name.endsWith(".srt") -> "srt"; else -> return src }
+    return try {
+        val text = ctx.contentResolver.openInputStream(src)?.use { it.readBytes().toString(Charsets.UTF_8) } ?: return src
+        val rx = Regex("(?:(\\d{1,2}):)?(\\d{2}):(\\d{2})([.,])(\\d{3})")
+        val out = text.lineSequence().joinToString("\n") { l ->
+            if (!l.contains("-->")) l else rx.replace(l) { m ->
+                val h = m.groupValues[1].toLongOrNull() ?: 0L
+                val t = (h * 3600000 + m.groupValues[2].toLong() * 60000 + m.groupValues[3].toLong() * 1000 + m.groupValues[5].toLong() + shiftMs).coerceAtLeast(0)
+                "%02d:%02d:%02d%s%03d".format(t / 3600000, t / 60000 % 60, t / 1000 % 60, m.groupValues[4], t % 1000)
+            }
+        }
+        val f = java.io.File(ctx.cacheDir, "sub_shift.$ext"); f.writeText(out)
+        Uri.fromFile(f)
+    } catch (e: Exception) { src }
+}
