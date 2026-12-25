@@ -1,4 +1,2 @@
-- Ekranda sağa/sola kaydırarak videoyu sarma (sarılacak süre ekranda görünür).
-- Ekrana basılı tutunca 2x hız, bırakınca normale dönüş (ayarlardan kapatılabilir).
-- Videoya dosyadan altyazı yükleme: Altyazı menüsü › "Altyazı dosyası yükle" (SRT, VTT, ASS, TTML).
-- Ayarlarda deneysel "Verimli oynatma" seçeneği: pil kullanımını azaltır.
+- Ana ekranın üstüne arama çubuğu eklendi: film, dizi ve kanallar tek yerden aranır.
+- Vitrin yenilendi: ortada büyük afiş, yanlarda küçülen afişler, altında başlık ile Oynat ve Bilgi düğmeleri.
