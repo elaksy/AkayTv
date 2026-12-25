@@ -1,3 +1,1 @@
-- Film ve dizi detay sayfası yenilendi: geniş arka plan görseli, küçük afiş, yıl · tür · puan · süre bilgisi, tür etiketleri.
-- Oyuncular artık fotoğraflı ve rol adlı; yönetmen/yaratıcı, ülke ve dil bilgisi eklendi (TMDB anahtarı gerekir).
-- "Yanlış içerik mi eşleşti? Doğrusunu seç" ile yanlış eşleşen afiş ve bilgileri elle düzeltebilirsin.
+- Ayarlar › Görünüm sayfasının üstüne canlı önizleme kartı eklendi: seçtiğin renk teması, ikon seti ve alt menü çizgileri anında görünür.

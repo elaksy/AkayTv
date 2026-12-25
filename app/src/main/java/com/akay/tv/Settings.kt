@@ -23,6 +23,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.imageLoader
+import coil.compose.AsyncImage
+import androidx.compose.ui.layout.ContentScale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -282,6 +284,7 @@ fun SettingsScreen(st: AppState, profile: Profile, cat: Catalog?, onSwitch: () -
                 }
             }
             "look" -> {
+                ThemePreview(cat, pf.int("iconSet", 2))
                 Group("🎨 Renk teması") {
                     Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Accents.forEachIndexed { i, a ->
@@ -638,4 +641,35 @@ private fun AddProfileDialog(onDismiss: () -> Unit, onAdd: (String, String, Bool
         confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = { onAdd(name.trim(), pin, kids) }) { Text("Ekle") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("İptal") } }
     )
+}
+
+/** Görünüm ayarlarının üstündeki canlı önizleme: seçilen renk, ikon seti ve çerçeveler anında burada görünür. */
+@Composable
+private fun ThemePreview(cat: Catalog?, iconSet: Int) {
+    val posters = remember(cat) {
+        (cat?.items?.get(Kind.MOVIE).orEmpty() + cat?.items?.get(Kind.SERIES).orEmpty()).filter { it.image.isNotBlank() }.take(5)
+    }
+    val shape = RoundedCornerShape(24.dp)
+    Column(
+        Modifier.fillMaxWidth().clip(shape).background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFF2A2F55), Color(0xFF181A30)))).padding(vertical = 18.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            for (i in 0 until 5) {
+                val mid = i == 2
+                val w = if (mid) 84.dp else if (i == 1 || i == 3) 66.dp else 54.dp
+                Box(Modifier.width(w).aspectRatio(2f / 3f).clip(RoundedCornerShape(10.dp)).background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Violet.copy(alpha = if (mid) 0.7f else 0.35f), Pink.copy(alpha = if (mid) 0.5f else 0.2f))))
+                    .then(if (mid) Modifier.border(1.5.dp, Color.White.copy(alpha = 0.8f), RoundedCornerShape(10.dp)) else Modifier)) {
+                    posters.getOrNull(i)?.let { AsyncImage(it.image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alpha = if (mid) 1f else 0.7f) }
+                }
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        val bar = RoundedCornerShape(22.dp)
+        Row(Modifier.clip(bar).background(Color(0x66000000)).border(1.5.dp, AkaiGradient, bar).padding(horizontal = 8.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            listOf(Ic.HOME, Ic.LIVE, Ic.MOVIE, Ic.SERIES).forEachIndexed { i, ic ->
+                Box(Modifier.clip(RoundedCornerShape(16.dp)).background(if (i == 0) Color(0x33FFFFFF) else Color.Transparent).padding(horizontal = 14.dp, vertical = 8.dp)) { NeonIcon(ic, iconSet, 24.dp) }
+            }
+        }
+    }
 }
