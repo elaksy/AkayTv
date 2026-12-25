@@ -1,2 +1,4 @@
-- Oynatıcıdan sayfa tarayıp gömülü adres arayan bölüm çıkarıldı; oynatıcı yalnızca doğrudan verilen medya adreslerini açar.
-- Web sayfası adreslerinde hata ekranı sağlayıcıdan doğrudan akış adresi istemeyi öneriyor.
+- Ekranda sağa/sola kaydırarak videoyu sarma (sarılacak süre ekranda görünür).
+- Ekrana basılı tutunca 2x hız, bırakınca normale dönüş (ayarlardan kapatılabilir).
+- Videoya dosyadan altyazı yükleme: Altyazı menüsü › "Altyazı dosyası yükle" (SRT, VTT, ASS, TTML).
+- Ayarlarda deneysel "Verimli oynatma" seçeneği: pil kullanımını azaltır.

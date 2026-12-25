@@ -21,7 +21,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.media3.datasource.HttpDataSource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -206,7 +208,8 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
         val lc = DefaultLoadControl.Builder()
             .setBufferDurationsMs(minOf(15000, maxMs), maxMs, minOf(2500, maxMs), minOf(5000, maxMs)).build()
         val rf = DefaultRenderersFactory(ctx).setEnableDecoderFallback(pf.bool("fallback", true)).setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
-        ExoPlayer.Builder(ctx, rf).setMediaSourceFactory(DefaultMediaSourceFactory(http)).setLoadControl(lc).build().apply {
+        ExoPlayer.Builder(ctx, rf).setMediaSourceFactory(DefaultMediaSourceFactory(http)).setLoadControl(lc)
+            .experimentalSetDynamicSchedulingEnabled(pf.bool("dynSched", false)).build().apply {
             setHandleAudioBecomingNoisy(true)
             trackSelectionParameters = trackSelectionParameters.buildUpon()
                 .setPreferredAudioLanguage(pf.str("audioLang", "tr").ifBlank { null })
@@ -244,6 +247,7 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
     val playFr = remember { FocusRequester() }
     val panelFr = remember { FocusRequester() }
     var hud by remember { mutableStateOf("") }
+    var extSub by remember { mutableStateOf<Uri?>(null) }
     var epg by remember { mutableStateOf<List<Epg>>(emptyList()) }
 
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -260,6 +264,19 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
             hdrs.entries.firstOrNull { it.key.equals("user-agent", true) }?.let { httpF.setUserAgent(it.value) }
         }
         val b = MediaItem.Builder().setUri(cleanUrl)
+        val sub = extSub
+        if (!forCast && sub != null && q.key == cur.key) {
+            val nm = (sub.lastPathSegment ?: "").substringBefore('?').lowercase()
+            val mt = when {
+                nm.endsWith(".vtt") -> MimeTypes.TEXT_VTT
+                nm.endsWith(".ass") || nm.endsWith(".ssa") -> MimeTypes.TEXT_SSA
+                nm.endsWith(".ttml") || nm.endsWith(".xml") || nm.endsWith(".dfxp") -> MimeTypes.APPLICATION_TTML
+                else -> MimeTypes.APPLICATION_SUBRIP
+            }
+            b.setSubtitleConfigurations(listOf(
+                MediaItem.SubtitleConfiguration.Builder(sub).setMimeType(mt).setLanguage("tr")
+                    .setSelectionFlags(C.SELECTION_FLAG_DEFAULT).build()))
+        }
         if (forCast) {
             val path = cleanUrl.substringBefore('?').lowercase()
             when {
@@ -285,6 +302,15 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
             val item = mi(q, p === cast)
             if (start > 0) p.setMediaItem(item, start) else p.setMediaItem(item)
             p.prepare(); p.play()
+        }
+    }
+    val subPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            extSub = uri
+            val at = exo.currentPosition
+            exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false).build()
+            exo.setMediaItem(mi(cur, false), at); exo.prepare(); exo.play()
+            hud = "💬 Altyazı yüklendi"
         }
     }
     fun seekBy(ms: Long) {
@@ -578,7 +604,16 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
             Box(
                 Modifier.fillMaxSize()
                     .pointerInput(locked, live, seekSec) {
+                        var holdFast = false
                         detectTapGestures(
+                            onPress = {
+                                if (!locked && !live && pf.bool("holdSpeed", true)) {
+                                    val job = resolveScope.launch { delay(550); holdFast = true; exo.setPlaybackSpeed(2f); hud = "⏩ 2x" }
+                                    tryAwaitRelease()
+                                    job.cancel()
+                                    if (holdFast) { holdFast = false; exo.setPlaybackSpeed(speed); hud = "" }
+                                }
+                            },
                             onTap = { controls = !controls; touch++ },
                             onDoubleTap = { o ->
                                 if (!locked) {
@@ -591,30 +626,49 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
                             }
                         )
                     }
-                    .pointerInput(locked) {
+                    .pointerInput(locked, live) {
                         if (!locked && pf.bool("gestures", true)) {
                             val am = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
                             val maxV = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
                             var left = false
                             var volF = 0f
-                            detectVerticalDragGestures(
-                                onDragStart = { o -> left = o.x < size.width / 2; volF = am.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() },
-                                onVerticalDrag = { change, d ->
+                            var mode = 0 // 0 belirsiz, 1 dikey (ses/parlaklık), 2 yatay (sarma)
+                            var accX = 0f; var accY = 0f
+                            var startPos = 0L; var target = 0L
+                            detectDragGestures(
+                                onDragStart = { o ->
+                                    left = o.x < size.width / 2; volF = am.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat()
+                                    mode = 0; accX = 0f; accY = 0f; startPos = active.currentPosition; target = startPos
+                                },
+                                onDragEnd = { if (mode == 2 && !live) { active.seekTo(target); hud = "" }; mode = 0 },
+                                onDragCancel = { mode = 0 },
+                                onDrag = { change, d ->
                                     change.consume()
-                                    val delta = -d / size.height * 1.4f
-                                    if (left) {
-                                        val w = act?.window
-                                        if (w != null) {
-                                            val lp = w.attributes
-                                            val base = if (lp.screenBrightness < 0f) 0.5f else lp.screenBrightness
-                                            val nv = (base + delta).coerceIn(0.02f, 1f)
-                                            lp.screenBrightness = nv; w.attributes = lp
-                                            hud = "🔆 ${(nv * 100).toInt()}%"
+                                    accX += d.x; accY += d.y
+                                    if (mode == 0 && (kotlin.math.abs(accX) > 28f || kotlin.math.abs(accY) > 28f)) {
+                                        mode = if (!live && kotlin.math.abs(accX) > kotlin.math.abs(accY)) 2 else 1
+                                    }
+                                    if (mode == 2) {
+                                        val span = if (dur > 0) minOf(dur, 120_000L) else 120_000L
+                                        target = (startPos + accX / size.width * span).toLong().coerceIn(0L, if (dur > 0) dur else Long.MAX_VALUE)
+                                        val diff = (target - startPos) / 1000
+                                        hud = "${if (diff >= 0) "⏩ +" else "⏪ "}${diff} sn · ${fmtTime(target)}"
+                                    } else if (mode == 1) {
+                                        val delta = -d.y / size.height * 1.4f
+                                        if (left) {
+                                            val w = act?.window
+                                            if (w != null) {
+                                                val lp = w.attributes
+                                                val base = if (lp.screenBrightness < 0f) 0.5f else lp.screenBrightness
+                                                val nv = (base + delta).coerceIn(0.02f, 1f)
+                                                lp.screenBrightness = nv; w.attributes = lp
+                                                hud = "🔆 ${(nv * 100).toInt()}%"
+                                            }
+                                        } else {
+                                            volF = (volF + delta * maxV).coerceIn(0f, maxV.toFloat())
+                                            am.setStreamVolume(AudioManager.STREAM_MUSIC, volF.toInt(), 0)
+                                            hud = "🔊 ${(volF / maxV * 100).toInt()}%"
                                         }
-                                    } else {
-                                        volF = (volF + delta * maxV).coerceIn(0f, maxV.toFloat())
-                                        am.setStreamVolume(AudioManager.STREAM_MUSIC, volF.toInt(), 0)
-                                        hud = "🔊 ${(volF / maxV * 100).toInt()}%"
                                     }
                                 }
                             )
@@ -938,7 +992,8 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
                                 .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
                                 .setOverrideForType(TrackSelectionOverride(g.mediaTrackGroup, 0)).build()
                         }
-                    }
+                    } +
+                    (if (live) emptyList() else listOf(Opt("📁 Altyazı dosyası yükle…", false) { subPicker.launch(arrayOf("*/*")) }))
             }
             else -> {
                 title = "Görüntü kalitesi"

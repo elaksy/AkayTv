@@ -363,6 +363,7 @@ fun SettingsScreen(st: AppState, profile: Profile, cat: Catalog?, onSwitch: () -
                 Group("👆 Jestler ve atlama") {
                     SetSwitch(pf, "gestures", true, "Kaydırma jestleri", "Sol yarı: parlaklık • sağ yarı: ses")
                     SetSwitch(pf, "dblTap", true, "Çift dokunarak ileri/geri sar", "Canlı yayında çift dokunma oynat/duraklat")
+                    SetSwitch(pf, "holdSpeed", true, "Basılı tutunca 2x hız", "Ekrana basılı tut: 2x oynar, bırakınca normale döner")
                     SetStepper(pf, "seekSec", 10, 5, 60, 5, "Atlama süresi", " sn")
                 }
                 Group("▶ Oynatma") {
@@ -377,6 +378,7 @@ fun SettingsScreen(st: AppState, profile: Profile, cat: Catalog?, onSwitch: () -
                 }
                 Group("⚙ Gelişmiş") {
                     SetSwitch(pf, "fallback", true, "Decoder yedekleme", "Donanım çözücü başarısız olursa yazılım çözücüyü dene")
+                    SetSwitch(pf, "dynSched", false, "Verimli oynatma (deneysel)", "Pil kullanımını azaltır. Takılma olursa kapat; değişiklik bir sonraki videoda geçerli")
                     SetStepper(pf, "bufferSec", 50, 15, 120, 5, "Tampon süresi", " sn", "Yüksek değer daha akıcı, ama daha fazla veri kullanır")
                     SetStepper(pf, "connTimeout", 15, 5, 60, 5, "Bağlantı zaman aşımı", " sn")
                     SetText(pf, "ua", "User-Agent (isteğe bağlı)", "boş = varsayılan")
