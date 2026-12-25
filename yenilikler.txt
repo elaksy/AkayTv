@@ -1,1 +1,4 @@
-- Hata mesajları anlaşılır oldu: açılmayan adres web sayfasıysa, sunucu erişimi reddediyorsa (403) ya da adres yoksa (404) oynatıcı bunu açıkça yazıyor
+- Liste eklerken Xtream bilgilerini (sunucu, kullanıcı, şifre) ya da sağlayıcının verdiği get.php bağlantısını yapıştırman yeterli: uygulama otomatik tanıyıp Xtream hesabına çevirir (bitiş tarihi ve dizi bölümleri çalışır).
+- Sunucu adresi otomatik temizlenir (http eklenir, /c/ gibi uzantılar atılır).
+- Giriş hataları artık nedenini açıkça yazıyor: yanlış şifre, süresi dolmuş abonelik, engellenmiş hesap, sunucuya ulaşılamıyor.
+- "JSON / Repo ekle" bölümü kaldırıldı.

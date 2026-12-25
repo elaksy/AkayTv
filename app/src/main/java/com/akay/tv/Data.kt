@@ -101,9 +101,24 @@ class XtreamApi(private val a: Account) {
 
     /** Başarılıysa bitiş tarihini (varsa) döndürür, değilse hata fırlatır. */
     fun login(): String {
-        val o = JsonParser.parseString(call()).asJsonObject
-        val ui = o.obj("user_info") ?: throw RuntimeException("Sunucu yanıtı geçersiz")
+        val text = try { call() } catch (e: java.io.IOException) {
+            throw RuntimeException("Sunucuya ulaşılamadı. Adresi, port numarasını ve internet bağlantını kontrol et.")
+        } catch (e: RuntimeException) {
+            val m = e.message.orEmpty()
+            throw RuntimeException(when {
+                m.contains("403") || m.contains("401") -> "Sunucu girişi reddetti ($m). Hesap engelli olabilir ya da bu adres bu uygulamadan erişime kapalı."
+                m.contains("404") -> "Bu adreste Xtream hizmeti bulunamadı ($m). Sunucu adresini kontrol et."
+                else -> "Sunucu hatası: $m"
+            })
+        }
+        val root = try { JsonParser.parseString(text) } catch (e: Exception) { null }
+        if (root == null || !root.isJsonObject) throw RuntimeException("Bu adres bir Xtream sunucusu gibi yanıt vermiyor. Sağlayıcıdan sunucu adresini ya da doğrudan M3U bağlantısını iste.")
+        val ui = root.asJsonObject.obj("user_info") ?: throw RuntimeException("Kullanıcı adı veya şifre hatalı")
         if (ui.str("auth") != "1") throw RuntimeException("Kullanıcı adı veya şifre hatalı")
+        when (ui.str("status").lowercase()) {
+            "expired" -> throw RuntimeException("Aboneliğin sona ermiş. Sağlayıcınla iletişime geç.")
+            "banned", "disabled" -> throw RuntimeException("Bu hesap sağlayıcı tarafından devre dışı bırakılmış.")
+        }
         return ui.str("exp_date")
     }
 

@@ -152,7 +152,6 @@ fun SettingsScreen(st: AppState, profile: Profile, cat: Catalog?, onSwitch: () -
     var page by rememberSaveable { mutableStateOf("") }
     var addAcc by remember { mutableStateOf(false) }
     var addProf by remember { mutableStateOf(false) }
-    var addSrc by remember { mutableStateOf(false) }
     var tmdb by remember(st.tmdbKey) { mutableStateOf(st.tmdbKey) }
     var confirm by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
     val pings = remember { mutableStateMapOf<String, String>() }
@@ -227,9 +226,8 @@ fun SettingsScreen(st: AppState, profile: Profile, cat: Catalog?, onSwitch: () -
             "acc" -> {
                 Group("❓ İçerik nasıl eklenir?") {
                     Text("1) Aboneliğin varsa: sağlayıcının verdiği Xtream bilgilerini (sunucu, kullanıcı, şifre) ya da M3U adresini “Liste ekle” ile gir.\n" +
-                        "2) Dosyan varsa: “Liste ekle” › Dosya ile .m3u seç; .json için “{ } JSON / Repo ekle”.\n" +
+                        "2) Dosyan varsa: “Liste ekle” › Dosya ile .m3u seç.\n" +
                         "3) Hazır yasal içerik: aşağıdaki “Türkiye ulusal kanalları” ve “Telifsiz film arşivi” düğmeleri.\n" +
-                        "4) GitHub’da herkese açık liste deposu için: “{ } JSON / Repo ekle” › Repo.\n" +
                         "Eklenen tüm listeler Canlı, Film ve Dizi bölümlerinde birlikte görünür; geçici kapatmak için listenin yanındaki anahtarı kullan.", fontSize = 13.sp, color = Color.White.copy(alpha = 0.7f))
                 }
                 Group("📡 Listelerim") {
@@ -259,7 +257,6 @@ fun SettingsScreen(st: AppState, profile: Profile, cat: Catalog?, onSwitch: () -
                         GhostButton("📶 Ping") { pingAll() }
                     }
                     Spacer(Modifier.height(6.dp))
-                    GhostButton("{ }  JSON / Repo ekle") { addSrc = true }
                     Spacer(Modifier.height(4.dp))
                     GhostButton("🇹🇷  Türkiye ulusal kanallarını ekle") { st.addPreset(PresetTr); onReload(); Toast.makeText(ctx, "Eklendi (iptv-org herkese açık liste)", Toast.LENGTH_SHORT).show() }
                     Spacer(Modifier.height(6.dp))
@@ -553,7 +550,6 @@ fun SettingsScreen(st: AppState, profile: Profile, cat: Catalog?, onSwitch: () -
             } catch (e: Exception) { done(e.message ?: "Bağlanılamadı") }
         }
     }
-    if (addSrc) AddSourceDialog(st, { addSrc = false }) { onReload() }
     if (addProf) AddProfileDialog(onDismiss = { addProf = false }) { n, pin, kids -> st.addProfile(n, pin, kids); addProf = false }
 }
 
@@ -613,7 +609,7 @@ private fun AddAccountDialog(onDismiss: () -> Unit, onAdd: (Account, (String?) -
         confirmButton = {
             TextButton(enabled = !busy && (mode != 2 || fileUrl.isNotEmpty()), onClick = {
                 busy = true; err = null
-                val acc = Account(accId, name.ifBlank { "Listem" }, if (mode == 0) "xtream" else "m3u", server.trim(), user.trim(), pass, if (mode == 2) fileUrl else url.trim(), target)
+                val acc = XtreamLink.prepare(Account(accId, name.ifBlank { "Listem" }, if (mode == 0) "xtream" else "m3u", server.trim(), user.trim(), pass, if (mode == 2) fileUrl else url.trim(), target))
                 onAdd(acc) { e -> busy = false; err = e }
             }) { Text(if (busy) "Bağlanıyor…" else "Ekle") }
         },

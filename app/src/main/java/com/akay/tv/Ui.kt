@@ -135,8 +135,8 @@ fun Onboarding(st: AppState, onSkip: () -> Unit, onDone: (Profile) -> Unit) {
             val ready = when (mode) { 0 -> server.isNotBlank() && user.isNotBlank() && pass.isNotBlank(); 1 -> url.isNotBlank(); else -> fileUrl.isNotBlank() }
             GradButton(if (busy) "Bağlanıyor…" else "Ekle ve başla", Modifier.fillMaxWidth(), enabled = ready && !busy) {
                 busy = true; err = null
-                val acc = Account(accId, listName.ifBlank { "Listem" }, if (mode == 0) "xtream" else "m3u", server.trim(), user.trim(), pass,
-                    if (mode == 2) fileUrl else url.trim(), target)
+                val acc = XtreamLink.prepare(Account(accId, listName.ifBlank { "Listem" }, if (mode == 0) "xtream" else "m3u", server.trim(), user.trim(), pass,
+                    if (mode == 2) fileUrl else url.trim(), target))
                 scope.launch {
                     try {
                         val exp = withContext(Dispatchers.IO) {
