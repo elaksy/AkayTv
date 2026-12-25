@@ -1,4 +1,2 @@
-- Liste eklerken Xtream bilgilerini (sunucu, kullanıcı, şifre) ya da sağlayıcının verdiği get.php bağlantısını yapıştırman yeterli: uygulama otomatik tanıyıp Xtream hesabına çevirir (bitiş tarihi ve dizi bölümleri çalışır).
-- Sunucu adresi otomatik temizlenir (http eklenir, /c/ gibi uzantılar atılır).
-- Giriş hataları artık nedenini açıkça yazıyor: yanlış şifre, süresi dolmuş abonelik, engellenmiş hesap, sunucuya ulaşılamıyor.
-- "JSON / Repo ekle" bölümü kaldırıldı.
+- Oynatıcıdan sayfa tarayıp gömülü adres arayan bölüm çıkarıldı; oynatıcı yalnızca doğrudan verilen medya adreslerini açar.
+- Web sayfası adreslerinde hata ekranı sağlayıcıdan doğrudan akış adresi istemeyi öneriyor.
