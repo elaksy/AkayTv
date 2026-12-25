@@ -1,1 +1,2 @@
 - M3U listelerinde TV rehberi: listenin içinde rehber (XMLTV) adresi varsa kanal satırlarında şimdi oynayan program ve ilerleme çubuğu görünür.
+- Liste önbelleği: listeler cihazda saklanır, açılış hızlanır; internet yokken son liste gösterilir.
