@@ -194,7 +194,6 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
     val uaList = remember { listOf(pf.str("ua").ifBlank { "VLC/3.0.18 LibVLC/3.0.18" }, "okhttp/4.12.0", "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36", "Dalvik/2.1.0 (Linux; U; Android 13; Pixel 7 Build/TQ3A.230901.001)", "Lavf/60.16.100") }
     var attempt by remember { mutableIntStateOf(0) }   // 0 otomatik · 1-3 başka kimlikler · 4 HLS olarak · 5 MPEG-TS olarak · 6 son kimlik
     var fmtTick by remember { mutableIntStateOf(0) }
-    var resolvedUrl by remember { mutableStateOf<String?>(null) }
     var resolveGeneration by remember { mutableIntStateOf(0) }
     val resolveScope = rememberCoroutineScope()
     val httpF = remember {
@@ -255,7 +254,7 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
 
     fun mi(q: QItem, forCast: Boolean): MediaItem {
         val (originalUrl, hdrs) = splitHeaders(q.url)
-        val cleanUrl = if (q.key == cur.key) resolvedUrl ?: originalUrl else originalUrl
+        val cleanUrl = originalUrl
         if (!forCast) {
             httpF.setDefaultRequestProperties(hdrs.filterKeys { !it.equals("user-agent", true) })
             hdrs.entries.firstOrNull { it.key.equals("user-agent", true) }?.let { httpF.setUserAgent(it.value) }
@@ -274,16 +273,12 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
     }
     fun loadItem(q: QItem) {
         if (!live) st.setProgress(pid, cur.key, active.currentPosition)
-        Diag.log("oynatıcı", "kaynak çözümleme başlıyor ${Diag.safe(q.url)}")
-        cur = q; err = null; probeInfo = ""; retry = 0; attempt = 0; resolvedUrl = null
+        Diag.log("oynatıcı", "kaynak açılıyor ${Diag.safe(q.url)}")
+        cur = q; err = null; probeInfo = ""; retry = 0; attempt = 0
         httpF.setUserAgent(uaList[0])
         val generation = ++resolveGeneration
         resolveScope.launch {
-            val (pageUrl, headers) = splitHeaders(q.url)
-            val found = withContext(Dispatchers.IO) { resolvePublicMediaUrl(pageUrl, headers, uaList[0]) }
             if (generation != resolveGeneration) return@launch
-            resolvedUrl = found ?: pageUrl
-            Diag.log("oynatıcı", if (found != null) "medya kaynağı bulundu ${Diag.safe(found)}" else "doğrudan kaynak kullanılıyor ${Diag.safe(pageUrl)}")
             var start = 0L
             if (!live && pf.bool("resume", true)) { val sp = st.progressOf(pid, q.key); if (sp > 5000) start = sp - 3000 }
             val p = active
@@ -847,7 +842,7 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
                 Column(Modifier.align(Alignment.Center).padding(16.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xDD000000)).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("Yayın açılamadı", color = Color.White, fontWeight = FontWeight.Bold)
                     val why = when {
-                        probeInfo.contains("web sayfası") -> "Bu sayfada otomatik bulunabilen açık bir medya adresi tespit edilemedi. JavaScript ile sonradan yüklenen, oturum/izin gerektiren veya sağlayıcıya özel kaynaklar için resmî entegrasyon gerekebilir."
+                        probeInfo.contains("web sayfası") -> "Bu adres bir web sayfası, doğrudan video değil. Sağlayıcıdan doğrudan akış adresi (.m3u8 / .mp4) ya da Xtream bilgilerini iste."
                         probeInfo.contains("HTTP 403") || probeInfo.contains("HTTP 401") -> "Sunucu bu isteği reddediyor (erişim yasak). Adresin süresi dolmuş olabilir ya da kaynak giriş / özel başlık istiyor."
                         probeInfo.contains("HTTP 404") || probeInfo.contains("HTTP 410") -> "Adres bulunamadı ya da süresi dolmuş."
                         probeInfo.contains("ulaşılamadı") -> "Sunucuya bağlanılamadı. İnternet bağlantını ve adresi kontrol et."
@@ -1039,123 +1034,6 @@ val SlantShape = androidx.compose.foundation.shape.GenericShape { size, _ ->
     moveTo(d, 0f); lineTo(size.width, 0f); lineTo(size.width - d, size.height); lineTo(0f, size.height); close()
 }
 
-
-/**
- * Herkese açık/erişim izni bulunan sayfalarda doğrudan medya URL'sini arar.
- * HTML, iframe, yönlendirme, M3U/M3U8 ve oynatıcı ayarlarını izler;
- * DRM/lisans uç noktalarını veya oturum/erişim kontrollerini çözmeye çalışmaz.
- */
-private fun resolvePublicMediaUrl(pageUrl: String, headers: Map<String, String>, ua: String): String? {
-    val client = Http.client
-    val visited = linkedSetOf<String>()
-    val mediaExt = listOf(".m3u8", ".mpd", ".mp4", ".m4v", ".webm", ".mkv", ".ts", ".mov", ".ism", ".isml")
-
-    fun decodeText(value: String): String = value
-        .replace("\\/", "/").replace("\\u0026", "&", true)
-        .replace("\\u003d", "=", true).replace("\\u002f", "/", true)
-        .replace("\\x3a", ":", true).replace("&amp;", "&", true)
-        .replace("&#x3a;", ":", true).replace("&#58;", ":", true)
-        .replace("&quot;", "\"", true).replace("&#39;", "'", true)
-
-    fun isHttp(value: String) = value.startsWith("http://", true) || value.startsWith("https://", true)
-    fun isMedia(url: String, type: String = ""): Boolean {
-        val path = url.substringBefore('?').substringBefore('#').lowercase()
-        return mediaExt.any { path.endsWith(it) } || type.startsWith("video/") ||
-            type.contains("dash+xml")
-    }
-
-    fun absolute(base: okhttp3.HttpUrl, rawValue: String): String? {
-        var raw = decodeText(rawValue.trim().trim('"', '\'', ' ', '\n', '\r'))
-        if (raw.isBlank() || raw.startsWith("data:") || raw.startsWith("blob:") || raw.startsWith("javascript:") || raw.startsWith("#")) return null
-        if (raw.startsWith("//")) raw = base.scheme + ":" + raw
-        return try { base.resolve(raw)?.toString()?.takeIf(::isHttp) } catch (_: Exception) { null }
-    }
-
-    fun inspect(url: String, depth: Int): String? {
-        if (depth > 5 || !visited.add(url) || !isHttp(url)) return null
-        val req = okhttp3.Request.Builder().url(url)
-            .header("User-Agent", headers.entries.firstOrNull { it.key.equals("user-agent", true) }?.value ?: ua)
-            .apply { headers.forEach { (k, v) -> if (!k.equals("user-agent", true)) header(k, v) } }
-            .build()
-        return try {
-            client.newCall(req).execute().use { response ->
-                if (!response.isSuccessful) return@use null
-                // OkHttp, 301/302/307/308 zincirini otomatik izler; bu URL son yönlendirme adresidir.
-                val finalUrl = response.request.url
-                val finalText = finalUrl.toString()
-                val type = response.header("Content-Type").orEmpty().substringBefore(';').lowercase()
-                if (isMedia(finalText, type)) return@use finalText
-                val body = response.body ?: return@use null
-                if (body.contentLength() > 4L * 1024 * 1024) return@use null
-                val content = body.string().take(4 * 1024 * 1024)
-
-                // M3U8 (HLS) manifestini Media3'e bırak: kalite/segment seçimini ExoPlayer yapar.
-                if (content.trimStart().startsWith("#EXTM3U", true)) {
-                    val lines = content.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toList()
-                    val isHls = lines.any { it.startsWith("#EXT-X-", true) }
-                    if (isHls) return@use finalText
-                    // Normal M3U kanal listesi: ilk geçerli yayın girdisini bul ve onu çözümle.
-                    val entries = lines.filterNot { it.startsWith("#") }
-                    for (entry in entries) {
-                        val candidate = absolute(finalUrl, entry) ?: continue
-                        val found = inspect(candidate, depth + 1)
-                        if (found != null) return@use found
-                        if (isMedia(candidate)) return@use candidate
-                    }
-                    return@use null
-                }
-
-                if (!(type.contains("html") || type.contains("json") || type.isBlank() || type.contains("text"))) return@use null
-                val candidates = linkedSetOf<String>()
-                fun add(raw: String?) { if (!raw.isNullOrBlank()) absolute(finalUrl, raw)?.let { candidates.add(it) } }
-
-                // HTML video/source/iframe, ayrıca kısaltılmış embed sayfalarında kullanılan data-* ve link alanları.
-                val tagRegex = Regex("(?is)<(?:video|source|iframe|embed|a|meta)\\b[^>]*>")
-                val attrRegex = Regex("(?is)\\b(?:src|href|data-src|data-url|data-href|data-file|data-video|content)\\s*=\\s*['\\\"]([^'\\\"]+)")
-                for (tag in tagRegex.findAll(content)) {
-                    val text = tag.value
-                    val looksRelevant = text.contains("video", true) || text.contains("stream", true) ||
-                        text.contains("player", true) || text.startsWith("<source", true) ||
-                        text.startsWith("<video", true) || text.startsWith("<iframe", true) || text.startsWith("<embed", true)
-                    if (looksRelevant) attrRegex.findAll(text).forEach { add(it.groupValues[1]) }
-                }
-
-                // JSON ve JavaScript oynatıcı ayarlarında sık görülen alan adları.
-                val keyValue = Regex("(?is)[\"'](?:file|src|url|source|hls|hlsUrl|stream|streamUrl|playlist|contentUrl)[\"']\\s*:\\s*[\"']([^\"']+)[\"']")
-                keyValue.findAll(content).forEach { add(it.groupValues[1]) }
-                val meta = Regex("(?is)<meta\\b[^>]*(?:property|name)\\s*=\\s*['\\\"](?:og:video|og:video:url|twitter:player:stream)['\\\"][^>]*content\\s*=\\s*['\\\"]([^'\\\"]+)")
-                meta.findAll(content).forEach { add(it.groupValues[1]) }
-
-                // Script içine gömülü kaçışlı URL'ler ve URL-encoded değerler.
-                val urlPattern = Regex("(?i)(?:https?:)?\\\\?/\\\\?/[^\\s\"'<>\\\\]+|https?%3A%2F%2F[^\\s\"'<>]+")
-                urlPattern.findAll(decodeText(content)).forEach { raw ->
-                    var value = raw.value.replace("\\\\/", "/")
-                    try { value = android.net.Uri.decode(value) } catch (_: Exception) { }
-                    add(value)
-                }
-                // Base64 ile saklanmış sıradan URL metinleri: yalnızca açıkça çözülebilen metni tarar.
-                val b64 = Regex("(?<![A-Za-z0-9+/])[A-Za-z0-9+/]{40,}={0,2}(?![A-Za-z0-9+/])")
-                for (token in b64.findAll(content).take(30)) {
-                    try {
-                        val decoded = android.util.Base64.decode(token.value, android.util.Base64.DEFAULT).toString(Charsets.UTF_8)
-                        urlPattern.findAll(decoded).forEach { add(it.value) }
-                        keyValue.findAll(decoded).forEach { add(it.groupValues[1]) }
-                    } catch (_: Exception) { }
-                }
-
-                // Önce doğrudan medya adresleri; sonra embed/ara sayfalar.
-                candidates.firstOrNull { isMedia(it) }?.let { return@use it }
-                for (candidate in candidates.take(12)) {
-                    val found = inspect(candidate, depth + 1)
-                    if (found != null) return@use found
-                }
-                null
-            }
-        } catch (_: Exception) { null }
-    }
-
-    return if (isMedia(pageUrl)) pageUrl else inspect(pageUrl, 0)
-}
 
 /** Açılmayan adresin sunucudan ne yanıt verdiğini kısaca özetler (hata ekranında gösterilir). */
 fun probeUrl(raw: String, ua: String): String = try {
