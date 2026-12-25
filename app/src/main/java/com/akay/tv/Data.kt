@@ -315,6 +315,14 @@ object Tmdb {
 
     private const val IMG = "https://image.tmdb.org/t/p/"
 
+    /** Arama sonucundaki ilk eşleşmenin tür kimlikleri. */
+    fun genreIds(key: String, title: String, tv: Boolean): List<Int> {
+        val type = if (tv) "tv" else "movie"
+        val s = JsonParser.parseString(Http.get("https://api.themoviedb.org/3/search/$type?api_key=${enc(key)}&language=tr-TR&query=${enc(clean(title))}")).asJsonObject
+        val r = s.get("results")?.objs()?.firstOrNull() ?: return emptyList()
+        return r.get("genre_ids")?.takeIf { it.isJsonArray }?.asJsonArray?.map { it.asInt }.orEmpty()
+    }
+
     /** Başlığa en yakın sonuçlar (yanlış eşleşmeyi elle düzeltmek için). */
     fun search(key: String, title: String, tv: Boolean): List<TmdbHit> {
         if (key.isBlank()) return emptyList()

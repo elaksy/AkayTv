@@ -55,7 +55,7 @@ fun ContentScreen(kind: Kind, cat: Catalog, st: AppState, profile: Profile, radi
     // Görünüm, sıralama ve kategori seçimi kalıcı: içeriğe girip çıkınca aynı kalır
     val mode = pf.int("vm_$tag", if (kind == Kind.LIVE) (if (pf.bool("liveGrid", false)) 1 else 0) else (if (pf.bool("gridDefault", true)) 1 else 0))
     val sort = pf.int("so_$tag", pf.int("sortDef", 0))
-    val catMode = pf.int("cs_$tag", 4) // 0 çipler, 1 yuvarlak, 2 kartlar, 3 açılır liste, 4 renkli sekme şeridi
+    val catMode = pf.int("cs_$tag", if (kind == Kind.LIVE) 4 else 5) // 0 çipler, 1 yuvarlak, 2 kartlar, 3 açılır liste, 4 renkli sekme şeridi
     var catDialog by remember { mutableStateOf(false) }
     var viewDlg by remember { mutableStateOf(false) }
     val searchFr = remember { androidx.compose.ui.focus.FocusRequester() }
@@ -64,7 +64,15 @@ fun ContentScreen(kind: Kind, cat: Catalog, st: AppState, profile: Profile, radi
 
     // Filmler ve diziler: 0 kaynak kategorileri, 1 türe göre (Aksiyon, Bilim Kurgu…), 2 yıla göre
     val dim = if (kind == Kind.LIVE) 0 else pf.int("dm_$tag", 1)
-    val derived = remember(cat, kind, dim) { if (dim == 0) null else deriveCats(cat, kind, dim) }
+    val genreVer = GenreCache.version
+    val derived = remember(cat, kind, dim, genreVer) { if (dim == 0) null else deriveCats(cat, kind, dim) }
+    // Türü anlaşılmayan içerikler TMDB'den öğrenilir (anahtar girilmişse)
+    LaunchedEffect(cat, kind, dim, st.tmdbKey) {
+        if (dim == 1 && kind != Kind.LIVE && st.tmdbKey.isNotBlank()) {
+            val unknown = withContext(Dispatchers.Default) { deriveCats(cat, kind, 1).second.entries.filter { it.value == "g:Diğer" }.map { it.key } }
+            GenreCache.enrich(st.tmdbKey, unknown, kind == Kind.SERIES)
+        }
+    }
     val cats = remember(cat, kind, radio, derived) {
         derived?.first ?: cat.cats[kind].orEmpty().filter { if (kind != Kind.LIVE) true else radioRx.containsMatchIn(it.name) == radio }
     }
@@ -128,7 +136,7 @@ fun ContentScreen(kind: Kind, cat: Catalog, st: AppState, profile: Profile, radi
                 }
                 Text("Kategori gösterimi", fontSize = 12.sp, color = Color.White.copy(alpha = 0.6f))
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(4 to "Renkli şerit", 0 to "Çipler", 1 to "Yuvarlak", 2 to "Kartlar", 3 to "Açılır liste").forEach { (v, t) -> FilterChip(catMode == v, { pf.set("cs_$tag", v) }, { Text(t) }) }
+                    listOf(5 to "Dikey panel", 4 to "Renkli şerit", 0 to "Çipler", 1 to "Yuvarlak", 2 to "Kartlar", 3 to "Açılır liste").forEach { (v, t) -> FilterChip(catMode == v, { pf.set("cs_$tag", v) }, { Text(t) }) }
                 }
             }
         },
@@ -190,7 +198,7 @@ fun ContentScreen(kind: Kind, cat: Catalog, st: AppState, profile: Profile, radi
                     cats.forEach { c -> CatCard(c.name, sel == c.id) { setSel(c.id) } }
                 }
             }
-            3 -> {}
+            3, 5 -> {}
             4 -> {
                 val tabColors = listOf(0xFF1FA89A, 0xFF2D3A5C, 0xFF2F6FB0, 0xFF1FB36B, 0xFF7B4FD0, 0xFF6B7A86, 0xFFE8663A, 0xFF22B8A6, 0xFF4F7C88)
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy((-10).dp)) {
@@ -206,9 +214,12 @@ fun ContentScreen(kind: Kind, cat: Catalog, st: AppState, profile: Profile, radi
                 items(cats, key = { it.id }) { c -> FilterChip(sel == c.id, { setSel(c.id) }, { Text(c.name, maxLines = 1) }) }
             }
         }
+        Row(Modifier.fillMaxSize()) {
+        if (catMode == 5) CatRail(cats, sel, cat.items[kind].orEmpty().size, { setSel(it) })
+        Column(Modifier.weight(1f)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                "${listAll.size} sonuç" + (if (computing) " · gruplanıyor…" else if (list.size != listAll.size) " · ${list.size} kart" else ""),
+                "${listAll.size} sonuç" + (if (GenreCache.running) " · türler öğreniliyor…" else "") + (if (computing) " · gruplanıyor…" else if (list.size != listAll.size) " · ${list.size} kart" else ""),
                 Modifier.weight(1f), fontSize = 12.sp, color = Color.White.copy(alpha = 0.55f)
             )
             if (kind != Kind.LIVE) FilterChip(groupOn, { pf.set("grp_$tag", !groupOn) }, { Text(if (groupOn) "Gruplu ✓" else "Grupla", fontSize = 12.sp) })
@@ -243,6 +254,39 @@ fun ContentScreen(kind: Kind, cat: Catalog, st: AppState, profile: Profile, radi
                 }
             }
         }
+        }
+        }
+    }
+}
+
+/** Dikey kategori paneli: soldaki liste bağımsız kayar, seçili kategori vurgulanır. */
+@Composable
+private fun CatRail(cats: List<Cat>, sel: String, total: Int, onSel: (String) -> Unit) {
+    val rx = remember { Regex("^(.*) \\((\\d+)\\)$") }
+    val st = rememberLazyListState()
+    LaunchedEffect(sel) { val i = cats.indexOfFirst { it.id == sel }; if (i >= 0) st.animateScrollToItem((i + 2 - 2).coerceAtLeast(0)) }
+    LazyColumn(Modifier.width(112.dp).fillMaxHeight().padding(start = 8.dp, top = 4.dp), st, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        item { RailItem("▦", "Tümü", total.toString(), sel == "all") { onSel("all") } }
+        item { RailItem("★", "Favori", "", sel == "fav") { onSel("fav") } }
+        items(cats, key = { it.id }) { c ->
+            val m = rx.find(c.name)
+            val nm = m?.groupValues?.get(1) ?: c.name; val cnt = m?.groupValues?.get(2).orEmpty()
+            RailItem(catIcon(nm), nm, cnt, sel == c.id) { onSel(c.id) }
+        }
+    }
+}
+
+@Composable
+private fun RailItem(icon: String, name: String, count: String, selected: Boolean, onClick: () -> Unit) {
+    val sh = RoundedCornerShape(14.dp)
+    Column(
+        Modifier.fillMaxWidth().clip(sh).background(if (selected) Violet.copy(alpha = 0.35f) else Color(0x14FFFFFF))
+            .border(1.dp, if (selected) Violet else Color(0x1FFFFFFF), sh).tvFocus(14.dp).clickable(onClick = onClick).padding(horizontal = 8.dp, vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(icon, fontSize = 20.sp)
+        Text(name, Modifier.padding(top = 2.dp), fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
+        if (count.isNotEmpty()) Text(count, fontSize = 10.sp, color = Color.White.copy(alpha = 0.5f))
     }
 }
 

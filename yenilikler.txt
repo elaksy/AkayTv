@@ -1,1 +1,2 @@
-- Ayarlar › Görünüm sayfasının üstüne canlı önizleme kartı eklendi: seçtiğin renk teması, ikon seti ve alt menü çizgileri anında görünür.
+- Filmler ve Diziler: kategoriler artık soldaki dikey panelde. Panel kendi başına kayar, her kategorinin yanında kaç içerik olduğu yazar; sağda içerikler görünür. Eski şerit düzeni Görünüm ayarlarından seçilebilir.
+- Türü anlaşılmayan filmler ve diziler TMDB üzerinden araştırılıp doğru türe (Aksiyon, Bilim Kurgu…) yerleştirilir. Ayarlarda TMDB anahtarı girili olmalı; öğrenilenler cihazda saklanır.
