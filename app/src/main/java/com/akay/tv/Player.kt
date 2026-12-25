@@ -1,1029 +1,2426 @@
-@file:OptIn(androidx.media3.common.util.UnstableApi::class)
+package com.brouken.player;
 
-package com.akay.tv
+import static android.content.pm.PackageManager.FEATURE_EXPANDED_PICTURE_IN_PICTURE;
 
-import android.app.Activity
-import android.app.PictureInPictureParams
-import android.content.Context
-import android.content.ContextWrapper
-import android.content.Intent
-import android.content.pm.ActivityInfo
-import android.content.res.Configuration
-import android.media.AudioManager
-import android.net.Uri
-import android.os.Build
-import android.util.Rational
-import android.widget.Toast
-import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.ui.graphics.Brush
-import androidx.media3.datasource.HttpDataSource
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.foundation.focusable
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
-import androidx.media3.cast.CastPlayer
-import androidx.media3.cast.SessionAvailabilityListener
-import androidx.media3.common.C
-import androidx.media3.common.Format
-import androidx.media3.common.MediaItem
-import androidx.media3.common.MimeTypes
-import androidx.media3.common.PlaybackException
-import androidx.media3.common.Player
-import androidx.media3.common.TrackSelectionOverride
-import androidx.media3.common.Tracks
-import androidx.media3.datasource.DefaultHttpDataSource
-import androidx.media3.exoplayer.DefaultLoadControl
-import androidx.media3.exoplayer.DefaultRenderersFactory
-import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
-import androidx.media3.ui.AspectRatioFrameLayout
-import androidx.media3.ui.CaptionStyleCompat
-import androidx.media3.ui.PlayerView
-import androidx.media3.ui.SubtitleView
-import androidx.mediarouter.app.MediaRouteButton
-import com.google.android.gms.cast.framework.CastButtonFactory
-import com.google.android.gms.cast.framework.CastContext
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
+import android.annotation.SuppressLint;
+import android.annotation.TargetApi;
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.app.AppOpsManager;
+import android.app.PendingIntent;
+import android.app.PictureInPictureParams;
+import android.app.RemoteAction;
+import android.content.BroadcastReceiver;
+import android.content.ComponentName;
+import android.content.ContentResolver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.content.UriPermission;
+import android.content.pm.ActivityInfo;
+import android.content.res.Configuration;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Typeface;
+import android.graphics.drawable.Icon;
+import android.hardware.display.DisplayManager;
+import android.media.AudioManager;
+import android.media.audiofx.AudioEffect;
+import android.media.audiofx.LoudnessEnhancer;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Parcelable;
+import android.provider.DocumentsContract;
+import android.provider.Settings;
+import android.text.Layout;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.TextPaint;
+import android.text.TextUtils;
+import android.text.style.LineBackgroundSpan;
+import android.util.Base64;
+import android.util.DisplayMetrics;
+import android.util.Rational;
+import android.util.TypedValue;
+import android.view.InputDevice;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
+import android.view.SurfaceView;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.Window;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.view.accessibility.CaptioningManager;
+import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
+import android.widget.ImageButton;
+import android.widget.LinearLayout;
+import android.widget.PopupWindow;
+import android.widget.ProgressBar;
+import android.widget.TextView;
+import android.widget.Toast;
 
-/** Sıradaki kanal / bölüm listesindeki bir öğe. */
-data class QItem(val title: String, val url: String, val key: String, val epgId: String? = null, val image: String = "", val cat: String = "")
+import androidx.annotation.NonNull;
+import androidx.annotation.RequiresApi;
+import androidx.appcompat.app.AppCompatDelegate;
+import androidx.coordinatorlayout.widget.CoordinatorLayout;
+import androidx.core.content.ContextCompat;
+import androidx.documentfile.provider.DocumentFile;
+import androidx.media3.common.AudioAttributes;
+import androidx.media3.common.C;
+import androidx.media3.common.Format;
+import androidx.media3.common.MediaItem;
+import androidx.media3.common.MediaMetadata;
+import androidx.media3.common.MimeTypes;
+import androidx.media3.common.PlaybackException;
+import androidx.media3.common.Player;
+import androidx.media3.common.TrackGroup;
+import androidx.media3.common.TrackSelectionOverride;
+import androidx.media3.common.TrackSelectionParameters;
+import androidx.media3.common.Tracks;
+import androidx.media3.common.text.Cue;
+import androidx.media3.common.text.CueGroup;
+import androidx.media3.common.text.LanguageFeatureSpan;
+import androidx.media3.datasource.DefaultHttpDataSource;
+import androidx.media3.exoplayer.DefaultRenderersFactory;
+import androidx.media3.exoplayer.ExoPlaybackException;
+import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.RenderersFactory;
+import androidx.media3.exoplayer.SeekParameters;
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector;
+import androidx.media3.extractor.DefaultExtractorsFactory;
+import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory;
+import androidx.media3.extractor.ts.TsExtractor;
+import androidx.media3.session.MediaSession;
+import androidx.media3.ui.AspectRatioFrameLayout;
+import androidx.media3.ui.CaptionStyleCompat;
+import androidx.media3.ui.DefaultTimeBar;
+import androidx.media3.ui.PlayerControlView;
+import androidx.media3.ui.PlayerView;
+import androidx.media3.ui.SubtitleView;
+import androidx.media3.ui.TimeBar;
 
-data class PlayReq(
-    val title: String, val url: String, val key: String, val live: Boolean,
-    val epgStreamId: String? = null, val channel: String = "", val queue: List<QItem> = emptyList(),
-    val cats: List<Pair<String, String>> = emptyList()
-)
+import com.brouken.player.dtpv.DoubleTapPlayerView;
+import com.brouken.player.dtpv.youtube.YouTubeOverlay;
+import com.getkeepsafe.taptargetview.TapTarget;
+import com.getkeepsafe.taptargetview.TapTargetView;
+import com.google.android.material.snackbar.Snackbar;
 
-/** Picture-in-picture durumu (MainActivity ile paylaşılır). */
-object PipState {
-    var inPip by mutableStateOf(false)
-    var active = false
-    var auto = false
-}
+import java.io.File;
+import java.lang.reflect.Field;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+import java.util.concurrent.TimeUnit;
 
-private fun Context.findActivity(): Activity? {
-    var c: Context = this
-    while (c is ContextWrapper) { if (c is Activity) return c; c = c.baseContext }
-    return null
-}
+public class PlayerActivity extends Activity {
 
-private fun fmtTime(ms: Long): String {
-    val s = (ms / 1000).coerceAtLeast(0); val h = s / 3600; val m = (s % 3600) / 60; val sec = s % 60
-    return if (h > 0) "%d:%02d:%02d".format(h, m, sec) else "%02d:%02d".format(m, sec)
-}
+    private PlayerListener playerListener;
+    private BroadcastReceiver mReceiver;
+    private AudioManager mAudioManager;
+    private MediaSession mediaSession;
+    private DefaultTrackSelector trackSelector;
+    public static LoudnessEnhancer loudnessEnhancer;
 
-private fun trackLabel(f: Format, i: Int): String =
-    listOfNotNull(
-        f.label?.takeIf { it.isNotBlank() },
-        f.language?.takeIf { it != "und" }?.let { Locale(it).displayLanguage },
-        f.channelCount.takeIf { it > 0 }?.let { "${it}ch" }
-    ).joinToString(" • ").ifBlank { "Parça ${i + 1}" }
+    public CustomPlayerView playerView;
+    public static ExoPlayer player;
+    private YouTubeOverlay youTubeOverlay;
 
-val CtlStyleNames = listOf("Hap", "Neon yuvarlak", "Cam çubuk", "Kare karo", "Minimal", "Bölmeli şerit")
+    private Object mPictureInPictureParamsBuilder;
 
-/** Bölmeli şerit: geniş, simge üstte yazı altta; aralarında renkli "/" ayraçları. */
-@Composable
-fun CtlSeg(label: String, onClick: () -> Unit) {
-    val icon = label.substringBefore(' ')
-    val text = label.substringAfter(' ', "")
-    Column(
-        Modifier.width(84.dp).clip(RoundedCornerShape(14.dp)).tvFocus(14.dp).clickable(onClick = onClick).padding(vertical = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text(icon, fontSize = 22.sp)
-        Text(text, fontSize = 11.sp, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1)
-    }
-}
+    public Prefs mPrefs;
+    public BrightnessControl mBrightnessControl;
+    public static boolean haveMedia;
+    private boolean videoLoading;
+    public static boolean controllerVisible;
+    public static boolean controllerVisibleFully;
+    public static Snackbar snackbar;
+    private ExoPlaybackException errorToShow;
+    public static int boostLevel = 0;
+    private boolean isScaling = false;
+    private boolean isScaleStarting = false;
+    private float scaleFactor = 1.0f;
 
-/** Oynatıcı alt düğmeleri için 5 stil (Ayarlar › Görünüm › Oynatıcı düğmeleri). */
-@Composable
-fun CtlChip(style: Int, label: String, onClick: () -> Unit) {
-    val icon = label.substringBefore(' ')
-    val text = label.substringAfter(' ', "")
-    when (style) {
-        1 -> Box(Modifier.size(46.dp).clip(CircleShape).background(Color(0x33000000)).border(1.5.dp, AkaiGradient, CircleShape).tvFocus(23.dp).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
-            Text(icon, fontSize = 18.sp, color = Color.White)
+    private static final int REQUEST_CHOOSER_VIDEO = 1;
+    private static final int REQUEST_CHOOSER_SUBTITLE = 2;
+    private static final int REQUEST_CHOOSER_SCOPE_DIR = 10;
+    private static final int REQUEST_CHOOSER_VIDEO_MEDIASTORE = 20;
+    private static final int REQUEST_CHOOSER_SUBTITLE_MEDIASTORE = 21;
+    private static final int REQUEST_SETTINGS = 100;
+    private static final int REQUEST_SYSTEM_CAPTIONS = 200;
+    public static final int CONTROLLER_TIMEOUT = 3500;
+    private static final String ACTION_MEDIA_CONTROL = "media_control";
+    private static final String EXTRA_CONTROL_TYPE = "control_type";
+    private static final int REQUEST_PLAY = 1;
+    private static final int REQUEST_PAUSE = 2;
+    private static final int CONTROL_TYPE_PLAY = 1;
+    private static final int CONTROL_TYPE_PAUSE = 2;
+
+    private CoordinatorLayout coordinatorLayout;
+    private TextView titleView;
+    private ImageButton buttonOpen;
+    private ImageButton buttonPiP;
+    private ImageButton buttonAspectRatio;
+    private ImageButton buttonRotation;
+    private ImageButton exoSettings;
+    private ImageButton exoPlayPause;
+    private ProgressBar loadingProgressBar;
+    private PlayerControlView controlView;
+    private CustomDefaultTimeBar timeBar;
+
+    private boolean restoreOrientationLock;
+    private boolean restorePlayState;
+    private boolean restorePlayStateAllowed;
+    private boolean play;
+    private float subtitlesScale;
+    private final Paint subtitleBackgroundPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private int subtitleEdgeType;
+    private boolean isScrubbing;
+    private boolean scrubbingNoticeable;
+    private long scrubbingStart;
+    public boolean frameRendered;
+    private boolean alive;
+    public static boolean focusPlay = false;
+    private Uri nextUri;
+    private static boolean isTvBox;
+    public static boolean locked = false;
+    private Thread nextUriThread;
+    public Thread frameRateSwitchThread;
+
+    public static boolean restoreControllerTimeout = false;
+    public static boolean shortControllerTimeout = false;
+
+    final Rational rationalLimitWide = new Rational(239, 100);
+    final Rational rationalLimitTall = new Rational(100, 239);
+
+    static final String API_POSITION = "position";
+    static final String API_DURATION = "duration";
+    static final String API_RETURN_RESULT = "return_result";
+    static final String API_SUBS = "subs";
+    static final String API_SUBS_ENABLE = "subs.enable";
+    static final String API_SUBS_NAME = "subs.name";
+    static final String API_TITLE = "title";
+    static final String API_END_BY = "end_by";
+    boolean apiAccess;
+    boolean apiAccessPartial;
+    String apiTitle;
+    List<MediaItem.SubtitleConfiguration> apiSubs = new ArrayList<>();
+    boolean intentReturnResult;
+    boolean playbackFinished;
+
+    DisplayManager displayManager;
+    DisplayManager.DisplayListener displayListener;
+    SubtitleFinder subtitleFinder;
+
+    Runnable barsHider = () -> {
+        if (playerView != null && !controllerVisible) {
+            Utils.toggleSystemUi(PlayerActivity.this, playerView, false);
         }
-        2 -> Text(label, Modifier.tvFocus(10.dp).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp), color = Color.White, fontSize = 12.sp)
-        3 -> Column(
-            Modifier.clip(RoundedCornerShape(12.dp)).background(Brush.verticalGradient(listOf(Violet.copy(alpha = 0.35f), Color(0x33000000))))
-                .border(1.dp, Color(0x44FFFFFF), RoundedCornerShape(12.dp)).tvFocus(12.dp).clickable(onClick = onClick).padding(horizontal = 10.dp, vertical = 6.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) { Text(icon, fontSize = 18.sp); if (text.isNotEmpty()) Text(text, fontSize = 10.sp, color = Color.White) }
-        4 -> Text(label, Modifier.tvFocus(6.dp).clickable(onClick = onClick).padding(horizontal = 6.dp, vertical = 6.dp), color = Color.White.copy(alpha = 0.78f), fontSize = 12.sp, fontWeight = FontWeight.Medium)
-        5 -> CtlSeg(label, onClick)
-        else -> Text(label, Modifier.clip(RoundedCornerShape(20.dp)).background(Color(0x33FFFFFF)).tvFocus(20.dp).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 7.dp), color = Color.White, fontSize = 12.sp)
-    }
-}
+    };
 
-private fun errText(e: PlaybackException): String {
-    val http = (e.cause as? HttpDataSource.InvalidResponseCodeException)?.responseCode
-    return when {
-        http != null -> "Sunucu hata döndürdü (HTTP $http)"
-        e.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED || e.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT -> "Bağlantı kurulamadı / zaman aşımı"
-        e.errorCode == PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND -> "Yayın bulunamadı"
-        e.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED || e.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED -> "Biçim desteklenmiyor"
-        e.errorCode == PlaybackException.ERROR_CODE_DECODER_INIT_FAILED || e.errorCode == PlaybackException.ERROR_CODE_DECODING_FAILED -> "Çözücü hatası (Ayarlar › Oynatıcı › Decoder yedekleme)"
-        else -> e.errorCodeName
-    }
-}
+    @RequiresApi(api = Build.VERSION_CODES.O)
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        // Rotate ASAP, before super/inflating to avoid glitches with activity launch animation
+        mPrefs = new Prefs(this);
+        Utils.setOrientation(this, mPrefs.orientation);
 
-private class Opt(val label: String, val sel: Boolean, val act: () -> Unit)
-
-private val AspectNames = listOf("Sığdır", "Doldur", "Yakınlaştır", "16:9", "4:3")
-
-@Composable
-fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClose: () -> Unit) {
-    val ctx = LocalContext.current
-    val act = remember { ctx.findActivity() }
-    val view = LocalView.current
-    val pf = st.prefs
-    val live = req.live
-    val allQ = remember(req) { req.queue.ifEmpty { listOf(QItem(req.title, req.url, req.key, req.epgStreamId)) } }
-    var cur by remember { mutableStateOf(allQ.firstOrNull { it.key == req.key } ?: allQ[0]) }
-    // Oynatıcı içi kategori şeridi: seçili kategori ve arama, kanal listesini (ve CH+/CH−) süzer
-    var catSel by remember { mutableStateOf(if (req.cats.isNotEmpty()) cur.cat.ifEmpty { "all" } else "all") }
-    var qry by remember { mutableStateOf("") }
-    val queue = remember(allQ, catSel, qry) {
-        allQ.filter { (catSel == "all" || it.cat == catSel) && (qry.isBlank() || it.title.contains(qry, true)) }.ifEmpty { allQ }
-    }
-
-    val uaList = remember { listOf(pf.str("ua").ifBlank { "VLC/3.0.18 LibVLC/3.0.18" }, "okhttp/4.12.0", "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36", "Dalvik/2.1.0 (Linux; U; Android 13; Pixel 7 Build/TQ3A.230901.001)", "Lavf/60.16.100") }
-    var attempt by remember { mutableIntStateOf(0) }   // 0 otomatik · 1-3 başka kimlikler · 4 HLS olarak · 5 MPEG-TS olarak · 6 son kimlik
-    var fmtTick by remember { mutableIntStateOf(0) }
-    val httpF = remember {
-        val to = pf.int("connTimeout", 15) * 1000
-        DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true).setConnectTimeoutMs(to).setReadTimeoutMs(to).setUserAgent(uaList[0])
-    }
-    val exo = remember {
-        val http = httpF
-        val maxMs = pf.int("bufferSec", 50) * 1000
-        val lc = DefaultLoadControl.Builder()
-            .setBufferDurationsMs(minOf(15000, maxMs), maxMs, minOf(2500, maxMs), minOf(5000, maxMs)).build()
-        val rf = DefaultRenderersFactory(ctx).setEnableDecoderFallback(pf.bool("fallback", true)).setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
-        ExoPlayer.Builder(ctx, rf).setMediaSourceFactory(DefaultMediaSourceFactory(http)).setLoadControl(lc).build().apply {
-            setHandleAudioBecomingNoisy(true)
-            trackSelectionParameters = trackSelectionParameters.buildUpon()
-                .setPreferredAudioLanguage(pf.str("audioLang", "tr").ifBlank { null })
-                .setPreferredTextLanguage(pf.str("subLang", "tr").ifBlank { null })
-                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, !pf.bool("subOn", false))
-                .build()
+        super.onCreate(savedInstanceState);
+        if (Build.VERSION.SDK_INT == 28 && Build.MANUFACTURER.equalsIgnoreCase("xiaomi") &&
+                (Build.DEVICE.equalsIgnoreCase("oneday") || Build.DEVICE.equalsIgnoreCase("once"))) {
+            setContentView(R.layout.activity_player_textureview);
+        } else {
+            setContentView(R.layout.activity_player);
         }
-    }
-    val cast = remember { try { CastPlayer(CastContext.getSharedInstance(ctx)) } catch (e: Throwable) { null } }
-    var active by remember { mutableStateOf<Player>(exo) }
 
-    var playing by remember { mutableStateOf(true) }
-    var buffering by remember { mutableStateOf(true) }
-    var pos by remember { mutableLongStateOf(0L) }
-    var dur by remember { mutableLongStateOf(0L) }
-    var err by remember { mutableStateOf<String?>(null) }
-    var errTick by remember { mutableIntStateOf(0) }
-    var probeInfo by remember { mutableStateOf("") }
-    var behind by remember { mutableStateOf(false) }
-    var retry by remember { mutableIntStateOf(0) }
-    var ended by remember { mutableIntStateOf(0) }
-    var tracks by remember { mutableStateOf(Tracks.EMPTY) }
-    var controls by remember { mutableStateOf(true) }
-    var touch by remember { mutableIntStateOf(0) }
-    var locked by remember { mutableStateOf(false) }
-    var fs by remember { mutableStateOf(pf.bool("autoFs", false)) }
-    var resetTick by remember { mutableIntStateOf(0) }
-    var aspect by remember { mutableIntStateOf(pf.int("aspect", 0)) }
-    var speed by remember { mutableFloatStateOf(pf.int("speed", 100) / 100f) }
-    var sleepMin by remember { mutableIntStateOf(0) }
-    var dialog by remember { mutableStateOf("") }
-    var panel by remember { mutableStateOf(false) }
-    var numBuf by remember { mutableStateOf("") }
-    val rootFr = remember { FocusRequester() }
-    val playFr = remember { FocusRequester() }
-    val panelFr = remember { FocusRequester() }
-    var hud by remember { mutableStateOf("") }
-    var epg by remember { mutableStateOf<List<Epg>>(emptyList()) }
-
-    val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
-    val full = fs || landscape
-    val inPip = PipState.inPip
-    val seekSec = pf.int("seekSec", 10)
-    val idx = queue.indexOfFirst { it.key == cur.key }.coerceAtLeast(0)
-
-    fun mi(q: QItem, forCast: Boolean): MediaItem {
-        val (cleanUrl, hdrs) = splitHeaders(q.url)
-        if (!forCast) {
-            httpF.setDefaultRequestProperties(hdrs.filterKeys { !it.equals("user-agent", true) })
-            hdrs.entries.firstOrNull { it.key.equals("user-agent", true) }?.let { httpF.setUserAgent(it.value) }
-        }
-        val b = MediaItem.Builder().setUri(cleanUrl)
-        if (forCast) b.setMimeType(if (q.url.contains(".m3u8")) MimeTypes.APPLICATION_M3U8 else MimeTypes.VIDEO_MP4)
-        else when (attempt) { 4 -> b.setMimeType(MimeTypes.APPLICATION_M3U8); 5 -> b.setMimeType(MimeTypes.VIDEO_MP2T) }
-        return b.build()
-    }
-    fun loadItem(q: QItem) {
-        if (!live) st.setProgress(pid, cur.key, active.currentPosition)
-        Diag.log("oynatıcı", "açılıyor ${Diag.safe(q.url)}"); cur = q; err = null; retry = 0; attempt = 0; httpF.setUserAgent(uaList[0])
-        var start = 0L
-        if (!live && pf.bool("resume", true)) { val sp = st.progressOf(pid, q.key); if (sp > 5000) start = sp - 3000 }
-        val p = active
-        val item = mi(q, p === cast)
-        if (start > 0) p.setMediaItem(item, start) else p.setMediaItem(item)
-        p.prepare(); p.play()
-    }
-    fun seekBy(ms: Long) {
-        if (live) return
-        active.seekTo((active.currentPosition + ms).coerceIn(0L, if (dur > 0) dur else Long.MAX_VALUE))
-    }
-    fun enterFull() { fs = true; act?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE }
-    fun exitFull() { fs = false; act?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT; resetTick++ }
-    fun rotate() { if (landscape) exitFull() else enterFull() }
-    fun enterPip() {
-        if (Build.VERSION.SDK_INT >= 26) try {
-            act?.enterPictureInPictureMode(PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).build())
-        } catch (e: Throwable) { }
-    }
-    fun external() {
-        try {
-            val i = Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(cur.url), "video/*").putExtra("title", cur.title)
-            ctx.startActivity(Intent.createChooser(i, "Oynatıcı seç"))
-        } catch (e: Exception) { Toast.makeText(ctx, "Harici oynatıcı bulunamadı", Toast.LENGTH_SHORT).show() }
-    }
-    fun setText(enabled: Boolean) {
-        exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, !enabled).build()
-    }
-
-    val listener = remember {
-        object : Player.Listener {
-            override fun onIsPlayingChanged(isPlaying: Boolean) { playing = isPlaying }
-            override fun onPlaybackStateChanged(state: Int) {
-                buffering = state == Player.STATE_BUFFERING
-                if (state == Player.STATE_READY) { err = null; retry = 0 }
-                if (state == Player.STATE_ENDED) ended++
-            }
-            override fun onTracksChanged(t: Tracks) { tracks = t }
-            override fun onPlayerError(error: PlaybackException) {
-                Diag.log("oynatıcı", "hata ${error.errorCodeName} · deneme $attempt · ${Diag.safe(cur.url)} · ${error.cause?.javaClass?.simpleName ?: "-"}: ${error.cause?.message ?: error.message}")
-                val decoder = error.errorCode == PlaybackException.ERROR_CODE_DECODER_INIT_FAILED || error.errorCode == PlaybackException.ERROR_CODE_DECODING_FAILED
-                if (error.errorCode != PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW && !decoder && attempt < 6 && active !== cast) {
-                    // Açılmazsa sırayla: başka tarayıcı kimliği → HLS olarak → MPEG-TS olarak dene
-                    attempt++; httpF.setUserAgent(uaList[when (attempt) { 1 -> 1; 2 -> 2; 3 -> 3; 6 -> 4; else -> 0 }])
-                    fmtTick++; return
+        if (Build.VERSION.SDK_INT >= 31) {
+            Window window = getWindow();
+            if (window != null) {
+                window.setDecorFitsSystemWindows(false);
+                WindowInsetsController windowInsetsController = window.getInsetsController();
+                if (windowInsetsController != null) {
+                    // On Android 12 BEHAVIOR_DEFAULT allows system gestures without visible system bars
+                    windowInsetsController.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_DEFAULT);
                 }
-                err = errText(error); behind = error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW; errTick++ }
-        }
-    }
-    DisposableEffect(active) {
-        active.addListener(listener); playing = active.isPlaying
-        onDispose { active.removeListener(listener) }
-    }
-
-    DisposableEffect(Unit) {
-        cast?.let { cp ->
-            cp.setSessionAvailabilityListener(object : SessionAvailabilityListener {
-                override fun onCastSessionAvailable() {
-                    val p = exo.currentPosition; exo.pause()
-                    cp.setMediaItem(mi(cur, true), if (live) 0 else p)
-                    cp.prepare(); cp.play(); active = cp
-                }
-                override fun onCastSessionUnavailable() {
-                    if (!live) exo.seekTo(cp.currentPosition)
-                    exo.play(); active = exo
-                }
-            })
-        }
-        view.keepScreenOn = pf.bool("keepOn", true)
-        PipState.active = true; PipState.auto = pf.bool("pip", true)
-        onDispose {
-            if (!live) st.setProgress(pid, cur.key, active.currentPosition)
-            cast?.setSessionAvailabilityListener(null)
-            cast?.release(); exo.release()
-            view.keepScreenOn = false
-            PipState.active = false; PipState.inPip = false
-            act?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-            act?.window?.let { w -> val lp = w.attributes; lp.screenBrightness = -1f; w.attributes = lp }
-        }
-    }
-
-    // Tam ekran: sistem çubuklarını gizle
-    DisposableEffect(full) {
-        val w = act?.window
-        if (w != null) {
-            val c = WindowCompat.getInsetsController(w, view)
-            c.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            if (full) c.hide(WindowInsetsCompat.Type.systemBars()) else c.show(WindowInsetsCompat.Type.systemBars())
-        }
-        onDispose { w?.let { WindowCompat.getInsetsController(it, view).show(WindowInsetsCompat.Type.systemBars()) } }
-    }
-
-    LaunchedEffect(Unit) {
-        if (pf.bool("external", false)) { external(); onClose(); return@LaunchedEffect }
-        if (pf.bool("autoFs", false)) act?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-        val am = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-        if (pf.bool("subOnMute", false) && am.getStreamVolume(AudioManager.STREAM_MUSIC) == 0) setText(true)
-        loadItem(cur)
-    }
-    LaunchedEffect(resetTick) { if (resetTick > 0) { delay(1200); act?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED } }
-    LaunchedEffect(active) {
-        while (true) { pos = active.currentPosition; dur = active.duration.coerceAtLeast(0L); delay(500) }
-    }
-    LaunchedEffect(cur.key) { while (!live) { delay(10_000); st.setProgress(pid, cur.key, active.currentPosition) } }
-    LaunchedEffect(controls, touch, playing, dialog, panel) {
-        if (controls && playing && dialog.isEmpty() && !panel) { delay(pf.int("hideSec", 4) * 1000L); controls = false }
-    }
-    LaunchedEffect(sleepMin) { if (sleepMin > 0) { delay(sleepMin * 60_000L); onClose() } }
-    LaunchedEffect(hud) { if (hud.isNotEmpty()) { delay(900); hud = "" } }
-    LaunchedEffect(controls, locked, panel, dialog) {
-        delay(60)
-        try {
-            if (panel) panelFr.requestFocus()
-            else if (dialog.isEmpty()) { if (controls && !locked && !PipState.inPip) playFr.requestFocus() else rootFr.requestFocus() }
-        } catch (e: Throwable) { }
-    }
-    LaunchedEffect(numBuf) {
-        if (numBuf.isNotEmpty()) {
-            hud = "Kanal: $numBuf"
-            delay(1400)
-            val n = numBuf.toIntOrNull(); numBuf = ""
-            if (n != null && n >= 1) queue.getOrNull(n - 1)?.let { loadItem(it) }
-        }
-    }
-    LaunchedEffect(speed) { if (!live) exo.setPlaybackSpeed(speed) }
-    LaunchedEffect(err) {
-        probeInfo = ""
-        if (err != null) { probeInfo = withContext(Dispatchers.IO) { probeUrl(cur.url, uaList[0]) }; Diag.log("oynatıcı", probeInfo) }
-    }
-    LaunchedEffect(fmtTick) {
-        if (fmtTick > 0) { val p = active; p.setMediaItem(mi(cur, p === cast)); p.prepare(); p.play() }
-    }
-    LaunchedEffect(errTick) {
-        if (errTick > 0 && pf.bool("autoRetry", true) && retry < 5) {
-            retry++
-            delay(pf.int("retrySec", 2) * 1000L)
-            if (behind) active.seekToDefaultPosition()
-            active.prepare(); active.play()
-        }
-    }
-    LaunchedEffect(ended) {
-        if (ended > 0 && !live && pf.bool("autoNext", true)) queue.getOrNull(idx + 1)?.let { loadItem(it) }
-    }
-    LaunchedEffect(cur.epgId) {
-        val id = cur.epgId
-        epg = emptyList()
-        if (live && id != null && api != null) {
-            while (true) {
-                epg = try { withContext(Dispatchers.IO) { api.shortEpg(id) } } catch (e: Exception) { emptyList() }
-                delay(120_000)
             }
         }
-    }
 
-    BackHandler {
-        when {
-            dialog.isNotEmpty() -> dialog = ""
-            panel -> panel = false
-            err != null -> onClose()
-            locked -> {}
-            controls && full -> controls = false
-            else -> onClose()
-        }
-    }
+        isTvBox = Utils.isTvBox(this);
 
-    // ---------- Kumanda tuşları ----------
-    fun togglePlay() { if (active.isPlaying) active.pause() else active.play() }
-    fun onKey(e: androidx.compose.ui.input.key.KeyEvent): Boolean {
-        if (e.type != KeyEventType.KeyDown) return false
-        when (e.key) {
-            Key.MediaPlayPause, Key.MediaPlay, Key.MediaPause -> { togglePlay(); touch++; return true }
-            Key.MediaFastForward -> { seekBy(seekSec * 3000L); hud = "⏩ +${seekSec * 3} sn"; return true }
-            Key.MediaRewind -> { seekBy(-seekSec * 3000L); hud = "⏪ -${seekSec * 3} sn"; return true }
-            Key.MediaNext, Key.ChannelUp -> { queue.getOrNull(idx + 1)?.let { loadItem(it) }; return true }
-            Key.MediaPrevious, Key.ChannelDown -> { queue.getOrNull(idx - 1)?.let { loadItem(it) }; return true }
-            Key.Menu -> { panel = !panel; return true }
-            else -> {}
+        if (isTvBox) {
+            AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES);
         }
-        if (dialog.isNotEmpty() || panel || locked) return false
-        val code = e.nativeKeyEvent.keyCode
-        if (live && code in android.view.KeyEvent.KEYCODE_0..android.view.KeyEvent.KEYCODE_9 && queue.size > 1) {
-            numBuf = (numBuf + (code - android.view.KeyEvent.KEYCODE_0)).takeLast(4); return true
-        }
-        if (controls) { touch++; return false }
-        // kontroller gizliyken tuşlar doğrudan oynatıcıyı yönetir
-        when (e.key) {
-            Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> { controls = true; return true }
-            Key.DirectionLeft -> { if (live) { if (queue.size > 1) panel = true else controls = true } else { seekBy(-seekSec * 1000L); hud = "⏪ -$seekSec sn" }; return true }
-            Key.DirectionRight -> { if (live) controls = true else { seekBy(seekSec * 1000L); hud = "⏩ +$seekSec sn" }; return true }
-            Key.DirectionUp -> { if (live) queue.getOrNull(idx - 1)?.let { loadItem(it) } else controls = true; return true }
-            Key.DirectionDown -> { if (live) queue.getOrNull(idx + 1)?.let { loadItem(it) } else controls = true; return true }
-            else -> return false
-        }
-    }
 
-    // ---------- Yardımcı arayüz parçaları ----------
-    val ctlStyle = pf.int("ctlStyle", 5)
-    val audioMgr = remember { ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
-    fun volume(dir: Int) {
-        audioMgr.adjustStreamVolume(AudioManager.STREAM_MUSIC, dir, 0)
-        val mx = audioMgr.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
-        hud = "🔊 ${audioMgr.getStreamVolume(AudioManager.STREAM_MUSIC) * 100 / mx}%"
-        touch++
-    }
-    val autoPanel = controls && !locked && live && full && queue.size > 1 && err == null && !inPip && pf.int("panelStyle", 1) == 1
-    val panelOn = panel || autoPanel
-    var openGroup by remember { mutableIntStateOf(-1) }
-    LaunchedEffect(controls) { if (!controls) openGroup = -1 }
-    val opts: @Composable () -> Unit = {
-        val items = buildList<Pair<String, () -> Unit>> {
-            if (!live) add("⏩ ${"%.2f".format(speed).trimEnd('0').trimEnd('.')}x" to { dialog = "speed" })
-            add("▭ ${AspectNames[aspect]}" to { aspect = (aspect + 1) % AspectNames.size })
-            add("🎧 Ses dili" to { dialog = "audio" })
-            add("💬 Altyazı" to { dialog = "sub" })
-            add("⚙ Kalite" to { dialog = "quality" })
-            add("🌙 Uyku${if (sleepMin > 0) " $sleepMin dk" else ""}" to { dialog = "sleep" })
-            if (Build.VERSION.SDK_INT >= 26) add("▣ PiP" to { enterPip() })
-            if (live && queue.size > 1) add("☰ Kanallar" to { panel = true })
-            add("⟳ Döndür" to { rotate() })
-            add((if (full) "⤢ Küçült" else "⛶ Tam ekran") to { if (full) exitFull() else enterFull() })
-            add("↗ Harici" to { external() })
-        }
-        @Composable
-        fun rowOf(list: List<Pair<String, () -> Unit>>) {
-            if (ctlStyle == 5) {
-                Row(
-                    Modifier.padding(horizontal = 8.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp))
-                        .background(Brush.horizontalGradient(listOf(Color(0xAA0E0F1A), Color(0xAA1A1030)))).border(1.dp, AkaiGradient, RoundedCornerShape(18.dp))
-                        .horizontalScroll(rememberScrollState()).padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    list.forEachIndexed { i, (label, act) ->
-                        if (i > 0) Text("/", Modifier.padding(horizontal = 2.dp), color = if (i % 2 == 0) Violet else Pink, fontSize = 26.sp, fontWeight = FontWeight.Black)
-                        CtlSeg(label) { touch++; act() }
-                    }
+        final Intent launchIntent = getIntent();
+        final String action = launchIntent.getAction();
+        final String type = launchIntent.getType();
+
+        if ("com.brouken.player.action.SHORTCUT_VIDEOS".equals(action)) {
+            openFile(Utils.getMoviesFolderUri());
+        } else if (Intent.ACTION_SEND.equals(action) && "text/plain".equals(type)) {
+            String text = launchIntent.getStringExtra(Intent.EXTRA_TEXT);
+            if (text != null) {
+                final Uri parsedUri = Uri.parse(text);
+                if (parsedUri.isAbsolute()) {
+                    mPrefs.updateMedia(this, parsedUri, null);
+                    focusPlay = true;
                 }
+            }
+        } else if (launchIntent.getData() != null) {
+            resetApiAccess();
+            final Uri uri = launchIntent.getData();
+            if (SubtitleUtils.isSubtitle(uri, type)) {
+                handleSubtitles(uri);
             } else {
-                Row(
-                    Modifier.then(if (ctlStyle == 2) Modifier.padding(horizontal = 8.dp).clip(RoundedCornerShape(22.dp)).background(Color(0x66000000)) else Modifier).horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(if (ctlStyle == 1) 10.dp else 8.dp), verticalAlignment = Alignment.CenterVertically
-                ) { list.forEach { (label, act) -> CtlChip(ctlStyle, label) { touch++; act() } } }
+                Bundle bundle = launchIntent.getExtras();
+                if (bundle != null) {
+                    apiAccess = bundle.containsKey(API_POSITION) || bundle.containsKey(API_RETURN_RESULT)
+                            || bundle.containsKey(API_SUBS) || bundle.containsKey(API_SUBS_ENABLE);
+                    if (apiAccess) {
+                        mPrefs.setPersistent(false);
+                    } else if (bundle.containsKey(API_TITLE)) {
+                        apiAccessPartial = true;
+                    }
+                    apiTitle = bundle.getString(API_TITLE);
+                }
+
+                mPrefs.updateMedia(this, uri, type);
+
+                if (bundle != null) {
+                    Uri defaultSub = null;
+                    Parcelable[] subsEnable = bundle.getParcelableArray(API_SUBS_ENABLE);
+                    if (subsEnable != null && subsEnable.length > 0) {
+                        defaultSub = (Uri) subsEnable[0];
+                    }
+
+                    Parcelable[] subs = bundle.getParcelableArray(API_SUBS);
+                    String[] subsName = bundle.getStringArray(API_SUBS_NAME);
+                    if (subs != null && subs.length > 0) {
+                        for (int i = 0; i < subs.length; i++) {
+                            Uri sub = (Uri) subs[i];
+                            String name = null;
+                            if (subsName != null && subsName.length > i) {
+                                name = subsName[i];
+                            }
+                            apiSubs.add(SubtitleUtils.buildSubtitle(this, sub, name, sub.equals(defaultSub)));
+                        }
+                    }
+                }
+
+                if (apiSubs.isEmpty()) {
+                    searchSubtitles();
+                }
+
+                if (bundle != null) {
+                    intentReturnResult = bundle.getBoolean(API_RETURN_RESULT);
+
+                    if (bundle.containsKey(API_POSITION)) {
+                        mPrefs.updatePosition((long) bundle.getInt(API_POSITION));
+                    }
+                }
+            }
+            focusPlay = true;
+        }
+
+        coordinatorLayout = findViewById(R.id.coordinatorLayout);
+        mAudioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+        playerView = findViewById(R.id.video_view);
+        exoPlayPause = findViewById(R.id.exo_play_pause);
+        loadingProgressBar = findViewById(R.id.loading);
+
+        playerView.setShowNextButton(false);
+        playerView.setShowPreviousButton(false);
+        playerView.setShowFastForwardButton(false);
+        playerView.setShowRewindButton(false);
+
+        playerView.setRepeatToggleModes(Player.REPEAT_MODE_ONE);
+
+        playerView.setControllerHideOnTouch(false);
+        playerView.setControllerAutoShow(true);
+
+        ((DoubleTapPlayerView)playerView).setDoubleTapEnabled(false);
+
+        timeBar = playerView.findViewById(R.id.exo_progress);
+        timeBar.addListener(new TimeBar.OnScrubListener() {
+            @Override
+            public void onScrubStart(TimeBar timeBar, long position) {
+                if (player == null) {
+                    return;
+                }
+                restorePlayState = player.isPlaying();
+                if (restorePlayState) {
+                    player.pause();
+                }
+                scrubbingNoticeable = false;
+                isScrubbing = true;
+                frameRendered = true;
+                playerView.setControllerShowTimeoutMs(-1);
+                scrubbingStart = player.getCurrentPosition();
+                player.setSeekParameters(SeekParameters.CLOSEST_SYNC);
+                reportScrubbing(position);
             }
 
+            @Override
+            public void onScrubMove(TimeBar timeBar, long position) {
+                reportScrubbing(position);
+            }
+
+            @Override
+            public void onScrubStop(TimeBar timeBar, long position, boolean canceled) {
+                playerView.setCustomErrorMessage(null);
+                isScrubbing = false;
+                if (restorePlayState) {
+                    restorePlayState = false;
+                    playerView.setControllerShowTimeoutMs(PlayerActivity.CONTROLLER_TIMEOUT);
+                    if (player != null) {
+                        player.setPlayWhenReady(true);
+                    }
+                }
+            }
+        });
+
+        buttonOpen = new ImageButton(this, null, 0, R.style.ExoStyledControls_Button_Bottom);
+        buttonOpen.setImageResource(R.drawable.ic_folder_open_24dp);
+        buttonOpen.setId(View.generateViewId());
+        buttonOpen.setContentDescription(getString(R.string.button_open));
+
+        buttonOpen.setOnClickListener(view -> openFile(mPrefs.mediaUri));
+
+        buttonOpen.setOnLongClickListener(view -> {
+            if (!isTvBox && mPrefs.askScope) {
+                askForScope(true, false);
+            } else {
+                loadSubtitleFile(mPrefs.mediaUri);
+            }
+            return true;
+        });
+
+        if (Utils.isPiPSupported(this)) {
+            // TODO: Android 12 improvements:
+            // https://developer.android.com/about/versions/12/features/pip-improvements
+            mPictureInPictureParamsBuilder = new PictureInPictureParams.Builder();
+            boolean success = updatePictureInPictureActions(R.drawable.ic_play_arrow_24dp, R.string.exo_controls_play_description, CONTROL_TYPE_PLAY, REQUEST_PLAY);
+
+            if (success) {
+                buttonPiP = new ImageButton(this, null, 0, R.style.ExoStyledControls_Button_Bottom);
+                buttonPiP.setContentDescription(getString(R.string.button_pip));
+                buttonPiP.setImageResource(R.drawable.ic_picture_in_picture_alt_24dp);
+
+                buttonPiP.setOnClickListener(view -> enterPiP());
+            }
         }
-        if (!pf.bool("ctlSimple", true)) rowOf(items) else {
-            // Sade görünüm: üstte birkaç ana düğme, gruplar dokununca açılıp kapanır
-            val sound = buildList<Pair<String, () -> Unit>> { add("🎧 Ses dili" to { dialog = "audio" }); add("💬 Altyazı" to { dialog = "sub" }) }
-            val picture = buildList<Pair<String, () -> Unit>> {
-                add("▭ ${AspectNames[aspect]}" to { aspect = (aspect + 1) % AspectNames.size })
-                if (!live) add("⏩ ${"%.2f".format(speed).trimEnd('0').trimEnd('.')}x" to { dialog = "speed" })
-                add("⚙ Kalite" to { dialog = "quality" }); add("⟳ Döndür" to { rotate() })
+
+        buttonAspectRatio = new ImageButton(this, null, 0, R.style.ExoStyledControls_Button_Bottom);
+        buttonAspectRatio.setId(Integer.MAX_VALUE - 100);
+        buttonAspectRatio.setContentDescription(getString(R.string.button_crop));
+        updatebuttonAspectRatioIcon();
+        buttonAspectRatio.setOnClickListener(view -> {
+            playerView.setScale(1.f);
+            if (playerView.getResizeMode() == AspectRatioFrameLayout.RESIZE_MODE_FIT) {
+                playerView.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_ZOOM);
+                Utils.showText(playerView, getString(R.string.video_resize_crop));
+            } else {
+                // Default mode
+                playerView.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_FIT);
+                Utils.showText(playerView, getString(R.string.video_resize_fit));
             }
-            val tools = buildList<Pair<String, () -> Unit>> {
-                add("🌙 Uyku${if (sleepMin > 0) " $sleepMin dk" else ""}" to { dialog = "sleep" })
-                if (Build.VERSION.SDK_INT >= 26) add("▣ PiP" to { enterPip() })
-                add("↗ Harici" to { external() })
+            updatebuttonAspectRatioIcon();
+            resetHideCallbacks();
+        });
+        if (isTvBox && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            buttonAspectRatio.setOnLongClickListener(v -> {
+                scaleStart();
+                updatebuttonAspectRatioIcon();
+                return true;
+            });
+        }
+        buttonRotation = new ImageButton(this, null, 0, R.style.ExoStyledControls_Button_Bottom);
+        buttonRotation.setContentDescription(getString(R.string.button_rotate));
+        updateButtonRotation();
+        buttonRotation.setOnClickListener(view -> {
+            mPrefs.orientation = Utils.getNextOrientation(mPrefs.orientation);
+            Utils.setOrientation(PlayerActivity.this, mPrefs.orientation);
+            updateButtonRotation();
+            Utils.showText(playerView, getString(mPrefs.orientation.description), 2500);
+            resetHideCallbacks();
+        });
+
+        final int titleViewPaddingHorizontal = Utils.dpToPx(14);
+        final int titleViewPaddingVertical = getResources().getDimensionPixelOffset(R.dimen.exo_styled_bottom_bar_time_padding);
+        FrameLayout centerView = playerView.findViewById(R.id.exo_controls_background);
+        titleView = new TextView(this);
+        titleView.setBackgroundResource(R.color.ui_controls_background);
+        titleView.setTextColor(Color.WHITE);
+        titleView.setLayoutParams(new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        titleView.setPadding(titleViewPaddingHorizontal, titleViewPaddingVertical, titleViewPaddingHorizontal, titleViewPaddingVertical);
+        titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        titleView.setVisibility(View.GONE);
+        titleView.setMaxLines(1);
+        titleView.setEllipsize(TextUtils.TruncateAt.END);
+        titleView.setTextDirection(View.TEXT_DIRECTION_LOCALE);
+        centerView.addView(titleView);
+
+        titleView.setOnLongClickListener(view -> {
+            // Prevent FileUriExposedException
+            if (mPrefs.mediaUri != null && ContentResolver.SCHEME_FILE.equals(mPrefs.mediaUri.getScheme())) {
+                return false;
             }
-            val groups = listOf("🎧 Dil" to sound, "🖼 Görüntü" to picture, "🧰 Araçlar" to tools)
-            val main = buildList<Pair<String, () -> Unit>> {
-                groups.forEachIndexed { i, (n, _) -> add((if (openGroup == i) "$n ▴" else "$n ▾") to { openGroup = if (openGroup == i) -1 else i }) }
-                if (live && queue.size > 1) add("☰ Kanallar" to { panel = true })
-                add((if (full) "⤢ Küçült" else "⛶ Tam ekran") to { if (full) exitFull() else enterFull() })
+
+            final Intent shareIntent = new Intent(Intent.ACTION_SEND);
+            shareIntent.putExtra(Intent.EXTRA_STREAM, mPrefs.mediaUri);
+            if (mPrefs.mediaType == null)
+                shareIntent.setType("video/*");
+            else
+                shareIntent.setType(mPrefs.mediaType);
+            shareIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            // Start without intent chooser to allow any target to be set as default
+            startActivity(shareIntent);
+
+            return true;
+        });
+
+        if (Build.VERSION.SDK_INT >= 35) {
+            getWindow().setNavigationBarContrastEnforced(false);
+        }
+
+        controlView = playerView.findViewById(R.id.exo_controller);
+        controlView.setOnApplyWindowInsetsListener((view, windowInsets) -> {
+            if (windowInsets != null) {
+                if (Build.VERSION.SDK_INT >= 31) {
+                    boolean visibleBars = windowInsets.isVisible(WindowInsets.Type.statusBars());
+                    if (visibleBars && !controllerVisible) {
+                        playerView.postDelayed(barsHider, 2500);
+                    } else {
+                        playerView.removeCallbacks(barsHider);
+                    }
+                }
+
+                int insetLeft = windowInsets.getSystemWindowInsetLeft();
+                int insetRight = windowInsets.getSystemWindowInsetRight();
+
+                int paddingLeft = 0;
+                int marginLeft = insetLeft;
+
+                int paddingRight = 0;
+                int marginRight = insetRight;
+
+                if (Build.VERSION.SDK_INT >= 28 && windowInsets.getDisplayCutout() != null) {
+                    if (windowInsets.getDisplayCutout().getSafeInsetLeft() == insetLeft) {
+                        paddingLeft = insetLeft;
+                        marginLeft = 0;
+                    }
+                    if (windowInsets.getDisplayCutout().getSafeInsetRight() == insetRight) {
+                        paddingRight = insetRight;
+                        marginRight = 0;
+                    }
+                }
+
+                int bottomBarPaddingBottom = 0;
+                int progressBarMarginBottom = 0;
+
+                if (Build.VERSION.SDK_INT >= 35) {
+                    final int left = windowInsets.getInsets(WindowInsets.Type.navigationBars()).left;
+                    final int right = windowInsets.getInsets(WindowInsets.Type.navigationBars()).right;
+
+                    final View exoTop = findViewById(R.id.exo_top);
+                    exoTop.getLayoutParams().height = windowInsets.getSystemWindowInsetTop();
+                    Utils.setViewMargins(exoTop, left, 0, right, 0);
+
+                    final FrameLayout exoBottomBar = findViewById(R.id.exo_bottom_bar);
+                    ViewGroup.LayoutParams params = exoBottomBar.getLayoutParams();
+                    params.height = getResources().getDimensionPixelSize(R.dimen.exo_styled_bottom_bar_height) + windowInsets.getSystemWindowInsetBottom();
+                    exoBottomBar.setLayoutParams(params);
+
+                    findViewById(R.id.exo_left).getLayoutParams().width = left;
+                    findViewById(R.id.exo_right).getLayoutParams().width = right;
+
+                    bottomBarPaddingBottom = windowInsets.getSystemWindowInsetBottom();
+                    progressBarMarginBottom = windowInsets.getSystemWindowInsetBottom();
+                } else {
+                    view.setPadding(0, windowInsets.getSystemWindowInsetTop(),0, windowInsets.getSystemWindowInsetBottom());
+                }
+
+                Utils.setViewParams(titleView, paddingLeft + titleViewPaddingHorizontal, titleViewPaddingVertical, paddingRight + titleViewPaddingHorizontal, titleViewPaddingVertical,
+                        marginLeft, windowInsets.getSystemWindowInsetTop(), marginRight, 0);
+
+                Utils.setViewParams(findViewById(R.id.exo_bottom_bar), paddingLeft, 0, paddingRight, bottomBarPaddingBottom,
+                        marginLeft, 0, marginRight, 0);
+
+                Utils.setViewParams(findViewById(R.id.exo_progress), windowInsets.getSystemWindowInsetLeft(), 0, windowInsets.getSystemWindowInsetRight(), 0,
+                        0, 0, 0, getResources().getDimensionPixelSize(R.dimen.exo_styled_progress_margin_bottom) + progressBarMarginBottom);
+
+                Utils.setViewMargins(findViewById(R.id.exo_error_message), 0, windowInsets.getSystemWindowInsetTop() / 2, 0, getResources().getDimensionPixelSize(R.dimen.exo_error_message_margin_bottom) + windowInsets.getSystemWindowInsetBottom() / 2);
+
+                windowInsets.consumeSystemWindowInsets();
             }
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                rowOf(main)
-                if (openGroup in groups.indices) rowOf(groups[openGroup].second)
+            return windowInsets;
+        });
+        timeBar.setAdMarkerColor(Color.argb(0x00, 0xFF, 0xFF, 0xFF));
+        timeBar.setPlayedAdMarkerColor(Color.argb(0x98, 0xFF, 0xFF, 0xFF));
+
+        try {
+            CustomDefaultTrackNameProvider customDefaultTrackNameProvider = new CustomDefaultTrackNameProvider(getResources());
+            final Field field = PlayerControlView.class.getDeclaredField("trackNameProvider");
+            field.setAccessible(true);
+            field.set(controlView, customDefaultTrackNameProvider);
+        } catch (NoSuchFieldException | IllegalAccessException e) {
+            e.printStackTrace();
+        }
+
+        try {
+            final Field windowField = PlayerControlView.class.getDeclaredField("settingsWindow");
+            final Field listenerField = PlayerControlView.class.getDeclaredField("componentListener");
+            windowField.setAccessible(true);
+            listenerField.setAccessible(true);
+            final View bottomBar = controlView.findViewById(R.id.exo_bottom_bar);
+            final int margin = getResources().getDimensionPixelSize(R.dimen.exo_settings_offset);
+            final PopupWindow settingsWindow = new PopupWindow(((PopupWindow) windowField.get(controlView)).getContentView(),
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, true) {
+                @Override
+                public void showAsDropDown(View anchor, int xoff, int yoff) {
+                    limitHeight();
+                    super.showAsDropDown(bottomBar, bottomBar.getWidth() - getWidth() - margin, -bottomBar.getHeight() - getHeight() - margin / 2);
+                }
+
+                @Override
+                public void update(View anchor, int xoff, int yoff, int width, int height) {
+                    limitHeight();
+                    super.update(bottomBar, bottomBar.getWidth() - getWidth() - margin, -bottomBar.getHeight() - getHeight() - margin / 2, width, height);
+                }
+
+                private void limitHeight() {
+                    setHeight(Math.max(0, Math.min(getHeight(), bottomBar.getTop() - titleView.getBottom() - margin)));
+                }
+            };
+            settingsWindow.setOnDismissListener((PopupWindow.OnDismissListener) listenerField.get(controlView));
+            windowField.set(controlView, settingsWindow);
+        } catch (NoSuchFieldException | IllegalAccessException e) {
+            e.printStackTrace();
+        }
+
+        try {
+            final Field adapterField = PlayerControlView.class.getDeclaredField("playbackSpeedAdapter");
+            adapterField.setAccessible(true);
+            final Object adapter = adapterField.get(controlView);
+            final Field speedsField = adapter.getClass().getDeclaredField("playbackSpeeds");
+            final Field textsField = adapter.getClass().getDeclaredField("playbackSpeedTexts");
+            speedsField.setAccessible(true);
+            textsField.setAccessible(true);
+            if (Arrays.equals((float[]) speedsField.get(adapter), new float[] {0.25f, 0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f})) {
+                final String[] t = (String[]) textsField.get(adapter);
+                // Localized 1.25× with its digit 2 changed to 7, in the digits of any script
+                final String text = t[4].chars().map(c -> Character.digit(c, 10) == 2 ? c + 5 : c)
+                        .collect(StringBuilder::new, StringBuilder::appendCodePoint, StringBuilder::append).toString();
+                speedsField.set(adapter, new float[] {0.25f, 0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f});
+                textsField.set(adapter, new String[] {t[0], t[1], t[2], t[3], t[4], t[5], text, t[6]});
+            }
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            e.printStackTrace();
+        }
+
+        final View minimalControls = controlView.findViewById(R.id.exo_minimal_controls);
+        controlView.addOnLayoutChangeListener((v, l, t, r, b, oldL, oldT, oldR, oldB) -> v.post(() -> {
+            if (titleView.getVisibility() != View.GONE) {
+                titleView.setVisibility(minimalControls.getVisibility() == View.VISIBLE ? View.INVISIBLE : View.VISIBLE);
+            }
+        }));
+
+        findViewById(R.id.delete).setOnClickListener(view -> askDeleteMedia());
+
+        findViewById(R.id.next).setOnClickListener(view -> {
+            if (!isTvBox && mPrefs.askScope) {
+                askForScope(false, true);
+            } else {
+                skipToNext();
+            }
+        });
+
+        exoPlayPause.setOnClickListener(view -> dispatchPlayPause());
+
+        // Prevent double tap actions in controller
+        findViewById(R.id.exo_bottom_bar).setOnTouchListener((v, event) -> true);
+        //titleView.setOnTouchListener((v, event) -> true);
+
+        playerListener = new PlayerListener();
+
+        mBrightnessControl = new BrightnessControl(this);
+        if (mPrefs.brightness >= 0) {
+            mBrightnessControl.currentBrightnessLevel = mPrefs.brightness;
+            mBrightnessControl.setScreenBrightness(mBrightnessControl.levelToBrightness(mBrightnessControl.currentBrightnessLevel));
+        }
+        playerView.setBrightnessControl(mBrightnessControl);
+
+        final LinearLayout exoBasicControls = playerView.findViewById(R.id.exo_basic_controls);
+        final ImageButton exoSubtitle = exoBasicControls.findViewById(R.id.exo_subtitle);
+        exoBasicControls.removeView(exoSubtitle);
+
+        exoSettings = exoBasicControls.findViewById(R.id.exo_settings);
+        exoBasicControls.removeView(exoSettings);
+        final ImageButton exoRepeat = exoBasicControls.findViewById(R.id.exo_repeat_toggle);
+        exoBasicControls.removeView(exoRepeat);
+        //exoBasicControls.setVisibility(View.GONE);
+
+        exoSettings.setOnLongClickListener(view -> {
+            //askForScope(false, false);
+            Intent intent = new Intent(this, SettingsActivity.class);
+            startActivityForResult(intent, REQUEST_SETTINGS);
+            return true;
+        });
+
+        exoSubtitle.setOnLongClickListener(v -> {
+            enableRotation();
+            safelyStartActivityForResult(new Intent(Settings.ACTION_CAPTIONING_SETTINGS), REQUEST_SYSTEM_CAPTIONS);
+            return true;
+        });
+
+        updateButtons(false);
+
+        final HorizontalScrollView horizontalScrollView = (HorizontalScrollView) getLayoutInflater().inflate(R.layout.controls, null);
+        final LinearLayout controls = horizontalScrollView.findViewById(R.id.controls);
+
+        controls.addView(buttonOpen);
+        controls.addView(exoSubtitle);
+        controls.addView(buttonAspectRatio);
+        if (Utils.isPiPSupported(this) && buttonPiP != null) {
+            controls.addView(buttonPiP);
+        }
+        if (mPrefs.repeatToggle) {
+            controls.addView(exoRepeat);
+        }
+        if (!isTvBox) {
+            controls.addView(buttonRotation);
+        }
+        controls.addView(exoSettings);
+
+        exoBasicControls.addView(horizontalScrollView);
+
+        if (Build.VERSION.SDK_INT > 23) {
+            horizontalScrollView.setOnScrollChangeListener((view, i, i1, i2, i3) -> resetHideCallbacks());
+        }
+
+        playerView.setControllerVisibilityListener(new PlayerView.ControllerVisibilityListener() {
+            @Override
+            public void onVisibilityChanged(int visibility) {
+                controllerVisible = visibility == View.VISIBLE;
+                controllerVisibleFully = playerView.isControllerFullyVisible();
+
+                if (PlayerActivity.restoreControllerTimeout) {
+                    restoreControllerTimeout = false;
+                    if (player == null || !player.isPlaying()) {
+                        playerView.setControllerShowTimeoutMs(-1);
+                    } else {
+                        playerView.setControllerShowTimeoutMs(PlayerActivity.CONTROLLER_TIMEOUT);
+                    }
+                }
+
+                // https://developer.android.com/training/system-ui/immersive
+                Utils.toggleSystemUi(PlayerActivity.this, playerView, visibility == View.VISIBLE);
+                if (visibility == View.VISIBLE) {
+                    // Because when using dpad controls, focus resets to first item in bottom controls bar
+                    findViewById(R.id.exo_play_pause).requestFocus();
+                }
+
+                if (controllerVisible && playerView.isControllerFullyVisible()) {
+                    if (mPrefs.firstRun) {
+                        TapTargetView.showFor(PlayerActivity.this,
+                                TapTarget.forView(buttonOpen, getString(R.string.onboarding_open_title), getString(R.string.onboarding_open_description))
+                                        .outerCircleColor(R.color.green)
+                                        .targetCircleColor(R.color.white)
+                                        .titleTextSize(22)
+                                        .titleTextColor(R.color.white)
+                                        .descriptionTextSize(14)
+                                        .cancelable(true),
+                                new TapTargetView.Listener() {
+                                    @Override
+                                    public void onTargetClick(TapTargetView view) {
+                                        super.onTargetClick(view);
+                                        buttonOpen.performClick();
+                                    }
+                                });
+                        // TODO: Explain gestures?
+                        //  "Use vertical and horizontal gestures to change brightness, volume and seek in video"
+                        mPrefs.markFirstRun();
+                    }
+                    if (errorToShow != null) {
+                        showError(errorToShow);
+                        errorToShow = null;
+                    }
+                }
+            }
+        });
+
+        youTubeOverlay = findViewById(R.id.youtube_overlay);
+        youTubeOverlay.performListener(new YouTubeOverlay.PerformListener() {
+            @Override
+            public void onAnimationStart() {
+                youTubeOverlay.setAlpha(1.0f);
+                youTubeOverlay.setVisibility(View.VISIBLE);
+            }
+
+            @Override
+            public void onAnimationEnd() {
+                youTubeOverlay.animate()
+                        .alpha(0.0f)
+                        .setDuration(300)
+                        .setListener(new AnimatorListenerAdapter() {
+                            @Override
+                            public void onAnimationEnd(Animator animation) {
+                                youTubeOverlay.setVisibility(View.GONE);
+                                youTubeOverlay.setAlpha(1.0f);
+                            }
+                        });
+            }
+        });
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            if (useMediaStore()) {
+                Utils.scanMediaStorage(this);
             }
         }
     }
 
-    val videoBox: @Composable (Modifier, Boolean) -> Unit = { mod, compact ->
-        Box(mod.background(Color.Black)) {
-            val ratio = when (aspect) { 3 -> 16f / 9f; 4 -> 4f / 3f; else -> 0f }
-            val rm = when (aspect) {
-                1, 3, 4 -> AspectRatioFrameLayout.RESIZE_MODE_FILL
-                2 -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-                else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
-            }
-            val subSize = pf.int("subSize", 100)
-            val subColor = if (pf.int("subColor", 0) == 1) android.graphics.Color.YELLOW else android.graphics.Color.WHITE
-            val subBg = if (pf.bool("subBg", true)) android.graphics.Color.argb(170, 0, 0, 0) else android.graphics.Color.TRANSPARENT
-            AndroidView(
-                modifier = if (ratio > 0f) Modifier.align(Alignment.Center).aspectRatio(ratio) else Modifier.fillMaxSize(),
-                factory = { c -> PlayerView(c).apply { useController = false; setShowBuffering(PlayerView.SHOW_BUFFERING_NEVER) } },
-                update = {
-                    it.player = active
-                    it.resizeMode = rm
-                    it.subtitleView?.apply {
-                        setFractionalTextSize(SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * subSize / 100f)
-                        setStyle(CaptionStyleCompat(subColor, subBg, android.graphics.Color.TRANSPARENT, CaptionStyleCompat.EDGE_TYPE_OUTLINE, android.graphics.Color.BLACK, null))
-                    }
-                }
-            )
+    @Override
+    public void onStart() {
+        super.onStart();
+        alive = true;
+        if (!(isTvBox && Build.VERSION.SDK_INT >= 31)) {
+            updateSubtitleStyle(this);
+        }
+        if (Build.VERSION.SDK_INT >= 31) {
+            playerView.removeCallbacks(barsHider);
+            Utils.toggleSystemUi(this, playerView, true);
+        }
+        initializePlayer();
+        updateButtonRotation();
+    }
 
-            // Dokunma ve hareket katmanı
-            Box(
-                Modifier.fillMaxSize()
-                    .pointerInput(locked, live, seekSec) {
-                        detectTapGestures(
-                            onTap = { controls = !controls; touch++ },
-                            onDoubleTap = { o ->
-                                if (!locked) {
-                                    if (live) { if (active.isPlaying) active.pause() else active.play() }
-                                    else if (pf.bool("dblTap", true)) {
-                                        if (o.x < size.width / 2) { seekBy(-seekSec * 1000L); hud = "⏪ -$seekSec sn" }
-                                        else { seekBy(seekSec * 1000L); hud = "⏩ +$seekSec sn" }
-                                    }
-                                }
-                            }
-                        )
-                    }
-                    .pointerInput(locked) {
-                        if (!locked && pf.bool("gestures", true)) {
-                            val am = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-                            val maxV = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
-                            var left = false
-                            var volF = 0f
-                            detectVerticalDragGestures(
-                                onDragStart = { o -> left = o.x < size.width / 2; volF = am.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() },
-                                onVerticalDrag = { change, d ->
-                                    change.consume()
-                                    val delta = -d / size.height * 1.4f
-                                    if (left) {
-                                        val w = act?.window
-                                        if (w != null) {
-                                            val lp = w.attributes
-                                            val base = if (lp.screenBrightness < 0f) 0.5f else lp.screenBrightness
-                                            val nv = (base + delta).coerceIn(0.02f, 1f)
-                                            lp.screenBrightness = nv; w.attributes = lp
-                                            hud = "🔆 ${(nv * 100).toInt()}%"
-                                        }
-                                    } else {
-                                        volF = (volF + delta * maxV).coerceIn(0f, maxV.toFloat())
-                                        am.setStreamVolume(AudioManager.STREAM_MUSIC, volF.toInt(), 0)
-                                        hud = "🔊 ${(volF / maxV * 100).toInt()}%"
-                                    }
-                                }
-                            )
-                        }
-                    }
-            )
+    @Override
+    public void onResume() {
+        super.onResume();
+        restorePlayStateAllowed = true;
+        if (isTvBox && Build.VERSION.SDK_INT >= 31) {
+            updateSubtitleStyle(this);
+        }
+    }
 
-            // Kontroller
-            if (controls && !locked && !inPip && err == null && !compact) {
-                var infoOpen by remember { mutableStateOf(false) }
-                LaunchedEffect(controls) { if (!controls) infoOpen = false }
-                val nowS = System.currentTimeMillis() / 1000
-                val epgNow = epg.firstOrNull { nowS in it.start until it.stop }
-                val epgNext = epg.firstOrNull { it.start > nowS }
-                val mirror = {
-                    try { ctx.startActivity(Intent(android.provider.Settings.ACTION_CAST_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                    catch (e: Exception) {
-                        try { ctx.startActivity(Intent("android.settings.WIFI_DISPLAY_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                        catch (e2: Exception) { android.widget.Toast.makeText(ctx, "Bu cihazda ekran yansıtma ayarı açılamadı", android.widget.Toast.LENGTH_LONG).show() }
+    @Override
+    protected void onPause() {
+        super.onPause();
+        savePlayer();
+    }
+
+    @Override
+    public void onStop() {
+        super.onStop();
+        alive = false;
+        if (Build.VERSION.SDK_INT >= 31) {
+            playerView.removeCallbacks(barsHider);
+        }
+        playerView.setCustomErrorMessage(null);
+        releasePlayer(false);
+    }
+
+    @SuppressLint("GestureBackNavigation")
+    @Override
+    public void onBackPressed() {
+        restorePlayStateAllowed = false;
+        super.onBackPressed();
+    }
+
+    @Override
+    public void finish() {
+        if (intentReturnResult) {
+            Intent intent = new Intent("com.mxtech.intent.result.VIEW");
+            intent.putExtra(API_END_BY, playbackFinished ? "playback_completion" : "user");
+            if (!playbackFinished) {
+                if (player != null) {
+                    long duration = player.getDuration();
+                    if (duration != C.TIME_UNSET) {
+                        intent.putExtra(API_DURATION, (int) player.getDuration());
                     }
-                }
-                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xAA000000), Color(0x22000000), Color(0xAA000000))))) {
-                    Row(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.Top) {
-                        Column(Modifier.weight(1f).padding(end = 10.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                if (cur.image.isNotBlank()) { coil.compose.AsyncImage(cur.image, null, Modifier.size(46.dp), contentScale = androidx.compose.ui.layout.ContentScale.Fit); Spacer(Modifier.width(10.dp)) }
-                                Text(cur.title, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
-                            if (live && pf.bool("showEpg", true)) {
-                                epgNow?.let { Text("Şimdi: ${it.title}", Modifier.padding(top = 4.dp), color = Color.White, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                                epgNext?.let { Text("Sonra: ${it.title}", color = Color.White.copy(alpha = 0.65f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                            }
+                    if (player.isCurrentMediaItemSeekable()) {
+                        if (mPrefs.persistentMode) {
+                            intent.putExtra(API_POSITION, (int) mPrefs.nonPersitentPosition);
+                        } else {
+                            intent.putExtra(API_POSITION, (int) player.getCurrentPosition());
                         }
-                        Column(horizontalAlignment = Alignment.End, modifier = Modifier.weight(1.6f, fill = false)) {
-                            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                NeonBtn("🖼 Görüntü" + if (openGroup == 0) " ▴" else " ▾", openGroup == 0) { touch++; infoOpen = false; openGroup = if (openGroup == 0) -1 else 0 }
-                                NeonBtn("ℹ Bilgi", infoOpen) { touch++; openGroup = -1; infoOpen = !infoOpen }
-                                NeonBtn("⚙ Ayarlar" + if (openGroup == 1) " ▴" else " ▾", openGroup == 1) { touch++; infoOpen = false; openGroup = if (openGroup == 1) -1 else 1 }
-                                NeonBtn("🔒") { locked = true; controls = false }
-                                NeonBtn("↩ Çıkış") { onClose() }
-                            }
-                            if (openGroup == 0 || openGroup == 1) {
-                                val sub = if (openGroup == 0) buildList<Pair<String, () -> Unit>> {
-                                    add("▭ ${AspectNames[aspect]}" to { aspect = (aspect + 1) % AspectNames.size })
-                                    if (!live) add("⏩ ${"%.2f".format(speed).trimEnd('0').trimEnd('.')}x" to { dialog = "speed" })
-                                    add("⚙ Kalite" to { dialog = "quality" }); add("⟳ Döndür" to { rotate() })
-                                    add("🖥 Yansıt" to { mirror() })
-                                    add("⤢ Küçült" to { exitFull() })
-                                } else buildList<Pair<String, () -> Unit>> {
-                                    add("🎧 Ses dili" to { dialog = "audio" }); add("💬 Altyazı" to { dialog = "sub" })
-                                    add("🌙 Uyku${if (sleepMin > 0) " $sleepMin dk" else ""}" to { dialog = "sleep" })
-                                    if (Build.VERSION.SDK_INT >= 26) add("▣ PiP" to { enterPip() })
-                                    add("↗ Harici" to { external() })
-                                }
-                                Row(Modifier.padding(top = 8.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    sub.forEach { (l, a) -> NeonBtn(l) { touch++; a() } }
-                                    if (openGroup == 0) AndroidView(factory = { c -> MediaRouteButton(c).also { b -> try { CastButtonFactory.setUpMediaRouteButton(c, b) } catch (e: Throwable) { } } }, modifier = Modifier.size(42.dp))
-                                }
-                            }
-                            if (infoOpen) {
-                                val vs = active.videoSize
-                                Column(Modifier.padding(top = 8.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xCC0E0F1A)).border(1.dp, AkaiGradient, RoundedCornerShape(14.dp)).padding(12.dp)) {
-                                    Text(cur.title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                                    if (vs.width > 0) Text("Çözünürlük: ${vs.width}×${vs.height}", color = Color.White.copy(alpha = 0.8f), fontSize = 13.sp)
-                                    Text("Kaynak: ${if (live) "Canlı yayın" else "Video"}", color = Color.White.copy(alpha = 0.8f), fontSize = 13.sp)
-                                    epgNow?.let { Text("Şimdi: ${it.title}", color = Color.White.copy(alpha = 0.8f), fontSize = 13.sp) }
-                                    epgNext?.let { Text("Sonra: ${it.title}", color = Color.White.copy(alpha = 0.8f), fontSize = 13.sp) }
-                                }
-                            }
-                        }
-                    }
-                    Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = if (autoPanel) 184.dp else 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (live) Spacer(Modifier.weight(1f)) else {
-                            var drag by remember { mutableStateOf<Float?>(null) }
-                            Text(fmtTime(pos), color = Color.White, fontSize = 13.sp)
-                            Slider(
-                                value = drag ?: (if (dur > 0) (pos.toFloat() / dur).coerceIn(0f, 1f) else 0f),
-                                onValueChange = { drag = it; touch++ },
-                                onValueChangeFinished = { drag?.let { f -> active.seekTo((f * dur).toLong()) }; drag = null },
-                                modifier = Modifier.weight(1f).padding(horizontal = 6.dp)
-                            )
-                            Text(fmtTime(dur), color = Color.White, fontSize = 13.sp)
-                        }
-                        if (live) NeonBtn("● Canlı", tint = Color(0xFFFF4D4D)) { touch++ }
-                        if (queue.size > 1) NeonBtn("⏮") { queue.getOrNull(idx - 1)?.let { loadItem(it) } }
-                        if (!live) NeonBtn("⏪") { seekBy(-seekSec * 1000L); touch++ }
-                        Box(Modifier.focusRequester(playFr)) { NeonBtn(if (playing) "⏸ Duraklat" else "▶ Oynat") { if (active.isPlaying) active.pause() else active.play(); touch++ } }
-                        if (!live) NeonBtn("⏩") { seekBy(seekSec * 1000L); touch++ }
-                        if (queue.size > 1) NeonBtn("⏭") { queue.getOrNull(idx + 1)?.let { loadItem(it) } }
                     }
                 }
             }
-            if (controls && !locked && !inPip && err == null && compact) {
-                Box(Modifier.fillMaxSize().background(Color(0x66000000))) {
-                    Row(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("←", Modifier.clip(CircleShape).tvFocus(28.dp).clickable { onClose() }.padding(horizontal = 14.dp, vertical = 6.dp), color = Color.White, fontSize = 22.sp)
-                        Text(cur.title, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, color = Color.White, fontWeight = FontWeight.Bold)
-                        AndroidView(factory = { c ->
-                            MediaRouteButton(c).also { b -> try { CastButtonFactory.setUpMediaRouteButton(c, b) } catch (e: Throwable) { } }
-                        }, modifier = Modifier.size(44.dp))
-                        // Telefon ekranını yansıtma (Miracast / sistem "Ekranı yansıt" ayarı)
-                        Text("🖥", Modifier.clip(CircleShape).tvFocus(28.dp).clickable {
-                            try { ctx.startActivity(Intent(android.provider.Settings.ACTION_CAST_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                            catch (e: Exception) {
-                                try { ctx.startActivity(Intent("android.settings.WIFI_DISPLAY_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                                catch (e2: Exception) { android.widget.Toast.makeText(ctx, "Bu cihazda ekran yansıtma ayarı açılamadı", android.widget.Toast.LENGTH_LONG).show() }
-                            }
-                        }.padding(10.dp), fontSize = 18.sp)
-                        Text("🔒", Modifier.clip(CircleShape).tvFocus(28.dp).clickable { locked = true; controls = false }.padding(10.dp), fontSize = 18.sp)
+            setResult(Activity.RESULT_OK, intent);
+        }
+
+        super.finish();
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+
+        if (intent != null) {
+            final String action = intent.getAction();
+            final String type = intent.getType();
+            final Uri uri = intent.getData();
+
+            if (Intent.ACTION_VIEW.equals(action) && uri != null) {
+                if (SubtitleUtils.isSubtitle(uri, type)) {
+                    handleSubtitles(uri);
+                } else {
+                    mPrefs.updateMedia(this, uri, type);
+                    searchSubtitles();
+                }
+                focusPlay = true;
+                initializePlayer();
+            } else if (Intent.ACTION_SEND.equals(action) && "text/plain".equals(type)) {
+                String text = intent.getStringExtra(Intent.EXTRA_TEXT);
+                if (text != null) {
+                    final Uri parsedUri = Uri.parse(text);
+                    if (parsedUri.isAbsolute()) {
+                        mPrefs.updateMedia(this, parsedUri, null);
+                        focusPlay = true;
+                        initializePlayer();
                     }
-                    Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        if (queue.size > 1) Text("⏮", Modifier.clip(CircleShape).tvFocus(28.dp).clickable { queue.getOrNull(idx - 1)?.let { loadItem(it) } }.padding(10.dp), fontSize = 26.sp, color = if (idx > 0) Color.White else Color.Gray)
-                        if (!live) Text("⏪", Modifier.clip(CircleShape).tvFocus(28.dp).clickable { seekBy(-seekSec * 1000L); touch++ }.padding(10.dp), fontSize = 26.sp)
-                        Box(Modifier.size(68.dp).clip(CircleShape).background(Color(0x55000000)).focusRequester(playFr).tvFocus(34.dp).clickable { if (active.isPlaying) active.pause() else active.play(); touch++ }, contentAlignment = Alignment.Center) {
-                            if (buffering) CircularProgressIndicator(color = Violet, modifier = Modifier.size(36.dp))
-                            else Text(if (playing) "⏸" else "▶", fontSize = 30.sp, color = Color.White)
+                }
+            }
+        }
+    }
+
+    @SuppressLint("GestureBackNavigation")
+    @Override
+    public boolean onKeyDown(int keyCode, KeyEvent event) {
+        switch (keyCode) {
+            case KeyEvent.KEYCODE_MEDIA_PLAY:
+            case KeyEvent.KEYCODE_MEDIA_PAUSE:
+            case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE:
+            case KeyEvent.KEYCODE_BUTTON_SELECT:
+                if (player == null)
+                    break;
+                if (keyCode == KeyEvent.KEYCODE_MEDIA_PAUSE) {
+                    player.pause();
+                } else if (keyCode == KeyEvent.KEYCODE_MEDIA_PLAY) {
+                    player.play();
+                } else if (player.isPlaying()) {
+                    player.pause();
+                } else {
+                    player.play();
+                }
+                return true;
+            case KeyEvent.KEYCODE_VOLUME_UP:
+            case KeyEvent.KEYCODE_VOLUME_DOWN:
+                Utils.adjustVolume(this, mAudioManager, playerView, keyCode == KeyEvent.KEYCODE_VOLUME_UP, event.getRepeatCount() == 0, true);
+                return true;
+            case KeyEvent.KEYCODE_BUTTON_START:
+            case KeyEvent.KEYCODE_BUTTON_A:
+            case KeyEvent.KEYCODE_ENTER:
+            case KeyEvent.KEYCODE_DPAD_CENTER:
+            case KeyEvent.KEYCODE_NUMPAD_ENTER:
+            case KeyEvent.KEYCODE_SPACE:
+                if (player == null)
+                    break;
+                if (!controllerVisibleFully) {
+                    if (player.isPlaying()) {
+                        player.pause();
+                    } else {
+                        player.play();
+                    }
+                    return true;
+                }
+                break;
+            case KeyEvent.KEYCODE_DPAD_LEFT:
+            case KeyEvent.KEYCODE_BUTTON_L2:
+            case KeyEvent.KEYCODE_MEDIA_REWIND:
+                if (!controllerVisibleFully || keyCode == KeyEvent.KEYCODE_MEDIA_REWIND) {
+                    if (player == null)
+                        break;
+                    playerView.removeCallbacks(playerView.textClearRunnable);
+                    long pos = player.getCurrentPosition();
+                    if (playerView.keySeekStart == -1) {
+                        playerView.keySeekStart = pos;
+                    }
+                    long seekTo = pos - 10_000;
+                    if (seekTo < 0)
+                        seekTo = 0;
+                    player.setSeekParameters(SeekParameters.PREVIOUS_SYNC);
+                    player.seekTo(seekTo);
+                    final String message = Utils.formatMilisSign(seekTo - playerView.keySeekStart) + "\n" + Utils.formatMilis(seekTo);
+                    playerView.setCustomErrorMessage(message);
+                    return true;
+                }
+                break;
+            case KeyEvent.KEYCODE_DPAD_RIGHT:
+            case KeyEvent.KEYCODE_BUTTON_R2:
+            case KeyEvent.KEYCODE_MEDIA_FAST_FORWARD:
+                if (!controllerVisibleFully || keyCode == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD) {
+                    if (player == null)
+                        break;
+                    playerView.removeCallbacks(playerView.textClearRunnable);
+                    long pos = player.getCurrentPosition();
+                    if (playerView.keySeekStart == -1) {
+                        playerView.keySeekStart = pos;
+                    }
+                    long seekTo = pos + 10_000;
+                    long seekMax = player.getDuration();
+                    if (seekMax != C.TIME_UNSET && seekTo > seekMax)
+                        seekTo = seekMax;
+                    PlayerActivity.player.setSeekParameters(SeekParameters.NEXT_SYNC);
+                    player.seekTo(seekTo);
+                    final String message = Utils.formatMilisSign(seekTo - playerView.keySeekStart) + "\n" + Utils.formatMilis(seekTo);
+                    playerView.setCustomErrorMessage(message);
+                    return true;
+                }
+                break;
+            case KeyEvent.KEYCODE_BACK:
+                if (isTvBox) {
+                    if (controllerVisible && player != null && player.isPlaying()) {
+                        playerView.hideController();
+                        return true;
+                    } else {
+                        onBackPressed();
+                    }
+                }
+                break;
+            case KeyEvent.KEYCODE_UNKNOWN:
+                return super.onKeyDown(keyCode, event);
+            default:
+                if (!controllerVisibleFully) {
+                    playerView.showController();
+                    return true;
+                }
+                break;
+        }
+        return super.onKeyDown(keyCode, event);
+    }
+
+    @Override
+    public boolean onKeyUp(int keyCode, KeyEvent event) {
+        switch (keyCode) {
+            case KeyEvent.KEYCODE_VOLUME_UP:
+            case KeyEvent.KEYCODE_VOLUME_DOWN:
+                playerView.postDelayed(playerView.textClearRunnable, CustomPlayerView.MESSAGE_TIMEOUT_KEY);
+                return true;
+            case KeyEvent.KEYCODE_DPAD_LEFT:
+            case KeyEvent.KEYCODE_BUTTON_L2:
+            case KeyEvent.KEYCODE_MEDIA_REWIND:
+            case KeyEvent.KEYCODE_DPAD_RIGHT:
+            case KeyEvent.KEYCODE_BUTTON_R2:
+            case KeyEvent.KEYCODE_MEDIA_FAST_FORWARD:
+                if (!isScrubbing) {
+                    playerView.postDelayed(playerView.textClearRunnable, 1000);
+                }
+                break;
+        }
+        return super.onKeyUp(keyCode, event);
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (isScaling) {
+            final int keyCode = event.getKeyCode();
+            if (event.getAction() == KeyEvent.ACTION_DOWN) {
+                switch (keyCode) {
+                    case KeyEvent.KEYCODE_DPAD_UP:
+                        scale(true);
+                        break;
+                    case KeyEvent.KEYCODE_DPAD_DOWN:
+                        scale(false);
+                        break;
+                }
+            } else if (event.getAction() == KeyEvent.ACTION_UP) {
+                switch (keyCode) {
+                    case KeyEvent.KEYCODE_DPAD_UP:
+                    case KeyEvent.KEYCODE_DPAD_DOWN:
+                        break;
+                    default:
+                        if (isScaleStarting) {
+                            isScaleStarting = false;
+                        } else {
+                            scaleEnd();
                         }
-                        if (!live) Text("⏩", Modifier.clip(CircleShape).tvFocus(28.dp).clickable { seekBy(seekSec * 1000L); touch++ }.padding(10.dp), fontSize = 26.sp)
-                        if (queue.size > 1) Text("⏭", Modifier.clip(CircleShape).tvFocus(28.dp).clickable { queue.getOrNull(idx + 1)?.let { loadItem(it) } }.padding(10.dp), fontSize = 26.sp, color = if (idx < queue.lastIndex) Color.White else Color.Gray)
+                }
+            }
+            return true;
+        }
+
+        if (isTvBox && !controllerVisibleFully) {
+            if (event.getAction() == KeyEvent.ACTION_DOWN) {
+                onKeyDown(event.getKeyCode(), event);
+            } else if (event.getAction() == KeyEvent.ACTION_UP) {
+                onKeyUp(event.getKeyCode(), event);
+            }
+            return true;
+        } else {
+            return super.dispatchKeyEvent(event);
+        }
+    }
+
+    @Override
+    public boolean onGenericMotionEvent(MotionEvent event) {
+        if (0 != (event.getSource() & InputDevice.SOURCE_CLASS_POINTER)) {
+            switch (event.getAction()) {
+                case MotionEvent.ACTION_SCROLL:
+                    final float value = event.getAxisValue(MotionEvent.AXIS_VSCROLL);
+                    Utils.adjustVolume(this, mAudioManager, playerView, value > 0.0f, Math.abs(value) > 1.0f, true);
+                    return true;
+            }
+        } else if ((event.getSource() & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK &&
+                event.getAction() == MotionEvent.ACTION_MOVE) {
+            // TODO: This somehow works, but it would use better filtering
+            float value = event.getAxisValue(MotionEvent.AXIS_RZ);
+            for (int i = 0; i < event.getHistorySize(); i++) {
+                float historical = event.getHistoricalAxisValue(MotionEvent.AXIS_RZ, i);
+                if (Math.abs(historical) > value) {
+                    value = historical;
+                }
+            }
+            if (Math.abs(value) == 1.0f) {
+                Utils.adjustVolume(this, mAudioManager, playerView, value < 0, true, true);
+            }
+        }
+        return super.onGenericMotionEvent(event);
+    }
+
+    @Override
+    public void onPictureInPictureModeChanged(boolean isInPictureInPictureMode, Configuration newConfig) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig);
+
+        if (isInPictureInPictureMode) {
+            // On Android TV it is required to hide controller in this PIP change callback
+            playerView.hideController();
+            setSubtitleTextSizePiP();
+            playerView.setScale(1.f);
+            mReceiver = new BroadcastReceiver() {
+                @Override
+                public void onReceive(Context context, Intent intent) {
+                    if (intent == null || !ACTION_MEDIA_CONTROL.equals(intent.getAction()) || player == null) {
+                        return;
                     }
-                    Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(bottom = 4.dp)) {
-                        Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            if (live) {
-                                Text("● CANLI", color = Color(0xFFFF4D4D), fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.weight(1f))
+
+                    switch (intent.getIntExtra(EXTRA_CONTROL_TYPE, 0)) {
+                        case CONTROL_TYPE_PLAY:
+                            player.play();
+                            break;
+                        case CONTROL_TYPE_PAUSE:
+                            player.pause();
+                            break;
+                    }
+                }
+            };
+            ContextCompat.registerReceiver(this, mReceiver, new IntentFilter(ACTION_MEDIA_CONTROL), ContextCompat.RECEIVER_EXPORTED);
+        } else {
+            setSubtitleTextSize();
+            if (mPrefs.resizeMode == AspectRatioFrameLayout.RESIZE_MODE_ZOOM) {
+                playerView.setScale(mPrefs.scale);
+            }
+            if (mReceiver != null) {
+                unregisterReceiver(mReceiver);
+                mReceiver = null;
+            }
+            playerView.setControllerAutoShow(true);
+            if (player != null) {
+                if (player.isPlaying())
+                    Utils.toggleSystemUi(this, playerView, false);
+                else
+                    playerView.showController();
+            }
+        }
+    }
+
+    void resetApiAccess() {
+        apiAccess = false;
+        apiAccessPartial = false;
+        apiTitle = null;
+        apiSubs.clear();
+        mPrefs.setPersistent(true);
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        try {
+            if (restoreOrientationLock) {
+                Settings.System.putInt(getContentResolver(), Settings.System.ACCELEROMETER_ROTATION, 0);
+                restoreOrientationLock = false;
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+
+        if (resultCode == RESULT_OK && alive) {
+            releasePlayer();
+        }
+
+        if (requestCode == REQUEST_CHOOSER_VIDEO || requestCode == REQUEST_CHOOSER_VIDEO_MEDIASTORE) {
+            if (resultCode == RESULT_OK) {
+                resetApiAccess();
+                restorePlayState = false;
+
+                final Uri uri = data.getData();
+
+                if (requestCode == REQUEST_CHOOSER_VIDEO) {
+                    boolean uriAlreadyTaken = false;
+
+                    // https://commonsware.com/blog/2020/06/13/count-your-saf-uri-permission-grants.html
+                    final ContentResolver contentResolver = getContentResolver();
+                    for (UriPermission persistedUri : contentResolver.getPersistedUriPermissions()) {
+                        if (persistedUri.getUri().equals(mPrefs.scopeUri)) {
+                            continue;
+                        } else if (persistedUri.getUri().equals(uri)) {
+                            uriAlreadyTaken = true;
+                        } else {
+                            try {
+                                contentResolver.releasePersistableUriPermission(persistedUri.getUri(), Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                            } catch (SecurityException e) {
+                                e.printStackTrace();
+                            }
+                        }
+                    }
+
+                    if (!uriAlreadyTaken && uri != null) {
+                        try {
+                            contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        } catch (SecurityException e) {
+                            e.printStackTrace();
+                        }
+                    }
+                }
+
+                mPrefs.setPersistent(true);
+                mPrefs.updateMedia(this, uri, data.getType());
+
+                if (requestCode == REQUEST_CHOOSER_VIDEO) {
+                    searchSubtitles();
+                }
+            }
+        } else if (requestCode == REQUEST_CHOOSER_SUBTITLE || requestCode == REQUEST_CHOOSER_SUBTITLE_MEDIASTORE) {
+            if (resultCode == RESULT_OK) {
+                Uri uri = data.getData();
+
+                if (requestCode == REQUEST_CHOOSER_SUBTITLE) {
+                    try {
+                        getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    } catch (SecurityException e) {
+                        e.printStackTrace();
+                    }
+                }
+
+                handleSubtitles(uri);
+            }
+        } else if (requestCode == REQUEST_CHOOSER_SCOPE_DIR) {
+            if (resultCode == RESULT_OK) {
+                final Uri uri = data.getData();
+                try {
+                    getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                    mPrefs.updateScope(uri);
+                    mPrefs.markScopeAsked();
+                    searchSubtitles();
+                } catch (SecurityException e) {
+                    e.printStackTrace();
+                }
+            }
+        } else if (requestCode == REQUEST_SETTINGS) {
+            mPrefs.loadUserPreferences();
+            updateSubtitleStyle(this);
+        } else {
+            super.onActivityResult(requestCode, resultCode, data);
+        }
+
+        // Init here because onStart won't follow when app was only paused when file chooser was shown
+        // (for example pop-up file chooser on tablets)
+        if (resultCode == RESULT_OK && alive) {
+            initializePlayer();
+        }
+    }
+
+    private void handleSubtitles(Uri uri) {
+        // Convert subtitles to UTF-8 if necessary
+        SubtitleUtils.clearCache(this);
+        uri = Utils.convertToUTF(this, uri);
+        mPrefs.updateSubtitle(uri);
+    }
+
+    public void initializePlayer() {
+        boolean isNetworkUri = Utils.isSupportedNetworkUri(mPrefs.mediaUri);
+        haveMedia = mPrefs.mediaUri != null;
+
+        if (player != null) {
+            player.removeListener(playerListener);
+            player.clearMediaItems();
+            player.release();
+            player = null;
+        }
+
+        trackSelector = new DefaultTrackSelector(this);
+        trackSelector.setParameters(trackSelector.buildUponParameters()
+                .setAllowInvalidateSelectionsOnRendererCapabilitiesChange(true));
+        if (mPrefs.tunneling) {
+            trackSelector.setParameters(trackSelector.buildUponParameters()
+                    .setTunnelingEnabled(true)
+            );
+        }
+        switch (mPrefs.languageAudio) {
+            case Prefs.TRACK_DEFAULT:
+                break;
+            case Prefs.TRACK_DEVICE:
+                trackSelector.setParameters(trackSelector.buildUponParameters()
+                        .setPreferredAudioLanguages(Utils.getDeviceLanguages())
+                );
+                break;
+            default:
+                trackSelector.setParameters(trackSelector.buildUponParameters()
+                        .setPreferredAudioLanguages(mPrefs.languageAudio)
+                );
+        }
+        final CaptioningManager captioningManager = (CaptioningManager) getSystemService(Context.CAPTIONING_SERVICE);
+        if (!captioningManager.isEnabled()) {
+            trackSelector.setParameters(trackSelector.buildUponParameters()
+                    .setIgnoredTextSelectionFlags(C.SELECTION_FLAG_DEFAULT)
+            );
+        }
+        Locale locale = captioningManager.getLocale();
+        if (locale != null) {
+            trackSelector.setParameters(trackSelector.buildUponParameters()
+                    .setPreferredTextLanguage(locale.getISO3Language())
+            );
+        }
+        // https://github.com/google/ExoPlayer/issues/8571
+        DefaultExtractorsFactory extractorsFactory = new DefaultExtractorsFactory()
+                .setTsExtractorFlags(DefaultTsPayloadReaderFactory.FLAG_ENABLE_HDMV_DTS_AUDIO_STREAMS)
+                .setTsExtractorTimestampSearchBytes(1500 * TsExtractor.TS_PACKET_SIZE);
+        @SuppressLint("WrongConstant") RenderersFactory renderersFactory = new DefaultRenderersFactory(this)
+                .setExtensionRendererMode(mPrefs.decoderPriority);
+
+        ExoPlayer.Builder playerBuilder = new ExoPlayer.Builder(this, renderersFactory)
+                .setTrackSelector(trackSelector)
+                .setMediaSourceFactory(new DefaultMediaSourceFactory(this, extractorsFactory));
+
+        if (haveMedia && isNetworkUri) {
+            if (mPrefs.mediaUri.getScheme().toLowerCase().startsWith("http")) {
+                HashMap<String, String> headers = new HashMap<>();
+                String userInfo = mPrefs.mediaUri.getUserInfo();
+                if (userInfo != null && userInfo.length() > 0 && userInfo.contains(":")) {
+                    headers.put("Authorization", "Basic " + Base64.encodeToString(userInfo.getBytes(), Base64.NO_WRAP));
+                    DefaultHttpDataSource.Factory defaultHttpDataSourceFactory = new DefaultHttpDataSource.Factory();
+                    defaultHttpDataSourceFactory.setDefaultRequestProperties(headers);
+                    playerBuilder.setMediaSourceFactory(new DefaultMediaSourceFactory(defaultHttpDataSourceFactory, extractorsFactory));
+                }
+            }
+        }
+
+        player = playerBuilder.build();
+
+        AudioAttributes audioAttributes = new AudioAttributes.Builder()
+                .setUsage(C.USAGE_MEDIA)
+                .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
+                .build();
+        player.setAudioAttributes(audioAttributes, true);
+
+        if (mPrefs.skipSilence) {
+            player.setSkipSilenceEnabled(true);
+        }
+
+        youTubeOverlay.player(player);
+        playerView.setPlayer(new ForcedTracksPlayer(player));
+
+        if (mediaSession != null) {
+            mediaSession.release();
+        }
+
+        if (player.canAdvertiseSession()) {
+            try {
+                mediaSession = new MediaSession.Builder(this, player).build();
+            } catch (IllegalStateException e) {
+                e.printStackTrace();
+            }
+        }
+
+        playerView.setControllerShowTimeoutMs(-1);
+
+        locked = false;
+
+        if (haveMedia) {
+            if (isNetworkUri) {
+                timeBar.setBufferedColor(DefaultTimeBar.DEFAULT_BUFFERED_COLOR);
+            } else {
+                // https://github.com/google/ExoPlayer/issues/5765
+                timeBar.setBufferedColor(0x33FFFFFF);
+            }
+
+            playerView.setResizeMode(mPrefs.resizeMode);
+
+            if (mPrefs.resizeMode == AspectRatioFrameLayout.RESIZE_MODE_ZOOM) {
+                playerView.setScale(mPrefs.scale);
+            } else {
+                playerView.setScale(1.f);
+            }
+            updatebuttonAspectRatioIcon();
+
+            MediaItem.Builder mediaItemBuilder = new MediaItem.Builder()
+                    .setUri(mPrefs.mediaUri)
+                    .setMimeType(mPrefs.mediaType);
+            String title;
+            if (apiTitle != null) {
+                title = apiTitle;
+            } else {
+                title = Utils.getFileName(PlayerActivity.this, mPrefs.mediaUri);
+            }
+            if (title != null) {
+                final MediaMetadata mediaMetadata = new MediaMetadata.Builder()
+                        .setTitle(title)
+                        .setDisplayTitle(title)
+                        .build();
+                mediaItemBuilder.setMediaMetadata(mediaMetadata);
+            }
+            if (apiAccess && apiSubs.size() > 0) {
+                mediaItemBuilder.setSubtitleConfigurations(apiSubs);
+            } else if (mPrefs.subtitleUri != null && Utils.fileExists(this, mPrefs.subtitleUri)) {
+                MediaItem.SubtitleConfiguration subtitle = SubtitleUtils.buildSubtitle(this, mPrefs.subtitleUri, null, true);
+                mediaItemBuilder.setSubtitleConfigurations(Collections.singletonList(subtitle));
+            }
+            player.setMediaItem(mediaItemBuilder.build(), mPrefs.getPosition());
+
+            try {
+                if (loudnessEnhancer != null) {
+                    loudnessEnhancer.release();
+                }
+                loudnessEnhancer = new LoudnessEnhancer(player.getAudioSessionId());
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+
+            notifyAudioSessionUpdate(true);
+
+            videoLoading = true;
+
+            updateLoading(true);
+
+            if (mPrefs.getPosition() == 0L || apiAccess || apiAccessPartial) {
+                play = true;
+            }
+
+            if (apiTitle != null) {
+                titleView.setText(apiTitle);
+            } else {
+                titleView.setText(Utils.getFileName(this, mPrefs.mediaUri));
+            }
+            titleView.setVisibility(View.VISIBLE);
+
+            updateButtons(true);
+
+            ((DoubleTapPlayerView)playerView).setDoubleTapEnabled(true);
+
+            if (!apiAccess) {
+                if (nextUriThread != null) {
+                    nextUriThread.interrupt();
+                }
+                nextUri = null;
+                nextUriThread = new Thread(() -> {
+                    Uri uri = findNext();
+                    if (!Thread.currentThread().isInterrupted()) {
+                        nextUri = uri;
+                    }
+                });
+                nextUriThread.start();
+            }
+
+            player.setHandleAudioBecomingNoisy(!isTvBox);
+//            mediaSession.setActive(true);
+        } else {
+            playerView.showController();
+        }
+
+        player.addListener(playerListener);
+        player.prepare();
+
+        if (restorePlayState) {
+            restorePlayState = false;
+            playerView.showController();
+            playerView.setControllerShowTimeoutMs(PlayerActivity.CONTROLLER_TIMEOUT);
+            player.setPlayWhenReady(true);
+        }
+    }
+
+    private void savePlayer() {
+        if (player != null) {
+            mPrefs.updateBrightness(mBrightnessControl.currentBrightnessLevel);
+            mPrefs.updateOrientation();
+
+            if (haveMedia) {
+                // Prevent overwriting temporarily inaccessible media position
+                if (player.isCurrentMediaItemSeekable()) {
+                    mPrefs.updatePosition(player.getCurrentPosition());
+                }
+                mPrefs.updateMeta(getSelectedTrack(C.TRACK_TYPE_AUDIO),
+                        getSelectedTrack(C.TRACK_TYPE_TEXT),
+                        playerView.getResizeMode(),
+                        playerView.getVideoSurfaceView().getScaleX(),
+                        player.getPlaybackParameters().speed);
+            }
+        }
+    }
+
+    public void releasePlayer() {
+        releasePlayer(true);
+    }
+
+    public void releasePlayer(boolean save) {
+        if (save) {
+            savePlayer();
+        }
+
+        if (player != null) {
+            notifyAudioSessionUpdate(false);
+
+//            mediaSession.setActive(false);
+            if (mediaSession != null) {
+                mediaSession.release();
+            }
+
+            if (player.isPlaying() && restorePlayStateAllowed) {
+                restorePlayState = true;
+            }
+            player.removeListener(playerListener);
+            player.clearMediaItems();
+            player.release();
+            player = null;
+        }
+        titleView.setVisibility(View.GONE);
+        updateButtons(false);
+    }
+
+    private class PlayerListener implements Player.Listener {
+        @Override
+        public void onCues(CueGroup cueGroup) {
+            final List<Cue> cues = new ArrayList<>();
+            for (final Cue cue : cueGroup.cues) {
+                if (cue.text == null) {
+                    cues.add(cue);
+                } else {
+                    final SpannableString text = new SpannableString(cue.text);
+                    text.setSpan(subtitleBackgroundSpan(cue.verticalType == Cue.TYPE_UNSET ? cue.textAlignment : null), 0, text.length(), Spanned.SPAN_INCLUSIVE_INCLUSIVE);
+                    cues.add(cue.buildUpon().setText(text).build());
+                }
+            }
+            playerView.getSubtitleView().setCues(cues);
+        }
+
+        @Override
+        public void onAudioSessionIdChanged(int audioSessionId) {
+            try {
+                if (loudnessEnhancer != null) {
+                    loudnessEnhancer.release();
+                }
+                loudnessEnhancer = new LoudnessEnhancer(audioSessionId);
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+            notifyAudioSessionUpdate(true);
+        }
+
+        @Override
+        public void onIsPlayingChanged(boolean isPlaying) {
+            playerView.setKeepScreenOn(isPlaying);
+
+            if (Utils.isPiPSupported(PlayerActivity.this)) {
+                if (isPlaying) {
+                    updatePictureInPictureActions(R.drawable.ic_pause_24dp, R.string.exo_controls_pause_description, CONTROL_TYPE_PAUSE, REQUEST_PAUSE);
+                } else {
+                    updatePictureInPictureActions(R.drawable.ic_play_arrow_24dp, R.string.exo_controls_play_description, CONTROL_TYPE_PLAY, REQUEST_PLAY);
+                }
+            }
+
+            if (!isScrubbing) {
+                if (isPlaying) {
+                    if (shortControllerTimeout) {
+                        playerView.setControllerShowTimeoutMs(CONTROLLER_TIMEOUT / 3);
+                        shortControllerTimeout = false;
+                        restoreControllerTimeout = true;
+                    } else {
+                        playerView.setControllerShowTimeoutMs(CONTROLLER_TIMEOUT);
+                    }
+                } else {
+                    playerView.setControllerShowTimeoutMs(-1);
+                }
+            }
+
+            if (!isPlaying) {
+                PlayerActivity.locked = false;
+            }
+        }
+
+        @SuppressLint("SourceLockedOrientationActivity")
+        @Override
+        public void onPlaybackStateChanged(int state) {
+            boolean isNearEnd = false;
+            final long duration = player.getDuration();
+            if (duration != C.TIME_UNSET) {
+                final long position = player.getCurrentPosition();
+                if (position + 4000 >= duration) {
+                    isNearEnd = true;
+                }
+            }
+            setEndControlsVisible(haveMedia && (state == Player.STATE_ENDED || isNearEnd));
+
+            if (state == Player.STATE_READY) {
+                frameRendered = true;
+
+                if (videoLoading) {
+                    videoLoading = false;
+
+                    if (mPrefs.orientation == Utils.Orientation.UNSPECIFIED) {
+                        mPrefs.orientation = Utils.getNextOrientation(mPrefs.orientation);
+                        Utils.setOrientation(PlayerActivity.this, mPrefs.orientation);
+                    }
+
+                    final Format format = player.getVideoFormat();
+
+                    if (format != null) {
+                        if (!isTvBox && mPrefs.orientation == Utils.Orientation.VIDEO) {
+                            if (Utils.isPortrait(format)) {
+                                PlayerActivity.this.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT);
                             } else {
-                                var drag by remember { mutableStateOf<Float?>(null) }
-                                Text(fmtTime(pos), color = Color.White, fontSize = 12.sp)
-                                Slider(
-                                    value = drag ?: (if (dur > 0) (pos.toFloat() / dur).coerceIn(0f, 1f) else 0f),
-                                    onValueChange = { drag = it; touch++ },
-                                    onValueChangeFinished = { drag?.let { f -> active.seekTo((f * dur).toLong()) }; drag = null },
-                                    modifier = Modifier.weight(1f).padding(horizontal = 6.dp)
-                                )
-                                Text(fmtTime(dur), color = Color.White, fontSize = 12.sp)
+                                PlayerActivity.this.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
                             }
-                            if (compact) {
-                                Text(if (full) "⤢" else "⛶", Modifier.clip(CircleShape).tvFocus(28.dp).clickable { enterFull() }.padding(8.dp), fontSize = 20.sp, color = Color.White)
+                            updateButtonRotation();
+                        }
+
+                        updateSubtitleViewMargin(format);
+                    }
+
+                    if (duration != C.TIME_UNSET && duration > TimeUnit.MINUTES.toMillis(20)) {
+                        timeBar.setKeyTimeIncrement(TimeUnit.MINUTES.toMillis(1));
+                    } else {
+                        timeBar.setKeyCountIncrement(20);
+                    }
+
+                    boolean switched = false;
+                    if (mPrefs.frameRateMatching) {
+                        if (play) {
+                            if (displayManager == null) {
+                                displayManager = (DisplayManager) getSystemService(Context.DISPLAY_SERVICE);
                             }
-                        }
-                        if (!compact) opts()
-                    }
-                }
-            }
+                            if (displayListener == null) {
+                                displayListener = new DisplayManager.DisplayListener() {
+                                    @Override
+                                    public void onDisplayAdded(int displayId) {
 
-            // Kanal paneli (Hızlı Menü): kumandada ◀ ile açılır
-            if (panel && !inPip && pf.int("panelStyle", 1) == 0) {
-                val pls = rememberLazyListState(initialFirstVisibleItemIndex = (idx - 2).coerceAtLeast(0))
-                Column(Modifier.align(Alignment.CenterStart).fillMaxHeight().widthIn(max = 320.dp).fillMaxWidth(0.45f).background(Color(0xEE07070F)).padding(8.dp)) {
-                    Text("Kanallar", Modifier.padding(8.dp), fontWeight = FontWeight.Bold, color = Color.White)
-                    LazyColumn(state = pls, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        itemsIndexed(queue, key = { _, q -> q.key }) { i, q ->
-                            val sel = q.key == cur.key
-                            Row(
-                                Modifier.fillMaxWidth().then(if (sel) Modifier.focusRequester(panelFr) else Modifier).clip(RoundedCornerShape(10.dp))
-                                    .background(if (sel) Violet.copy(alpha = 0.3f) else Color(0x22FFFFFF)).tvFocus(10.dp)
-                                    .clickable { loadItem(q); panel = false }.padding(10.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text("${i + 1}", Modifier.width(34.dp), fontSize = 12.sp, color = Color.White.copy(alpha = 0.6f))
-                                Text(q.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 14.sp, color = Color.White)
+                                    }
+
+                                    @Override
+                                    public void onDisplayRemoved(int displayId) {
+
+                                    }
+
+                                    @Override
+                                    public void onDisplayChanged(int displayId) {
+                                        if (play) {
+                                            play = false;
+                                            displayManager.unregisterDisplayListener(this);
+                                            if (player != null) {
+                                                player.play();
+                                            }
+                                            if (playerView != null) {
+                                                playerView.hideController();
+                                            }
+                                        }
+                                    }
+                                };
                             }
+                            displayManager.registerDisplayListener(displayListener, null);
+                        }
+                        switched = Utils.switchFrameRate(PlayerActivity.this, mPrefs.mediaUri, play);
+                    }
+                    if (!switched) {
+                        if (displayManager != null) {
+                            displayManager.unregisterDisplayListener(displayListener);
+                        }
+                        if (play) {
+                            play = false;
+                            player.play();
+                            playerView.hideController();
                         }
                     }
-                }
-            }
 
-            // Kanal paneli: renkli kategori sekmeleri + logolu kanal şeridi (kumandada ◀ veya Menü ile açılır)
-            if (panelOn && !inPip && pf.int("panelStyle", 1) == 1) {
-                val tabColors = listOf(0xFF22D3EE, 0xFFA78BFA, 0xFFF472B6, 0xFF34D399, 0xFFFBBF24, 0xFF60A5FA, 0xFFFB923C, 0xFF2DD4BF, 0xFFF87171)
-                val tabs = listOf("all" to "Tümü") + req.cats
-                val pls = rememberLazyListState(initialFirstVisibleItemIndex = (idx - 2).coerceAtLeast(0))
-                var searchDlg by remember { mutableStateOf(false) }
-                val panelShape = RoundedCornerShape(22.dp)
-                LaunchedEffect(pls.isScrollInProgress) { if (pls.isScrollInProgress) touch++ }
-                Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp).clip(panelShape).background(Color(0xEE07070F)).border(1.2.dp, AkaiGradient, panelShape)) {
-                    Spacer(Modifier.height(10.dp))
-                    Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        PanelTab("🔍", "ARA", Color(tabColors[0]), qry.isNotEmpty(), neon = true) { searchDlg = true }
-                        tabs.forEachIndexed { i, (id, name) -> PanelTab(catIcon(name), name.uppercase(), Color(tabColors[(i + 1) % tabColors.size]), catSel == id, neon = true) { catSel = id } }
+                    updateLoading(false);
+
+                    if (mPrefs.speed <= 0.99f || mPrefs.speed >= 1.01f) {
+                        player.setPlaybackSpeed(mPrefs.speed);
                     }
-                    LazyRow(state = pls, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        itemsIndexed(queue, key = { _, q -> q.key }) { _, q ->
-                            val sel = q.key == cur.key
-                            val cs = RoundedCornerShape(14.dp)
-                            Column(
-                                Modifier.width(112.dp).then(if (sel) Modifier.focusRequester(panelFr) else Modifier).clip(cs)
-                                    .background(if (sel) Color(0x33FFFFFF) else Color(0x1AFFFFFF))
-                                    .border(if (sel) 2.dp else 1.dp, if (sel) AkaiGradient else Brush.linearGradient(listOf(Color(0x44FFFFFF), Color(0x22FFFFFF))), cs)
-                                    .tvFocus(14.dp).clickable { touch++; loadItem(q); panel = false }.padding(8.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Box(Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(10.dp)).background(Color(0x22FFFFFF)), contentAlignment = Alignment.Center) {
-                                    if (q.image.isBlank()) Text(q.title.take(2).uppercase(), fontSize = 20.sp, fontWeight = FontWeight.Black, color = Color.White.copy(alpha = 0.7f))
-                                    else coil.compose.AsyncImage(q.image, null, Modifier.fillMaxSize().padding(4.dp), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
-                                }
-                                Spacer(Modifier.height(4.dp))
-                                Text(q.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
-                            }
-                        }
+                    if (!apiAccess) {
+                        setSelectedTracks(mPrefs.subtitleTrackId, mPrefs.audioTrackId);
                     }
                 }
-                if (searchDlg) AlertDialog(
-                    onDismissRequest = { searchDlg = false }, title = { Text("Kanal ara") },
-                    text = { OutlinedTextField(qry, { qry = it }, singleLine = true, label = { Text("Kanal adı") }) },
-                    confirmButton = { TextButton(onClick = { searchDlg = false }) { Text("Tamam") } },
-                    dismissButton = { TextButton(onClick = { qry = ""; searchDlg = false }) { Text("Temizle") } }
-                )
+            } else if (state == Player.STATE_ENDED) {
+                playbackFinished = true;
+                if (apiAccess) {
+                    finish();
+                }
             }
+        }
 
-            // Kilit düğmesi
-            if (locked && !inPip) {
-                Text("🔓", Modifier.align(Alignment.TopStart).padding(12.dp).clip(CircleShape).background(Color(0x66000000)).tvFocus(28.dp).clickable { locked = false; controls = true; touch++ }.padding(12.dp), fontSize = 20.sp)
-            }
-
-            // Tamponlama göstergesi (kontroller gizliyken)
-            if (buffering && (!controls || locked) && err == null) CircularProgressIndicator(color = Violet, modifier = Modifier.align(Alignment.Center).size(40.dp))
-
-            // Parlaklık / ses / atlama göstergesi
-            if (hud.isNotEmpty()) Text(hud, Modifier.align(Alignment.Center).clip(RoundedCornerShape(14.dp)).background(Color(0xCC000000)).padding(horizontal = 18.dp, vertical = 10.dp), color = Color.White, fontSize = 18.sp)
-
-            // Hata: geri dönüş düğmesi her zaman görünür
-            if (err != null && !inPip) Text("←", Modifier.align(Alignment.TopStart).padding(10.dp).clip(CircleShape).background(Color(0xBB000000)).tvFocus(26.dp).clickable { onClose() }.padding(horizontal = 16.dp, vertical = 8.dp), fontSize = 22.sp, color = Color.White)
-            // Hata
-            if (err != null && !inPip) {
-                Column(Modifier.align(Alignment.Center).padding(16.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xDD000000)).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("Yayın açılamadı", color = Color.White, fontWeight = FontWeight.Bold)
-                    Text(err ?: "", color = Color.LightGray, fontSize = 11.sp)
-                    if (probeInfo.isNotBlank()) Text(probeInfo, color = Color(0xFFFFC857), fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
-                    if (pf.bool("autoRetry", true) && retry < 5) Text("Yeniden bağlanılıyor ($retry/5)…", color = Color.LightGray, fontSize = 12.sp)
-                    Spacer(Modifier.height(10.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        CtlChip(0, "↻ Tekrar dene") { err = null; retry = 0; active.prepare(); active.play() }
-                        if (live && pf.bool("altChannel", true) && queue.size > 1) CtlChip(0, "⏭ Başka kanal") { (queue.getOrNull(idx + 1) ?: queue.getOrNull(idx - 1))?.let { loadItem(it) } }
-                        CtlChip(0, "↗ Harici") { external() }
-                    }
+        @Override
+        public void onPlayerError(PlaybackException error) {
+            updateLoading(false);
+            if (error instanceof ExoPlaybackException) {
+                final ExoPlaybackException exoPlaybackException = (ExoPlaybackException) error;
+                if (exoPlaybackException.type == ExoPlaybackException.TYPE_SOURCE) {
+                    releasePlayer(false);
+                    return;
+                }
+                if (controllerVisible && controllerVisibleFully) {
+                    showError(exoPlaybackException);
+                } else {
+                    errorToShow = exoPlaybackException;
                 }
             }
         }
     }
 
-    // ---------- Düzen ----------
-    Box(Modifier.fillMaxSize().focusRequester(rootFr).focusable().onPreviewKeyEvent { e -> onKey(e) }) {
-    if (full || inPip) {
-        videoBox(Modifier.fillMaxSize(), false)
-    } else {
-        Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-            videoBox(Modifier.fillMaxWidth().aspectRatio(16f / 9f), true)
-            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(cur.title, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (req.channel.isNotBlank() && !live) Text(req.channel, fontSize = 12.sp, color = Color.White.copy(alpha = 0.55f))
-                if (live && pf.bool("showEpg", true)) {
-                    val now = System.currentTimeMillis() / 1000
-                    val c = epg.firstOrNull { now in it.start until it.stop }
-                    val n = epg.firstOrNull { it.start > now }
-                    val fmt = SimpleDateFormat("HH:mm", Locale.getDefault())
-                    if (c != null) {
-                        Text("Şimdi: ${c.title}", fontSize = 14.sp)
-                        val total = (c.stop - c.start).coerceAtLeast(1)
-                        LinearProgressIndicator(progress = { ((now - c.start).toFloat() / total).coerceIn(0f, 1f) }, Modifier.fillMaxWidth().height(3.dp), color = Violet)
-                    }
-                    if (n != null) Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Sonra ${fmt.format(Date(n.start * 1000))}: ${n.title}", Modifier.weight(1f), fontSize = 13.sp, color = Color.White.copy(alpha = 0.65f))
-                        TextButton(onClick = { scheduleReminder(ctx, n.title, req.channel, n.start * 1000) }) { Text("⏰ Hatırlat") }
-                    }
+    private void enableRotation() {
+        try {
+            if (Settings.System.getInt(getContentResolver(), Settings.System.ACCELEROMETER_ROTATION) == 0) {
+                Settings.System.putInt(getContentResolver(), Settings.System.ACCELEROMETER_ROTATION, 1);
+                restoreOrientationLock = true;
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+
+    boolean useMediaStore() {
+        final int targetSdkVersion = getApplicationContext().getApplicationInfo().targetSdkVersion;
+        return (isTvBox && Build.VERSION.SDK_INT >= 30 && targetSdkVersion >= 30 && mPrefs.fileAccess.equals("auto")) || mPrefs.fileAccess.equals("mediastore");
+    }
+
+    private void openFile(Uri pickerInitialUri) {
+        if (useMediaStore()) {
+            Intent intent = new Intent(this, MediaStoreChooserActivity.class);
+            startActivityForResult(intent, REQUEST_CHOOSER_VIDEO_MEDIASTORE);
+        } else if ((isTvBox && mPrefs.fileAccess.equals("auto")) || mPrefs.fileAccess.equals("legacy")) {
+            Utils.alternativeChooser(this, pickerInitialUri, true);
+        } else {
+            enableRotation();
+
+            if (pickerInitialUri == null || Utils.isSupportedNetworkUri(pickerInitialUri)) {
+                pickerInitialUri = Utils.getMoviesFolderUri();
+            }
+
+            final Intent intent = createBaseFileIntent(Intent.ACTION_OPEN_DOCUMENT, pickerInitialUri);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType("video/*");
+            intent.putExtra(Intent.EXTRA_MIME_TYPES, Utils.supportedMimeTypesVideo);
+
+            if (Build.VERSION.SDK_INT < 30) {
+                final ComponentName systemComponentName = Utils.getSystemComponent(this, intent);
+                if (systemComponentName != null) {
+                    intent.setComponent(systemComponentName);
                 }
             }
-            opts()
-            if (queue.size > 1) {
-                Text(if (live) "Kanallar" else "Bölümler", Modifier.padding(start = 12.dp, top = 12.dp, bottom = 4.dp), fontWeight = FontWeight.Bold)
-                val ls = rememberLazyListState(initialFirstVisibleItemIndex = (idx - 1).coerceAtLeast(0))
-                LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = ls, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    itemsIndexed(queue, key = { _, q -> q.key }) { i, q ->
-                        val sel = q.key == cur.key
-                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (sel) Violet.copy(alpha = 0.25f) else CardBg).tvFocus(28.dp).clickable { loadItem(q) }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(if (sel) "▶" else "${i + 1}", Modifier.width(30.dp), fontSize = 12.sp, color = Color.White.copy(alpha = 0.6f))
-                            Text(q.title, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 14.sp)
-                        }
-                    }
+
+            safelyStartActivityForResult(intent, REQUEST_CHOOSER_VIDEO);
+        }
+    }
+
+    private void loadSubtitleFile(Uri pickerInitialUri) {
+        Toast.makeText(PlayerActivity.this, R.string.open_subtitles, Toast.LENGTH_SHORT).show();
+        final int targetSdkVersion = getApplicationContext().getApplicationInfo().targetSdkVersion;
+        if ((isTvBox && Build.VERSION.SDK_INT >= 30 && targetSdkVersion >= 30 && mPrefs.fileAccess.equals("auto")) || mPrefs.fileAccess.equals("mediastore")) {
+            Intent intent = new Intent(this, MediaStoreChooserActivity.class);
+            intent.putExtra(MediaStoreChooserActivity.SUBTITLES, true);
+            startActivityForResult(intent, REQUEST_CHOOSER_SUBTITLE_MEDIASTORE);
+        } else if ((isTvBox && mPrefs.fileAccess.equals("auto")) || mPrefs.fileAccess.equals("legacy")) {
+            Utils.alternativeChooser(this, pickerInitialUri, false);
+        } else {
+            enableRotation();
+
+            final Intent intent = createBaseFileIntent(Intent.ACTION_OPEN_DOCUMENT, pickerInitialUri);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType("*/*");
+
+            final String[] supportedMimeTypes = {
+                    MimeTypes.APPLICATION_SUBRIP,
+                    MimeTypes.TEXT_SSA,
+                    MimeTypes.TEXT_VTT,
+                    MimeTypes.APPLICATION_TTML,
+                    "text/*",
+                    "application/octet-stream"
+            };
+            intent.putExtra(Intent.EXTRA_MIME_TYPES, supportedMimeTypes);
+
+            if (Build.VERSION.SDK_INT < 30) {
+                final ComponentName systemComponentName = Utils.getSystemComponent(this, intent);
+                if (systemComponentName != null) {
+                    intent.setComponent(systemComponentName);
+                }
+            }
+
+            safelyStartActivityForResult(intent, REQUEST_CHOOSER_SUBTITLE);
+        }
+    }
+
+    private void requestDirectoryAccess() {
+        enableRotation();
+        final Intent intent = createBaseFileIntent(Intent.ACTION_OPEN_DOCUMENT_TREE, Utils.getMoviesFolderUri());
+        safelyStartActivityForResult(intent, REQUEST_CHOOSER_SCOPE_DIR);
+    }
+
+    private Intent createBaseFileIntent(final String action, final Uri initialUri) {
+        final Intent intent = new Intent(action);
+
+        // http://stackoverflow.com/a/31334967/1615876
+        intent.putExtra("android.content.extra.SHOW_ADVANCED", true);
+
+        if (Build.VERSION.SDK_INT >= 26 && initialUri != null) {
+            intent.putExtra(DocumentsContract.EXTRA_INITIAL_URI, initialUri);
+        }
+
+        return intent;
+    }
+
+    void safelyStartActivityForResult(final Intent intent, final int code) {
+        if (intent.resolveActivity(getPackageManager()) == null)
+            showSnack(getText(R.string.error_files_missing).toString(), intent.toString());
+        else
+            startActivityForResult(intent, code);
+    }
+
+    private TrackGroup getTrackGroupFromFormatId(int trackType, String id) {
+        if ((id == null && trackType == C.TRACK_TYPE_AUDIO ) || player == null) {
+            return null;
+        }
+        for (Tracks.Group group : player.getCurrentTracks().getGroups()) {
+            if (group.getType() == trackType) {
+                final TrackGroup trackGroup = group.getMediaTrackGroup();
+                final Format format = trackGroup.getFormat(0);
+                if (Objects.equals(id, format.id)) {
+                    return trackGroup;
+                }
+            }
+        }
+        return null;
+    }
+
+    public void setSelectedTracks(final String subtitleId, final String audioId) {
+        if ("#none".equals(subtitleId)) {
+            if (trackSelector == null) {
+                return;
+            }
+            trackSelector.setParameters(trackSelector.buildUponParameters().setDisabledTextTrackSelectionFlags(C.SELECTION_FLAG_DEFAULT | C.SELECTION_FLAG_FORCED));
+        }
+
+        TrackGroup subtitleGroup = getTrackGroupFromFormatId(C.TRACK_TYPE_TEXT, subtitleId);
+        TrackGroup audioGroup = getTrackGroupFromFormatId(C.TRACK_TYPE_AUDIO, audioId);
+
+        TrackSelectionParameters.Builder overridesBuilder = new TrackSelectionParameters.Builder(this);
+        TrackSelectionOverride trackSelectionOverride = null;
+        final List<Integer> tracks = new ArrayList<>(); tracks.add(0);
+        if (subtitleGroup != null) {
+            trackSelectionOverride = new TrackSelectionOverride(subtitleGroup, tracks);
+            overridesBuilder.addOverride(trackSelectionOverride);
+        }
+        if (audioGroup != null) {
+            trackSelectionOverride = new TrackSelectionOverride(audioGroup, tracks);
+            overridesBuilder.addOverride(trackSelectionOverride);
+        }
+
+        if (player != null) {
+            TrackSelectionParameters.Builder trackSelectionParametersBuilder = player.getTrackSelectionParameters().buildUpon();
+            if (trackSelectionOverride != null) {
+                trackSelectionParametersBuilder.setOverrideForType(trackSelectionOverride);
+            }
+            player.setTrackSelectionParameters(trackSelectionParametersBuilder.build());
+        }
+    }
+
+    private boolean hasOverrideType(final int trackType) {
+        TrackSelectionParameters trackSelectionParameters = player.getTrackSelectionParameters();
+        for (TrackSelectionOverride override : trackSelectionParameters.overrides.values()) {
+            if (override.getType() == trackType)
+                return true;
+        }
+        return false;
+    }
+
+    public String getSelectedTrack(final int trackType) {
+        if (player == null) {
+            return null;
+        }
+        Tracks tracks = player.getCurrentTracks();
+
+        // Disabled (e.g. selected subtitle "None" - different than default)
+        if (!tracks.isTypeSelected(trackType)) {
+            return "#none";
+        }
+
+        // Audio track set to "Auto"
+        if (trackType == C.TRACK_TYPE_AUDIO) {
+            if (!hasOverrideType(C.TRACK_TYPE_AUDIO)) {
+                return null;
+            }
+        }
+
+        for (Tracks.Group group : tracks.getGroups()) {
+            if (group.isSelected() && group.getType() == trackType) {
+                Format format = group.getMediaTrackGroup().getFormat(0);
+                return format.id;
+            }
+        }
+
+        return null;
+    }
+
+    void setSubtitleTextSize() {
+        setSubtitleTextSize(getResources().getConfiguration().orientation);
+    }
+
+    void setSubtitleTextSize(final int orientation) {
+        // Tweak text size as fraction size doesn't work well in portrait
+        final SubtitleView subtitleView = playerView.getSubtitleView();
+        if (subtitleView != null) {
+            final float size;
+            if (orientation == Configuration.ORIENTATION_LANDSCAPE) {
+                size = SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * subtitlesScale;
+            } else {
+                DisplayMetrics metrics = getResources().getDisplayMetrics();
+                float ratio = ((float)metrics.heightPixels / (float)metrics.widthPixels);
+                if (ratio < 1)
+                    ratio = 1 / ratio;
+                size = SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * subtitlesScale / ratio;
+            }
+
+            subtitleView.setFractionalTextSize(size);
+        }
+    }
+
+    void updateSubtitleViewMargin() {
+        if (player == null) {
+            return;
+        }
+
+        updateSubtitleViewMargin(player.getVideoFormat());
+    }
+
+    // Set margins to fix PGS aspect as subtitle view is outside of content frame
+    void updateSubtitleViewMargin(Format format) {
+        if (format == null) {
+            return;
+        }
+
+        final Rational aspectVideo = Utils.getRational(format);
+        final DisplayMetrics metrics = getResources().getDisplayMetrics();
+        final Rational aspectDisplay = new Rational(metrics.widthPixels, metrics.heightPixels);
+
+        int marginHorizontal = 0;
+        int marginVertical = 0;
+
+        if (getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE) {
+            if (aspectDisplay.floatValue() > aspectVideo.floatValue()) {
+                // Left & right bars
+                int videoWidth = metrics.heightPixels / aspectVideo.getDenominator() * aspectVideo.getNumerator();
+                marginHorizontal = (metrics.widthPixels - videoWidth) / 2;
+            }
+        }
+
+        Utils.setViewParams(playerView.getSubtitleView(), 0, 0, 0, 0,
+                marginHorizontal, marginVertical, marginHorizontal, marginVertical);
+    }
+
+    void setSubtitleTextSizePiP() {
+        final SubtitleView subtitleView = playerView.getSubtitleView();
+        if (subtitleView != null)
+            subtitleView.setFractionalTextSize(SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * 2);
+    }
+
+    @TargetApi(26)
+    boolean updatePictureInPictureActions(final int iconId, final int resTitle, final int controlType, final int requestCode) {
+        try {
+            final ArrayList<RemoteAction> actions = new ArrayList<>();
+            final PendingIntent intent = PendingIntent.getBroadcast(PlayerActivity.this, requestCode,
+                    new Intent(ACTION_MEDIA_CONTROL).putExtra(EXTRA_CONTROL_TYPE, controlType), PendingIntent.FLAG_IMMUTABLE);
+            final Icon icon = Icon.createWithResource(PlayerActivity.this, iconId);
+            final String title = getString(resTitle);
+            actions.add(new RemoteAction(icon, title, title, intent));
+            ((PictureInPictureParams.Builder) mPictureInPictureParamsBuilder).setActions(actions);
+            setPictureInPictureParams(((PictureInPictureParams.Builder) mPictureInPictureParamsBuilder).build());
+            return true;
+        } catch (IllegalStateException e) {
+            // On Samsung devices with Talkback active:
+            // Caused by: java.lang.IllegalStateException: setPictureInPictureParams: Device doesn't support picture-in-picture mode.
+            e.printStackTrace();
+        }
+        return false;
+    }
+
+    @RequiresApi(api = Build.VERSION_CODES.N)
+    private boolean isInPip() {
+        if (!Utils.isPiPSupported(this))
+            return false;
+        return isInPictureInPictureMode();
+    }
+
+    @RequiresApi(api = Build.VERSION_CODES.N)
+    @Override
+    public void onConfigurationChanged(@NonNull Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+
+        if (!isInPip()) {
+            setSubtitleTextSize(newConfig.orientation);
+        }
+        updateSubtitleViewMargin();
+
+        updateButtonRotation();
+    }
+
+    void showError(ExoPlaybackException error) {
+        final String errorGeneral = error.getLocalizedMessage();
+        String errorDetailed;
+
+        switch (error.type) {
+            case ExoPlaybackException.TYPE_SOURCE:
+                errorDetailed = error.getSourceException().getLocalizedMessage();
+                break;
+            case ExoPlaybackException.TYPE_RENDERER:
+                errorDetailed = error.getRendererException().getLocalizedMessage();
+                break;
+            case ExoPlaybackException.TYPE_UNEXPECTED:
+                errorDetailed = error.getUnexpectedException().getLocalizedMessage();
+                break;
+            case ExoPlaybackException.TYPE_REMOTE:
+            default:
+                errorDetailed = errorGeneral;
+                break;
+        }
+
+        showSnack(errorGeneral, errorDetailed);
+    }
+
+    void showSnack(final String textPrimary, final String textSecondary) {
+        snackbar = Snackbar.make(coordinatorLayout, textPrimary, Snackbar.LENGTH_LONG);
+        if (textSecondary != null) {
+            snackbar.setAction(R.string.error_details, v -> {
+                final AlertDialog.Builder builder = new AlertDialog.Builder(PlayerActivity.this);
+                builder.setMessage(textSecondary);
+                builder.setPositiveButton(android.R.string.ok, (dialogInterface, i) -> dialogInterface.dismiss());
+                final AlertDialog dialog = builder.create();
+                dialog.show();
+            });
+        }
+        snackbar.setAnchorView(R.id.exo_bottom_bar);
+        snackbar.show();
+    }
+
+    void reportScrubbing(long position) {
+        final long diff = position - scrubbingStart;
+        if (Math.abs(diff) > 1000) {
+            scrubbingNoticeable = true;
+        }
+        if (scrubbingNoticeable) {
+            playerView.clearIcon();
+            playerView.setCustomErrorMessage(Utils.formatMilisSign(diff));
+        }
+        if (frameRendered) {
+            frameRendered = false;
+            if (player != null) {
+                player.seekTo(position);
+            }
+        }
+    }
+
+    void updateSubtitleStyle(final Context context) {
+        final CaptioningManager captioningManager = (CaptioningManager) getSystemService(Context.CAPTIONING_SERVICE);
+        final SubtitleView subtitleView = playerView.getSubtitleView();
+        final boolean isTablet = Utils.isTablet(context);
+        subtitlesScale = SubtitleUtils.normalizeFontScale(captioningManager.getFontScale(), isTvBox || isTablet);
+        if (subtitleView != null) {
+            final CaptioningManager.CaptionStyle userStyle = captioningManager.getUserStyle();
+            final CaptionStyleCompat userStyleCompat = CaptionStyleCompat.createFromCaptionStyle(userStyle);
+            subtitleBackgroundPaint.setColor(userStyle.hasBackgroundColor() ? userStyleCompat.backgroundColor : Color.TRANSPARENT);
+            subtitleEdgeType = userStyle.hasEdgeType() ? userStyleCompat.edgeType : CaptionStyleCompat.EDGE_TYPE_OUTLINE;
+            final CaptionStyleCompat captionStyle = new CaptionStyleCompat(
+                    userStyle.hasForegroundColor() ? userStyleCompat.foregroundColor : Color.WHITE,
+                    Color.TRANSPARENT,
+                    userStyle.hasWindowColor() ? userStyleCompat.windowColor : Color.TRANSPARENT,
+                    subtitleEdgeType,
+                    userStyle.hasEdgeColor() ? userStyleCompat.edgeColor : Color.BLACK,
+                    Typeface.create(userStyleCompat.typeface != null ? userStyleCompat.typeface : Typeface.DEFAULT,
+                            mPrefs.subtitleStyleBold ? Typeface.BOLD : Typeface.NORMAL));
+            subtitleView.setStyle(captionStyle);
+            subtitleView.setApplyEmbeddedStyles(mPrefs.subtitleStyleEmbedded);
+            subtitleView.setBottomPaddingFraction(SubtitleView.DEFAULT_BOTTOM_PADDING_FRACTION * 2f / 3f);
+        }
+        setSubtitleTextSize();
+    }
+
+    private LineBackgroundSpan subtitleBackgroundSpan(final Layout.Alignment alignment) {
+        return (LineBackgroundSpan & LanguageFeatureSpan) (canvas, paint, left, right, top, baseline, bottom, text, start, end, lnum) -> {
+            while (end > start && Character.isWhitespace(text.charAt(end - 1))) {
+                end--;
+            }
+            if (end == start || subtitleBackgroundPaint.getAlpha() == 0 || (subtitleEdgeType == CaptionStyleCompat.EDGE_TYPE_OUTLINE ? paint.getStyle() != Paint.Style.FILL_AND_STROKE
+                    : subtitleEdgeType != CaptionStyleCompat.EDGE_TYPE_DROP_SHADOW && Build.VERSION.SDK_INT >= 29 && paint.getShadowLayerDx() > 0)) {
+                return;
+            }
+            final float width = Layout.getDesiredWidth(text, start, end, (TextPaint) paint);
+            final float lineLeft = alignment == Layout.Alignment.ALIGN_NORMAL ? left
+                    : alignment == Layout.Alignment.ALIGN_OPPOSITE ? right - width : (left + right - width) / 2;
+            final float padding = (bottom - top) / 6f;
+            canvas.drawRoundRect(lineLeft - padding, top, lineLeft + width + padding, bottom, padding / 3, padding / 3, subtitleBackgroundPaint);
+        };
+    }
+
+    void searchSubtitles() {
+        if (mPrefs.mediaUri == null)
+            return;
+
+        if (Utils.isSupportedNetworkUri(mPrefs.mediaUri) && Utils.isProgressiveContainerUri(mPrefs.mediaUri)) {
+            SubtitleUtils.clearCache(this);
+            if (SubtitleFinder.isUriCompatible(mPrefs.mediaUri)) {
+                subtitleFinder = new SubtitleFinder(PlayerActivity.this, mPrefs.mediaUri);
+                subtitleFinder.start();
+            }
+            return;
+        }
+
+        if (mPrefs.scopeUri != null || isTvBox) {
+            DocumentFile video = null;
+            File videoRaw = null;
+            final String scheme = mPrefs.mediaUri.getScheme();
+
+            if (mPrefs.scopeUri != null) {
+                if ("com.android.externalstorage.documents".equals(mPrefs.mediaUri.getHost()) ||
+                        "org.courville.nova.provider".equals(mPrefs.mediaUri.getHost())) {
+                    // Fast search based on path in uri
+                    video = SubtitleUtils.findUriInScope(this, mPrefs.scopeUri, mPrefs.mediaUri);
+                } else {
+                    // Slow search based on matching metadata, no path in uri
+                    // Provider "com.android.providers.media.documents" when using "Videos" tab in file picker
+                    DocumentFile fileScope = DocumentFile.fromTreeUri(this, mPrefs.scopeUri);
+                    DocumentFile fileMedia = DocumentFile.fromSingleUri(this, mPrefs.mediaUri);
+                    video = SubtitleUtils.findDocInScope(fileScope, fileMedia);
+                }
+            } else if (ContentResolver.SCHEME_FILE.equals(scheme)) {
+                videoRaw = new File(mPrefs.mediaUri.getSchemeSpecificPart());
+                video = DocumentFile.fromFile(videoRaw);
+            }
+
+            if (video != null) {
+                DocumentFile subtitle = null;
+                if (mPrefs.scopeUri != null) {
+                    subtitle = SubtitleUtils.findSubtitle(video);
+                } else if (ContentResolver.SCHEME_FILE.equals(scheme)) {
+                    File parentRaw = videoRaw.getParentFile();
+                    DocumentFile dir = DocumentFile.fromFile(parentRaw);
+                    subtitle = SubtitleUtils.findSubtitle(video, dir);
+                }
+
+                if (subtitle != null) {
+                    handleSubtitles(subtitle.getUri());
                 }
             }
         }
     }
-    }
 
-    // ---------- Seçim pencereleri ----------
-    if (dialog.isNotEmpty()) {
-        val items: List<Opt>
-        val title: String
-        when (dialog) {
-            "speed" -> {
-                title = "Oynatma hızı"
-                items = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f).map { v -> Opt("${v}x", speed == v) { speed = v } }
-            }
-            "sleep" -> {
-                title = "Uyku zamanlayıcı"
-                items = listOf(0, 15, 30, 45, 60, 90).map { m -> Opt(if (m == 0) "Kapalı" else "$m dakika", sleepMin == m) { sleepMin = m } }
-            }
-            "audio" -> {
-                title = "Ses parçası"
-                items = tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }.map { g ->
-                    Opt(trackLabel(g.getTrackFormat(0), 0), g.isSelected) {
-                        exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon().setOverrideForType(TrackSelectionOverride(g.mediaTrackGroup, 0)).build()
-                    }
-                }.mapIndexed { i, o -> if (o.label.startsWith("Parça")) Opt("Parça ${i + 1}", o.sel, o.act) else o }
-            }
-            "sub" -> {
-                title = "Altyazı"
-                val off = exo.trackSelectionParameters.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT)
-                items = listOf(Opt("Kapalı", off) { setText(false) }) +
-                    tracks.groups.filter { it.type == C.TRACK_TYPE_TEXT }.map { g ->
-                        Opt(trackLabel(g.getTrackFormat(0), 0), g.isSelected && !off) {
-                            exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
-                                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
-                                .setOverrideForType(TrackSelectionOverride(g.mediaTrackGroup, 0)).build()
-                        }
-                    }
-            }
-            else -> {
-                title = "Görüntü kalitesi"
-                val auto = exo.trackSelectionParameters.overrides.none { it.value.type == C.TRACK_TYPE_VIDEO }
-                val list = mutableListOf(Opt("Otomatik", auto) {
-                    exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon().clearOverridesOfType(C.TRACK_TYPE_VIDEO).build()
-                })
-                tracks.groups.filter { it.type == C.TRACK_TYPE_VIDEO }.forEach { g ->
-                    for (i in 0 until g.length) {
-                        if (!g.isTrackSupported(i)) continue
-                        val f = g.getTrackFormat(i)
-                        val lbl = (if (f.height > 0) "${f.height}p" else "Parça ${i + 1}") + (if (f.bitrate > 0) " • ${f.bitrate / 1000} kbps" else "")
-                        list.add(Opt(lbl, g.isTrackSelected(i) && !auto) {
-                            exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon().setOverrideForType(TrackSelectionOverride(g.mediaTrackGroup, listOf(i))).build()
-                        })
-                    }
+    Uri findNext() {
+        // TODO: Unify with searchSubtitles()
+        if (mPrefs.scopeUri != null || isTvBox) {
+            DocumentFile video = null;
+            File videoRaw = null;
+
+            if (!isTvBox && mPrefs.scopeUri != null) {
+                if ("com.android.externalstorage.documents".equals(mPrefs.mediaUri.getHost())) {
+                    // Fast search based on path in uri
+                    video = SubtitleUtils.findUriInScope(this, mPrefs.scopeUri, mPrefs.mediaUri);
+                } else {
+                    // Slow search based on matching metadata, no path in uri
+                    // Provider "com.android.providers.media.documents" when using "Videos" tab in file picker
+                    DocumentFile fileScope = DocumentFile.fromTreeUri(this, mPrefs.scopeUri);
+                    DocumentFile fileMedia = DocumentFile.fromSingleUri(this, mPrefs.mediaUri);
+                    video = SubtitleUtils.findDocInScope(fileScope, fileMedia);
                 }
-                items = list
+            } else if (isTvBox) {
+                videoRaw = new File(mPrefs.mediaUri.getSchemeSpecificPart());
+                video = DocumentFile.fromFile(videoRaw);
+            }
+
+            if (video != null) {
+                DocumentFile next;
+                if (!isTvBox) {
+                    next = SubtitleUtils.findNext(video);
+                } else {
+                    File parentRaw = videoRaw.getParentFile();
+                    DocumentFile dir = DocumentFile.fromFile(parentRaw);
+                    next = SubtitleUtils.findNext(video, dir);
+                }
+                if (next != null) {
+                    return next.getUri();
+                }
             }
         }
-        AlertDialog(
-            onDismissRequest = { dialog = "" },
-            title = { Text(title) },
-            text = {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    if (items.isEmpty()) Text("Bu yayında seçenek yok.")
-                    items.forEach { o ->
-                        Row(Modifier.fillMaxWidth().tvFocus(28.dp).clickable { o.act(); dialog = "" }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                            RadioButton(o.sel, { o.act(); dialog = "" })
-                            Text(o.label)
-                        }
-                    }
+        return null;
+    }
+
+    void askForScope(boolean loadSubtitlesOnCancel, boolean skipToNextOnCancel) {
+        final AlertDialog.Builder builder = new AlertDialog.Builder(PlayerActivity.this);
+        builder.setMessage(String.format(getString(R.string.request_scope), getString(R.string.app_name)));
+        builder.setPositiveButton(android.R.string.ok, (dialogInterface, i) -> requestDirectoryAccess()
+        );
+        builder.setNegativeButton(android.R.string.cancel, (dialog, which) -> {
+            mPrefs.markScopeAsked();
+            if (loadSubtitlesOnCancel) {
+                loadSubtitleFile(mPrefs.mediaUri);
+            }
+            if (skipToNextOnCancel) {
+                nextUri = findNext();
+                if (nextUri != null) {
+                    skipToNext();
                 }
-            },
-            confirmButton = { TextButton(onClick = { dialog = "" }) { Text("Kapat") } }
-        )
+            }
+        });
+        final AlertDialog dialog = builder.create();
+        dialog.show();
     }
-}
 
-fun catIcon(n: String): String {
-    val l = n.lowercase()
-    return when {
-        "haber" in l || "news" in l -> "📰"; "spor" in l || "sport" in l -> "⚽"; "çocuk" in l || "cocuk" in l || "kid" in l || "cartoon" in l -> "🪁"
-        "belgesel" in l || "docu" in l -> "🌐"; "müzik" in l || "muzik" in l || "music" in l -> "🎵"; "dini" in l || "relig" in l -> "🕌"
-        "yerel" in l || "local" in l -> "📍"; "film" in l || "movie" in l || "sinema" in l -> "🎬"; "ulusal" in l || "national" in l -> "🇹🇷"
-        "tümü" in l -> "▦"
-        "aksiyon" in l -> "💥"; "bilim" in l -> "🚀"; "korku" in l -> "👻"; "komedi" in l -> "😂"; "dram" in l -> "🎭"; "romantik" in l -> "💕"
-        "animasyon" in l -> "🧸"; "gerilim" in l -> "🔪"; "macera" in l -> "🧭"; "fantastik" in l -> "🧙"; "savaş" in l -> "🎖"; "suç" in l -> "🕵"
-        l.firstOrNull()?.isDigit() == true -> "📅"; else -> "📺"
-    }
-}
-
-@Composable
-fun PanelTab(icon: String, label: String, color: Color, selected: Boolean, neon: Boolean = false, onClick: () -> Unit) {
-    if (neon) {
-        // Neon stil: koyu zemin, kategoriye özel renkli ince çizgi; seçili olan degrade dolgulu
-        val bg: Modifier = if (selected) Modifier.background(AkaiGradient, SlantShape)
-            else Modifier.background(Brush.horizontalGradient(listOf(color.copy(alpha = 0.55f), color.copy(alpha = 0.22f))), SlantShape)
-        Row(
-            Modifier.widthIn(max = 260.dp).clip(SlantShape).then(bg).border(1.2.dp, if (selected) Color.White else color.copy(alpha = 0.85f), SlantShape)
-                .tvFocus(0.dp).clickable(onClick = onClick).padding(horizontal = 18.dp, vertical = 11.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(icon, fontSize = 15.sp)
-            Spacer(Modifier.width(8.dp))
-            Text(label, fontSize = 14.sp, fontWeight = FontWeight.Black, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    void resetHideCallbacks() {
+        if (haveMedia && player != null && player.isPlaying()) {
+            // Keep controller UI visible - alternative to resetHideCallbacks()
+            playerView.setControllerShowTimeoutMs(PlayerActivity.CONTROLLER_TIMEOUT);
         }
-        return
     }
-    Row(
-        Modifier.widthIn(max = 260.dp).clip(SlantShape).background(if (selected) Color.White else color).tvFocus(0.dp).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 13.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(icon, fontSize = 15.sp)
-        Spacer(Modifier.width(8.dp))
-        Text(label, fontSize = 15.sp, fontWeight = FontWeight.Black, color = if (selected) Color(0xFF12121F) else Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-}
 
-/** Tam ekran oynatıcının düğmeleri: koyu yarı saydam zemin, hafif yuvarlak köşe, ince açık çerçeve. */
-@Composable
-fun NeonBtn(label: String, on: Boolean = false, tint: Color? = null, onClick: () -> Unit) {
-    val sh = RoundedCornerShape(9.dp)
-    Text(
-        label,
-        Modifier.clip(sh).background(if (on) Color(0xCC4A423B) else Color(0x99262220)).border(1.dp, if (on) Color(0x88FFFFFF) else Color(0x44FFFFFF), sh).tvFocus(9.dp).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
-        color = tint ?: Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1
-    )
-}
-
-val SlantShape = androidx.compose.foundation.shape.GenericShape { size, _ ->
-    val d = size.height * 0.3f
-    moveTo(d, 0f); lineTo(size.width, 0f); lineTo(size.width - d, size.height); lineTo(0f, size.height); close()
-}
-
-
-/** Açılmayan adresin sunucudan ne yanıt verdiğini kısaca özetler (hata ekranında gösterilir). */
-fun probeUrl(raw: String, ua: String): String = try {
-    val (u, h) = splitHeaders(raw)
-    val rb = okhttp3.Request.Builder().url(u).header("User-Agent", h.entries.firstOrNull { it.key.equals("user-agent", true) }?.value ?: ua).header("Range", "bytes=0-1023")
-    h.forEach { (k, v) -> if (!k.equals("user-agent", true)) rb.header(k, v) }
-    Http.client.newCall(rb.build()).execute().use { r ->
-        val ct = r.header("Content-Type").orEmpty().substringBefore(';')
-        val head = r.body?.source()?.let { src -> try { src.request(16); src.buffer.snapshot().utf8().take(16) } catch (e: Exception) { "" } }.orEmpty()
-        val kind = when {
-            head.startsWith("#EXTM3U") -> "HLS/M3U listesi"
-            head.contains("<html", true) || head.contains("<!DOC", true) -> "web sayfası (video değil)"
-            head.contains("ftyp") -> "MP4"
-            else -> ct.ifBlank { "bilinmiyor" }
+    private void updateLoading(final boolean enableLoading) {
+        if (enableLoading) {
+            exoPlayPause.setVisibility(View.GONE);
+            loadingProgressBar.setVisibility(View.VISIBLE);
+        } else {
+            loadingProgressBar.setVisibility(View.GONE);
+            exoPlayPause.setVisibility(View.VISIBLE);
+            if (focusPlay) {
+                focusPlay = false;
+                exoPlayPause.requestFocus();
+            }
         }
-        "Sunucu yanıtı: HTTP ${r.code} · $kind" + if (r.code == 403 || r.code == 401) " · erişim reddedildi (kimlik/IP kısıtı)" else if (r.code == 404 || r.code == 410) " · adres yok / süresi dolmuş" else ""
     }
-} catch (e: Exception) { "Sunucuya ulaşılamadı: ${e.javaClass.simpleName}${e.message?.let { " – ${it.take(60)}" } ?: ""}" }
+
+    @RequiresApi(api = Build.VERSION_CODES.O)
+    @Override
+    protected void onUserLeaveHint() {
+        if (mPrefs!= null && mPrefs.autoPiP && player != null && player.isPlaying() && Utils.isPiPSupported(this))
+            enterPiP();
+        else
+            super.onUserLeaveHint();
+    }
+
+    @RequiresApi(api = Build.VERSION_CODES.O)
+    private void enterPiP() {
+        final AppOpsManager appOpsManager = (AppOpsManager) getSystemService(Context.APP_OPS_SERVICE);
+        if (AppOpsManager.MODE_ALLOWED != appOpsManager.checkOpNoThrow(AppOpsManager.OPSTR_PICTURE_IN_PICTURE, android.os.Process.myUid(), getPackageName())) {
+            final Intent intent = new Intent("android.settings.PICTURE_IN_PICTURE_SETTINGS", Uri.fromParts("package", getPackageName(), null));
+            if (intent.resolveActivity(getPackageManager()) != null) {
+                startActivity(intent);
+            }
+            return;
+        }
+
+        if (player == null) {
+            return;
+        }
+
+        playerView.setControllerAutoShow(false);
+        playerView.hideController();
+
+        final Format format = player.getVideoFormat();
+
+        if (format != null) {
+            // https://github.com/google/ExoPlayer/issues/8611
+            // TODO: Test/disable on Android 11+
+            final View videoSurfaceView = playerView.getVideoSurfaceView();
+            if (videoSurfaceView instanceof SurfaceView) {
+                ((SurfaceView)videoSurfaceView).getHolder().setFixedSize(format.width, format.height);
+            }
+
+            Rational rational = Utils.getRational(format);
+            if (Build.VERSION.SDK_INT >= 33 &&
+                    getPackageManager().hasSystemFeature(FEATURE_EXPANDED_PICTURE_IN_PICTURE) &&
+                    (rational.floatValue() > rationalLimitWide.floatValue() || rational.floatValue() < rationalLimitTall.floatValue())) {
+                ((PictureInPictureParams.Builder)mPictureInPictureParamsBuilder).setExpandedAspectRatio(rational);
+            }
+            if (rational.floatValue() > rationalLimitWide.floatValue())
+                rational = rationalLimitWide;
+            else if (rational.floatValue() < rationalLimitTall.floatValue())
+                rational = rationalLimitTall;
+
+            ((PictureInPictureParams.Builder)mPictureInPictureParamsBuilder).setAspectRatio(rational);
+        }
+        enterPictureInPictureMode(((PictureInPictureParams.Builder)mPictureInPictureParamsBuilder).build());
+    }
+
+    void setEndControlsVisible(boolean visible) {
+        final int deleteVisible = (visible && haveMedia && Utils.isDeletable(this, mPrefs.mediaUri)) ? View.VISIBLE : View.INVISIBLE;
+        final int nextVisible = (visible && haveMedia && (nextUri != null || (mPrefs.askScope && !isTvBox))) ? View.VISIBLE : View.INVISIBLE;
+        findViewById(R.id.delete).setVisibility(deleteVisible);
+        findViewById(R.id.next).setVisibility(nextVisible);
+    }
+
+    void askDeleteMedia() {
+        final AlertDialog.Builder builder = new AlertDialog.Builder(PlayerActivity.this);
+        builder.setMessage(getString(R.string.delete_query));
+        builder.setPositiveButton(R.string.delete_confirmation, (dialogInterface, i) -> {
+            releasePlayer();
+            deleteMedia();
+            if (nextUri == null) {
+                haveMedia = false;
+                setEndControlsVisible(false);
+                playerView.setControllerShowTimeoutMs(-1);
+            } else {
+                skipToNext();
+            }
+        });
+        builder.setNegativeButton(android.R.string.cancel, (dialog, which) -> {});
+        final AlertDialog dialog = builder.create();
+        dialog.show();
+    }
+
+    void deleteMedia() {
+        try {
+            if (ContentResolver.SCHEME_CONTENT.equals(mPrefs.mediaUri.getScheme())) {
+                DocumentsContract.deleteDocument(getContentResolver(), mPrefs.mediaUri);
+            } else if (ContentResolver.SCHEME_FILE.equals(mPrefs.mediaUri.getScheme())) {
+                final File file = new File(mPrefs.mediaUri.getSchemeSpecificPart());
+                if (file.canWrite()) {
+                    file.delete();
+                }
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+
+    private void dispatchPlayPause() {
+        if (player == null)
+            return;
+
+        @Player.State int state = player.getPlaybackState();
+        if (state == Player.STATE_IDLE || state == Player.STATE_ENDED || !player.getPlayWhenReady()) {
+            shortControllerTimeout = true;
+            androidx.media3.common.util.Util.handlePlayButtonAction(player);
+        } else {
+            androidx.media3.common.util.Util.handlePauseButtonAction(player);
+        }
+    }
+
+    void skipToNext() {
+        if (nextUri != null) {
+            releasePlayer();
+            mPrefs.updateMedia(this, nextUri, null);
+            searchSubtitles();
+            initializePlayer();
+        }
+    }
+
+    void notifyAudioSessionUpdate(final boolean active) {
+        final Intent intent = new Intent(active ? AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION
+                : AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION);
+        intent.putExtra(AudioEffect.EXTRA_AUDIO_SESSION, player.getAudioSessionId());
+        intent.putExtra(AudioEffect.EXTRA_PACKAGE_NAME, getPackageName());
+        if (active) {
+            intent.putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_MOVIE);
+        }
+        try {
+            sendBroadcast(intent);
+        } catch (SecurityException e) {
+            e.printStackTrace();
+        }
+    }
+
+    void updateButtons(final boolean enable) {
+        if (buttonPiP != null) {
+            Utils.setButtonEnabled(this, buttonPiP, enable);
+        }
+        Utils.setButtonEnabled(this, buttonAspectRatio, enable);
+        if (isTvBox) {
+            Utils.setButtonEnabled(this, exoSettings, true);
+        } else {
+            Utils.setButtonEnabled(this, exoSettings, enable);
+        }
+    }
+
+    private void scaleStart() {
+        isScaling = true;
+        if (playerView.getResizeMode() != AspectRatioFrameLayout.RESIZE_MODE_ZOOM) {
+            playerView.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_ZOOM);
+        }
+        scaleFactor = playerView.getVideoSurfaceView().getScaleX();
+        playerView.removeCallbacks(playerView.textClearRunnable);
+        playerView.clearIcon();
+        playerView.setCustomErrorMessage((int)(scaleFactor * 100) + "%");
+        playerView.hideController();
+        isScaleStarting = true;
+    }
+
+    private void scale(boolean up) {
+        if (up) {
+            scaleFactor += 0.01;
+        } else {
+            scaleFactor -= 0.01;
+        }
+        scaleFactor = Utils.normalizeScaleFactor(scaleFactor, playerView.getScaleFit());
+        playerView.setScale(scaleFactor);
+        playerView.setCustomErrorMessage((int)(scaleFactor * 100) + "%");
+    }
+
+    private void scaleEnd() {
+        isScaling = false;
+        playerView.postDelayed(playerView.textClearRunnable, 200);
+        if (player != null && !player.isPlaying()) {
+            playerView.showController();
+        }
+        if (Math.abs(playerView.getScaleFit() - scaleFactor) < 0.01 / 2) {
+            playerView.setScale(1.f);
+            playerView.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_FIT);
+        }
+        updatebuttonAspectRatioIcon();
+    }
+
+    private void updatebuttonAspectRatioIcon() {
+        if (playerView.getResizeMode() == AspectRatioFrameLayout.RESIZE_MODE_ZOOM) {
+            buttonAspectRatio.setImageResource(R.drawable.ic_fit_screen_24dp);
+        } else {
+            buttonAspectRatio.setImageResource(R.drawable.ic_aspect_ratio_24dp);
+        }
+    }
+
+    private void updateButtonRotation() {
+        boolean portrait = getResources().getConfiguration().orientation == Configuration.ORIENTATION_PORTRAIT;
+        boolean auto = false;
+        try {
+            auto = Settings.System.getInt(getContentResolver(), Settings.System.ACCELEROMETER_ROTATION) == 1;
+        } catch (Settings.SettingNotFoundException e) {
+            e.printStackTrace();
+        }
+
+        if (mPrefs.orientation == Utils.Orientation.VIDEO) {
+            if (auto) {
+                buttonRotation.setImageResource(R.drawable.ic_screen_lock_rotation_24dp);
+            } else if (portrait) {
+                buttonRotation.setImageResource(R.drawable.ic_screen_lock_portrait_24dp);
+            } else {
+                buttonRotation.setImageResource(R.drawable.ic_screen_lock_landscape_24dp);
+            }
+        } else {
+            if (auto) {
+                buttonRotation.setImageResource(R.drawable.ic_screen_rotation_24dp);
+            } else if (portrait) {
+                buttonRotation.setImageResource(R.drawable.ic_screen_portrait_24dp);
+            } else {
+                buttonRotation.setImageResource(R.drawable.ic_screen_landscape_24dp);
+            }
+        }
+    }
+}
