@@ -57,15 +57,18 @@ private fun yearBucket(y: Int?): Pair<String, Int> = when {
 /** dim: 1 = tür, 2 = yıl. Kaynak kategorilerinden bağımsız yeni kategori listesi ve öğe → kategori eşlemesi üretir. */
 fun deriveCats(cat: Catalog, kind: Kind, dim: Int): Pair<List<Cat>, IdentityHashMap<Item, String>> {
     val names = cat.cats[kind].orEmpty().associate { it.id to it.name }
-    val map = IdentityHashMap<Item, String>()
+    val src = cat.items[kind].orEmpty()
+    val map = IdentityHashMap<Item, String>(src.size * 2)
     val count = LinkedHashMap<String, Int>()
     val labelOf = HashMap<String, String>()
     val orderOf = HashMap<String, Int>()
-    for (it in cat.items[kind].orEmpty()) {
+    // Kategori adından tür bir kez hesaplanır (binlerce içerik aynı kategoriyi paylaşır)
+    val genreOfCat = HashMap<String, String>()
+    for (it in src) {
         val cn = names[it.catId].orEmpty()
         val id: String; val label: String; val order: Int
         if (dim == 1) {
-            var g = genreOfName(cn)
+            var g = genreOfCat.getOrPut(it.catId) { genreOfName(cn) }
             if (g == "Diğer") g = GenreCache.get(it.title) ?: genreOfName(it.title)
             id = "g:$g"; label = g; order = GenreOrder.indexOf(g)
         } else {
@@ -78,6 +81,15 @@ fun deriveCats(cat: Catalog, kind: Kind, dim: Int): Pair<List<Cat>, IdentityHash
     return cats to map
 }
 
+/** Son hesaplanan kategori ayrımları saklanır: kaynak ya da kategori değiştirip geri dönünce anında açılır. */
+object DerivedCache {
+    private val lru = object : LinkedHashMap<String, Pair<List<Cat>, IdentityHashMap<Item, String>>>(8, 0.75f, true) {
+        override fun removeEldestEntry(e: MutableMap.MutableEntry<String, Pair<List<Cat>, IdentityHashMap<Item, String>>>?) = size > 6
+    }
+    private fun k(cat: Catalog, kind: Kind, dim: Int, ver: Int) = "${System.identityHashCode(cat.items[kind])}|$kind|$dim|$ver"
+    @Synchronized fun peek(cat: Catalog, kind: Kind, dim: Int, ver: Int) = lru[k(cat, kind, dim, ver)]
+    @Synchronized fun put(cat: Catalog, kind: Kind, dim: Int, ver: Int, v: Pair<List<Cat>, IdentityHashMap<Item, String>>) { lru[k(cat, kind, dim, ver)] = v }
+}
 
 /**
  * Kaynak kategorisinden türü anlaşılmayan filmleri/dizileri TMDB'den öğrenir (TMDB anahtarı gerekir).
@@ -92,7 +104,9 @@ object GenreCache {
     private val tried = ConcurrentHashMap.newKeySet<String>()
     private var loaded = false
 
-    private fun key(title: String) = title.substringBefore('(').substringBefore('[').lowercase(java.util.Locale("tr")).replace(Regex("[^\\p{L}\\p{N}]+"), "")
+    private val nonAlnum = Regex("[^\\p{L}\\p{N}]+")
+    private val trLocale = java.util.Locale("tr")
+    private fun key(title: String) = title.substringBefore('(').substringBefore('[').lowercase(trLocale).replace(nonAlnum, "")
     private fun file(): File? = ListCache.dir?.parentFile?.let { File(it, "genres.tsv") }
 
     @Synchronized private fun ensureLoaded() {
@@ -126,7 +140,7 @@ object GenreCache {
                         } catch (_: Exception) { }
                     } }.forEach { it.await() }
                     done += chunk.size
-                    if (done % 60 == 0) { save(); version++ }
+                    if (done % 400 == 0) { save(); version++ }
                     kotlinx.coroutines.delay(150)
                 }
             }

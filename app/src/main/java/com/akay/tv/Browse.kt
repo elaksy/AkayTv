@@ -39,6 +39,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.lazy.itemsIndexed
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -65,7 +66,14 @@ fun ContentScreen(kind: Kind, cat: Catalog, st: AppState, profile: Profile, radi
     // Filmler ve diziler: 0 kaynak kategorileri, 1 türe göre (Aksiyon, Bilim Kurgu…), 2 yıla göre
     val dim = if (kind == Kind.LIVE) 0 else pf.int("dm_$tag", 1)
     val genreVer = GenreCache.version
-    val derived = remember(cat, kind, dim, genreVer) { if (dim == 0) null else deriveCats(cat, kind, dim) }
+    // Tür/yıl ayrımı arka planda hesaplanır; daha önce hesaplandıysa anında gelir (ekran donmaz)
+    val derived by produceState(if (dim == 0) null else DerivedCache.peek(cat, kind, dim, genreVer), cat, kind, dim, genreVer) {
+        if (dim == 0) { value = null; return@produceState }
+        val hit = DerivedCache.peek(cat, kind, dim, genreVer)
+        if (hit != null) { value = hit; return@produceState }
+        value = withContext(Dispatchers.Default) { deriveCats(cat, kind, dim) }.also { DerivedCache.put(cat, kind, dim, genreVer, it) }
+    }
+    val derivedLoading = dim != 0 && derived == null
     // Türü anlaşılmayan içerikler TMDB'den öğrenilir (anahtar girilmişse)
     LaunchedEffect(cat, kind, dim, st.tmdbKey) {
         if (dim == 1 && kind != Kind.LIVE && st.tmdbKey.isNotBlank()) {
@@ -76,20 +84,25 @@ fun ContentScreen(kind: Kind, cat: Catalog, st: AppState, profile: Profile, radi
     val cats = remember(cat, kind, radio, derived) {
         derived?.first ?: cat.cats[kind].orEmpty().filter { if (kind != Kind.LIVE) true else radioRx.containsMatchIn(it.name) == radio }
     }
-    val idOf: (Item) -> String = remember(derived) { if (derived == null) ({ it: Item -> it.catId }) else ({ it: Item -> derived.second[it] ?: "" }) }
+    val idOf: (Item) -> String = remember(derived) { val d = derived; if (d == null) ({ it: Item -> it.catId }) else ({ it: Item -> d.second[it] ?: "" }) }
     val allowed = remember(cats) { cats.map { it.id }.toSet() }
     val sel = if (selRaw == "all" || selRaw == "fav" || selRaw in allowed) selRaw else "all"
     fun setSel(v: String) = pf.set("sel_$tag", v)
     val catName = remember(cats) { cats.associate { it.id to it.name } }
     val favKeys = st.favs[profile.id].orEmpty().toSet()
     val favFirst = pf.bool("favFirst", false)
-    val listAll = remember(cat, sel, q, favKeys, allowed, sort, favFirst, idOf) {
-        val l = cat.items[kind].orEmpty().filter {
-            idOf(it) in allowed && (sel == "all" || (sel == "fav" && it.key in favKeys) || sel == idOf(it)) &&
-                (q.isBlank() || it.title.contains(q, true))
+    // Süzme ve sıralama 60 bin içerikte bile ekranı dondurmaması için arka planda yapılır
+    val listAll by produceState(emptyList<Item>(), cat, kind, sel, q, favKeys, allowed, sort, favFirst, idOf, derivedLoading) {
+        if (derivedLoading) return@produceState
+        if (q.isNotBlank()) delay(200)
+        value = withContext(Dispatchers.Default) {
+            val l = cat.items[kind].orEmpty().filter {
+                idOf(it) in allowed && (sel == "all" || (sel == "fav" && it.key in favKeys) || sel == idOf(it)) &&
+                    (q.isBlank() || it.title.contains(q, true))
+            }
+            val sorted = when (sort) { 1 -> l.sortedBy { it.title.lowercase() }; 2 -> l.asReversed(); else -> l }
+            if (favFirst) sorted.sortedByDescending { it.key in favKeys } else sorted
         }
-        val sorted = when (sort) { 1 -> l.sortedBy { it.title.lowercase() }; 2 -> l.asReversed(); else -> l }
-        if (favFirst) sorted.sortedByDescending { it.key in favKeys } else sorted
     }
     // Aynı filmin devamları (Recep İvedik 1-2-3…) ve dizi bölümleri tek kartta toplanır
     val groupOn = kind != Kind.LIVE && pf.bool("grp_$tag", true)
@@ -225,7 +238,9 @@ fun ContentScreen(kind: Kind, cat: Catalog, st: AppState, profile: Profile, radi
             if (kind != Kind.LIVE) FilterChip(groupOn, { pf.set("grp_$tag", !groupOn) }, { Text(if (groupOn) "Gruplu ✓" else "Grupla", fontSize = 12.sp) })
         }
 
-        if (list.isEmpty()) {
+        if (derivedLoading) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        } else if (list.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Sonuç bulunamadı", color = Color.White.copy(alpha = 0.6f)) }
         } else if (mode == 2) {
             LazyVerticalGrid(GridCells.Adaptive(92.dp), Modifier.fillMaxSize(), gs, contentPadding = PaddingValues(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {

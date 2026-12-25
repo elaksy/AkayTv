@@ -247,7 +247,7 @@ fun MainScreen(st: AppState, profile: Profile, onSwitch: () -> Unit) {
             if (ok.isEmpty()) error = bad.firstOrNull()?.third?.exceptionOrNull()?.message ?: "Yüklenemedi"
             else {
                 apis = tags.associate { (a, t) -> t to a.takeIf { it.type == "xtream" }?.let { XtreamApi(it) } }
-                catalog = mergeCatalogs(ok.map { Triple(it.first, it.second, it.third.getOrThrow()) }, enabled.size > 1)
+                catalog = withContext(Dispatchers.Default) { mergeCatalogs(ok.map { Triple(it.first, it.second, it.third.getOrThrow()) }, enabled.size > 1) }
                 if (bad.isNotEmpty()) android.widget.Toast.makeText(ctx, "Yüklenemeyen liste: " + bad.joinToString { it.second.name }, android.widget.Toast.LENGTH_LONG).show()
             }
             loading = false
@@ -256,8 +256,9 @@ fun MainScreen(st: AppState, profile: Profile, onSwitch: () -> Unit) {
     }
     val hidL = st.prefs.str("hid_LIVE"); val hidM = st.prefs.str("hid_MOVIE"); val hidS = st.prefs.str("hid_SERIES")
     val hideAdult = st.prefs.bool("hideAdult", false)
-    val cat = remember(catalog, profile.kids, hideAdult, hidL, hidM, hidS) {
-        catalog?.let { c0 ->
+    val catState = produceState<Catalog?>(null, catalog, profile.kids, hideAdult, hidL, hidM, hidS) {
+        val c0 = catalog
+        value = if (c0 == null) null else withContext(Dispatchers.Default) {
             var c = if (profile.kids || hideAdult) c0.kidsSafe() else c0
             val hid = mapOf(Kind.LIVE to hidL, Kind.MOVIE to hidM, Kind.SERIES to hidS).mapValues { (_, v) -> v.split(',').filter { it.isNotEmpty() }.toSet() }
             if (hid.values.any { it.isNotEmpty() }) {
@@ -269,6 +270,7 @@ fun MainScreen(st: AppState, profile: Profile, onSwitch: () -> Unit) {
             c
         }
     }
+    val cat = catState.value
 
     fun startPlay(item: Item, url: String, title: String, key: String = item.key, queue: List<QItem> = emptyList()) {
         st.addRecent(profile.id, item)
