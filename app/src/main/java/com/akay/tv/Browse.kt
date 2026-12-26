@@ -293,28 +293,30 @@ private fun CatRail(cats: List<Cat>, sel: String, total: Int, onSel: (String) ->
     LaunchedEffect(sel) { val i = cats.indexOfFirst { it.id == sel }; if (i >= 0) st.animateScrollToItem((i + 2 - 2).coerceAtLeast(0)) }
     val tvm = tvMode()
     LazyColumn(Modifier.width(if (tvm) 78.dp else 112.dp).fillMaxHeight().padding(start = 8.dp, top = 4.dp), st, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        item { RailItem("▦", "Tümü", total.toString(), sel == "all") { onSel("all") } }
-        item { RailItem("★", "Favori", "", sel == "fav") { onSel("fav") } }
-        items(cats, key = { it.id }) { c ->
+        item { RailItem("▦", "Tümü", total.toString(), sel == "all", Color(RailColors[0])) { onSel("all") } }
+        item { RailItem("★", "Favori", "", sel == "fav", Color(RailColors[1])) { onSel("fav") } }
+        itemsIndexed(cats, key = { _, c -> c.id }) { i, c ->
             val m = rx.find(c.name)
             val nm = m?.groupValues?.get(1) ?: c.name; val cnt = m?.groupValues?.get(2).orEmpty()
-            RailItem(catIcon(nm), nm, cnt, sel == c.id) { onSel(c.id) }
+            RailItem(catIcon(nm), nm, cnt, sel == c.id, Color(RailColors[(i + 2) % RailColors.size])) { onSel(c.id) }
         }
     }
 }
 
+private val RailColors = listOf(0xFF2D3A5C, 0xFF2F6FB0, 0xFF1FA89A, 0xFF1FB36B, 0xFF7B4FD0, 0xFFE8663A, 0xFFB8478F, 0xFF4F7C88, 0xFFC9962B)
+
 @Composable
-private fun RailItem(icon: String, name: String, count: String, selected: Boolean, onClick: () -> Unit) {
+private fun RailItem(icon: String, name: String, count: String, selected: Boolean, color: Color, onClick: () -> Unit) {
     val sh = RoundedCornerShape(14.dp)
     val tvm = tvMode()
     Column(
-        Modifier.fillMaxWidth().clip(sh).background(if (selected) Violet.copy(alpha = 0.35f) else Color(0x14FFFFFF))
-            .border(1.dp, if (selected) Violet else Color(0x1FFFFFFF), sh).tvFocus(14.dp).clickable(onClick = onClick).padding(horizontal = 6.dp, vertical = if (tvm) 4.dp else 10.dp),
+        Modifier.fillMaxWidth().clip(sh).background(if (selected) Brush.verticalGradient(listOf(color, color.copy(alpha = 0.75f))) else Brush.verticalGradient(listOf(color.copy(alpha = 0.55f), color.copy(alpha = 0.22f))))
+            .border(if (selected) 2.dp else 1.dp, if (selected) Color.White else color.copy(alpha = 0.9f), sh).tvFocus(14.dp).clickable(onClick = onClick).padding(horizontal = 6.dp, vertical = if (tvm) 4.dp else 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(icon, fontSize = if (tvm) 12.sp else 20.sp)
         Text(name, Modifier.padding(top = 1.dp), fontSize = if (tvm) 8.sp else 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
-        if (count.isNotEmpty()) Text(count, fontSize = 10.sp, color = Color.White.copy(alpha = 0.5f))
+        if (count.isNotEmpty()) Text(count, fontSize = 10.sp, color = Color.White.copy(alpha = 0.75f))
     }
 }
 

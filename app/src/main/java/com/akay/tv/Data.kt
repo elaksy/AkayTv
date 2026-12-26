@@ -311,7 +311,12 @@ private fun loadCatalogRaw(a: Account): Catalog {
 
 // ---------- TMDB ----------
 object Tmdb {
-    private fun clean(t: String) = t.replace(Regex("[\\[(].*?[\\])]"), "").replace(Regex("^[A-Za-z]{2,3}\\s*[-|:]\\s*"), "").trim()
+    /** "Film Adı (2026) (Tür-Oyuncular…" gibi kirli başlıklardan yalnızca adı alır. */
+    private fun clean(t: String): String {
+        val head = t.substringBefore('(').substringBefore('[').trim()
+        val base = if (head.length >= 2) head else t.replace(Regex("[\\[(].*?[\\])]"), "")
+        return base.replace(Regex("^[A-Za-z]{2,3}\\s*[-|:]\\s*"), "").trim()
+    }
 
     private const val IMG = "https://image.tmdb.org/t/p/"
 
@@ -337,7 +342,8 @@ object Tmdb {
     /** Anahtar varsa TMDB; yoksa ya da sonuç bulunamazsa ücretsiz/anahtarsız kaynaklar (TVMaze, iTunes). */
     fun fetch(key: String, title: String, tv: Boolean, forcedId: String = ""): TmdbInfo? {
         val a = if (key.isNotBlank()) try { fetchTmdb(key, title, tv, forcedId) } catch (e: Exception) { null } else null
-        return a ?: try { FreeMeta.fetch(clean(title), tv) } catch (e: Exception) { null }
+        val year = Regex("\\((19|20)\\d\\d\\)").find(title)?.value?.trim('(', ')').orEmpty()
+        return a ?: try { FreeMeta.fetch(clean(title), tv, year) } catch (e: Exception) { null }
     }
 
     private fun fetchTmdb(key: String, title: String, tv: Boolean, forcedId: String = ""): TmdbInfo? {
