@@ -1056,8 +1056,15 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
             if (err != null && !inPip) Text("←", Modifier.align(Alignment.TopStart).padding(10.dp).clip(CircleShape).background(Color(0xBB000000)).tvFocus(26.dp).clickable { onClose() }.padding(horizontal = 16.dp, vertical = 8.dp), fontSize = 22.sp, color = Color.White)
             // Hata
             if (err != null && !inPip) {
-                Column(Modifier.align(Alignment.Center).padding(16.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xDD000000)).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(Modifier.align(Alignment.Center).padding(8.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xDD000000)).verticalScroll(rememberScrollState()).padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("Yayın açılamadı", color = Color.White, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CtlChip(0, "↻ Tekrar dene") { loadItem(cur) }
+                        if (live && pf.bool("altChannel", true) && queue.size > 1) CtlChip(0, "⏭ Başka kanal") { (queue.getOrNull(idx + 1) ?: queue.getOrNull(idx - 1))?.let { loadItem(it) } }
+                        CtlChip(0, "↗ Harici") { external() }
+                    }
+                    Spacer(Modifier.height(4.dp))
                     val si = streamInfo
                     val why = when {
                         si == null -> ""
@@ -1072,12 +1079,6 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
                     Text(err ?: "", color = Color.LightGray, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
                     if (probeInfo.isNotBlank()) Text(probeInfo, color = Color(0xFFFFC857), fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
                     if (pf.bool("autoRetry", true) && retry < 5) Text("Yeniden bağlanılıyor ($retry/5)…", color = Color.LightGray, fontSize = 12.sp)
-                    Spacer(Modifier.height(10.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        CtlChip(0, "↻ Tekrar dene") { loadItem(cur) }
-                        if (live && pf.bool("altChannel", true) && queue.size > 1) CtlChip(0, "⏭ Başka kanal") { (queue.getOrNull(idx + 1) ?: queue.getOrNull(idx - 1))?.let { loadItem(it) } }
-                        CtlChip(0, "↗ Harici") { external() }
-                    }
                 }
             }
         }

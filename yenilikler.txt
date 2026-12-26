@@ -1,3 +1,1 @@
-- Profil ekranında "Devam et" butonu; Mobil/TV seçimi yalnızca ilk girişte sorulur, sonra Ayarlar'dan değişir
-- Radyo sekmesine ulusal Türkiye radyoları eklendi (Ayarlar > Canlı TV'den kapatılabilir)
-- TMDB anahtarı artık yıldızlı gösteriliyor (göz simgesiyle açılır)
+- Oynatıcı hata ekranı: küçük (dikey) video alanında yazı kesilip düğmeler kayboluyordu; düğmeler yukarı alındı, içerik kaydırılabilir yapıldı
