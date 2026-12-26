@@ -1,1 +1,1 @@
-- Tablet ve geniş ekranlarda üst bilgi, arama çubuğu, alt menü ve kategori paneli daha ince (ekrana yaslı, yükseklikleri düşük)
+- (Geliştirici aracı) Emülatörde ekran görüntüsü alan iş akışı; uygulamayı etkilemez

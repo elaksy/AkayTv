@@ -1,0 +1,17 @@
+#EXTM3U
+#EXTINF:-1 group-title="Ulusal",Örnek Haber (1080p)
+https://example.invalid/live/1.m3u8
+#EXTINF:-1 group-title="Spor",Örnek Spor 1 (2080p)
+https://example.invalid/live/2.m3u8
+#EXTINF:-1 group-title="Spor",Örnek Spor 2 (3080p)
+https://example.invalid/live/3.m3u8
+#EXTINF:-1 group-title="Müzik",Örnek Müzik (4080p)
+https://example.invalid/live/4.m3u8
+#EXTINF:-1 group-title="Belgesel",Örnek Belgesel (5080p)
+https://example.invalid/live/5.m3u8
+#EXTINF:-1 group-title="Çocuk",Örnek Çocuk (6080p)
+https://example.invalid/live/6.m3u8
+#EXTINF:-1 group-title="Sinema",Örnek Sinema (7080p)
+https://example.invalid/live/7.m3u8
+#EXTINF:-1 group-title="Yaşam",Örnek Yaşam (8080p)
+https://example.invalid/live/8.m3u8
