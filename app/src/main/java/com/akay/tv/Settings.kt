@@ -206,6 +206,22 @@ fun SettingsScreen(st: AppState, profile: Profile, cat: Catalog?, onSwitch: () -
                     GhostButton("Değiştir") { onSwitch() }
                 }
             }
+            val curMode = isTvMode(pf, ctx)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                listOf(Triple("mobile", "📱", "Mobil"), Triple("tv", "📺", "TV")).forEach { (m, ic, nm) ->
+                    val on = (m == "tv") == curMode
+                    Column(
+                        Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
+                            .background(if (on) androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Violet, Pink)) else androidx.compose.ui.graphics.SolidColor(Color(0x14FFFFFF)))
+                            .border(if (on) 2.dp else 1.dp, if (on) Color.White else Color(0x33FFFFFF), RoundedCornerShape(16.dp))
+                            .tvFocus(16.dp).clickable { pf.set("uiMode", m) }.padding(vertical = 12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(ic, fontSize = 28.sp)
+                        Text(nm, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    }
+                }
+            }
             pages.forEach { (h, sub) ->
                 AkayCard(Modifier.tvFocus().clickable { page = h.first }) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -285,14 +301,6 @@ fun SettingsScreen(st: AppState, profile: Profile, cat: Catalog?, onSwitch: () -
             }
             "look" -> {
                 ThemePreview(cat, pf.int("iconSet", 2))
-                Group("🖥 Kullanım türü") {
-                    val cur = pf.str("uiMode", "")
-                    Row(Modifier.padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        FilterChip(cur == "mobile", { pf.set("uiMode", "mobile") }, { Text("📱 Mobil") })
-                        FilterChip(cur == "tv", { pf.set("uiMode", "tv") }, { Text("📺 TV (küçük kategori/çubuklar)") })
-                        FilterChip(cur == "", { pf.set("uiMode", "") }, { Text("Otomatik") })
-                    }
-                }
                 Group("🎨 Renk teması") {
                     Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Accents.forEachIndexed { i, a ->

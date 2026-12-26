@@ -292,7 +292,7 @@ private fun CatRail(cats: List<Cat>, sel: String, total: Int, onSel: (String) ->
     val st = rememberLazyListState()
     LaunchedEffect(sel) { val i = cats.indexOfFirst { it.id == sel }; if (i >= 0) st.animateScrollToItem((i + 2 - 2).coerceAtLeast(0)) }
     val tvm = tvMode()
-    LazyColumn(Modifier.width(if (tvm) 78.dp else 112.dp).fillMaxHeight().padding(start = 8.dp, top = 4.dp), st, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    LazyColumn(Modifier.width(if (tvm) 66.dp else 92.dp).fillMaxHeight().padding(start = 8.dp, top = 4.dp), st, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         item { RailItem("▦", "Tümü", total.toString(), sel == "all", Color(RailColors[0])) { onSel("all") } }
         item { RailItem("★", "Favori", "", sel == "fav", Color(RailColors[1])) { onSel("fav") } }
         itemsIndexed(cats, key = { _, c -> c.id }) { i, c ->
@@ -311,12 +311,12 @@ private fun RailItem(icon: String, name: String, count: String, selected: Boolea
     val tvm = tvMode()
     Column(
         Modifier.fillMaxWidth().clip(sh).background(if (selected) Brush.verticalGradient(listOf(color, color.copy(alpha = 0.75f))) else Brush.verticalGradient(listOf(color.copy(alpha = 0.55f), color.copy(alpha = 0.22f))))
-            .border(if (selected) 2.dp else 1.dp, if (selected) Color.White else color.copy(alpha = 0.9f), sh).tvFocus(14.dp).clickable(onClick = onClick).padding(horizontal = 6.dp, vertical = if (tvm) 4.dp else 10.dp),
+            .border(if (selected) 2.dp else 1.dp, if (selected) Color.White else color.copy(alpha = 0.9f), sh).tvFocus(14.dp).clickable(onClick = onClick).padding(horizontal = 4.dp, vertical = if (tvm) 3.dp else 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(icon, fontSize = if (tvm) 12.sp else 20.sp)
-        Text(name, Modifier.padding(top = 1.dp), fontSize = if (tvm) 8.sp else 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
-        if (count.isNotEmpty()) Text(count, fontSize = 10.sp, color = Color.White.copy(alpha = 0.75f))
+        Text(icon, fontSize = if (tvm) 11.sp else 16.sp)
+        Text(name, Modifier.padding(top = 1.dp), fontSize = if (tvm) 8.sp else 10.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
+        if (count.isNotEmpty()) Text(count, fontSize = 9.sp, color = Color.White.copy(alpha = 0.75f))
     }
 }
 

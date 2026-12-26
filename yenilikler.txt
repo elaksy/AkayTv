@@ -1,3 +1,2 @@
-- Soldaki kategori paneli artık renkli dolgulu (seçili kategori parlak)
-- Kirli başlıklardan (yıl, tür, oyuncu eklenmiş) doğru film adı çıkarılıyor; bilgi artık bulunabiliyor
-- Bilgi bulunamazsa Türkçe Vikipedi'den özet ve afiş
+- Mobil / TV seçimi Ayarlar'ın ilk sayfasında iki yatay simge olarak; Görünüm'den kaldırıldı
+- Soldaki kategori paneli biraz küçüldü, içerik için daha çok yer kaldı
