@@ -72,7 +72,7 @@ PY
 }
 adb logcat -c
 adb shell am start -n $PKG/.MainActivity
-sleep 25; shot ana 1
+sleep 20; tap_text "Deneme" || key KEYCODE_DPAD_CENTER; sleep 25; shot ana 1
 # --- Oynatıcı arayüzü (hero Oynat)
 tap_text "Oynat"; sleep 10; shot player-1 1; udump player-1; crash_check player
 adb shell input tap $((W/2)) $((H/2)); sleep 2; shot player-kontroller 1; udump player-kontroller
