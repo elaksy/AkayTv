@@ -178,7 +178,7 @@ fun ContentScreen(kind: Kind, cat: Catalog, st: AppState, profile: Profile, radi
 
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            val tvm = tvMode()
+            val tvm = compactUi()
             if (tvm) {
                 Row(Modifier.weight(1f).height(30.dp).clip(RoundedCornerShape(15.dp)).background(Color(0x33FFFFFF)).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("🔍", fontSize = 11.sp); Spacer(Modifier.width(6.dp))
@@ -291,7 +291,7 @@ private fun CatRail(cats: List<Cat>, sel: String, total: Int, onSel: (String) ->
     val rx = remember { Regex("^(.*) \\((\\d+)\\)$") }
     val st = rememberLazyListState()
     LaunchedEffect(sel) { val i = cats.indexOfFirst { it.id == sel }; if (i >= 0) st.animateScrollToItem((i + 2 - 2).coerceAtLeast(0)) }
-    val tvm = tvMode()
+    val tvm = compactUi()
     LazyColumn(Modifier.width(if (tvm) 66.dp else 92.dp).fillMaxHeight().padding(start = 8.dp, top = 4.dp), st, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         item { RailItem("▦", "Tümü", total.toString(), sel == "all", Color(RailColors[0])) { onSel("all") } }
         item { RailItem("★", "Favori", "", sel == "fav", Color(RailColors[1])) { onSel("fav") } }
@@ -308,7 +308,7 @@ private val RailColors = listOf(0xFF2D3A5C, 0xFF2F6FB0, 0xFF1FA89A, 0xFF1FB36B, 
 @Composable
 private fun RailItem(icon: String, name: String, count: String, selected: Boolean, color: Color, onClick: () -> Unit) {
     val sh = RoundedCornerShape(14.dp)
-    val tvm = tvMode()
+    val tvm = compactUi()
     Column(
         Modifier.fillMaxWidth().clip(sh).background(if (selected) Brush.verticalGradient(listOf(color, color.copy(alpha = 0.75f))) else Brush.verticalGradient(listOf(color.copy(alpha = 0.55f), color.copy(alpha = 0.22f))))
             .border(if (selected) 2.dp else 1.dp, if (selected) Color.White else color.copy(alpha = 0.9f), sh).tvFocus(14.dp).clickable(onClick = onClick).padding(horizontal = 4.dp, vertical = if (tvm) 3.dp else 6.dp),
