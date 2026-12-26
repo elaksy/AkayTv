@@ -1,1 +1,2 @@
-- Profil seçim ekranında profillerin altına Mobil / TV kullanım türü butonları eklendi (ilk girişte seçilir, Ayarlar'dan değiştirilebilir)
+- Kumandadaki arama / sesli komut tuşuna basınca uygulama ana sayfadaki aramayı açıyor ve sesli aramayı başlatıyor (cihaz destekliyorsa, desteklemezse yazma kutusu açılır)
+- Sistem aramasından (ACTION_SEARCH) gelen sorgu ana sayfa aramasına yazılıyor

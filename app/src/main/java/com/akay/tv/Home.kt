@@ -142,6 +142,20 @@ private fun HomeSearchBar(value: String, onChange: (String) -> Unit, modifier: M
     var seen by remember { mutableStateOf(false) }
     val fr = remember { androidx.compose.ui.focus.FocusRequester() }
     LaunchedEffect(editing) { if (editing) { kotlinx.coroutines.delay(60); try { fr.requestFocus() } catch (e: Exception) { } } }
+    fun startVoice() {
+        try {
+            voice.launch(android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, "tr-TR"))
+        } catch (e: Exception) { editing = true }
+    }
+    val busTick = SearchBus.tick
+    LaunchedEffect(busTick) {
+        if (busTick > 0) {
+            if (SearchBus.query.isNotBlank()) { onChange(SearchBus.query); SearchBus.query = "" }
+            else startVoice()
+        }
+    }
     Row(modifier.fillMaxWidth().height(if (tvm) 32.dp else 48.dp).clip(RoundedCornerShape(24.dp)).background(Color(0x33FFFFFF))
         .then(if (tvm) Modifier.tvFocus(16.dp).clickable { editing = true } else Modifier).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         Text("🔍", fontSize = 16.sp)
