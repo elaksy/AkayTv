@@ -12,13 +12,28 @@ object FreeMeta {
     private fun JsonObject.s(k: String): String = get(k)?.takeIf { !it.isJsonNull && it.isJsonPrimitive }?.asString.orEmpty()
     private fun html(t: String) = t.replace(Regex("<[^>]*>"), "").replace("&amp;", "&").replace("&quot;", "\"").replace("&#39;", "'").trim()
 
-    fun fetch(title: String, tv: Boolean): TmdbInfo? {
+    fun fetch(title: String, tv: Boolean, year: String = ""): TmdbInfo? {
         if (title.isBlank()) return null
         val k = (if (tv) "t:" else "m:") + title.lowercase()
         cache[k]?.let { return it }
-        val r = (if (tv) tvmaze(title) else itunes(title)) ?: (if (tv) itunes(title) else tvmaze(title))
+        val r = (if (tv) runCatching { tvmaze(title) }.getOrNull() else runCatching { itunes(title) }.getOrNull())
+            ?: (if (tv) runCatching { itunes(title) }.getOrNull() else runCatching { tvmaze(title) }.getOrNull())
+            ?: runCatching { wiki(title, tv, year) }.getOrNull()
         if (r != null) cache[k] = r
         return r
+    }
+
+    /** Türkçe Vikipedi: özet ve afiş (tür/oyuncu bilgisi yok). */
+    private fun wiki(title: String, tv: Boolean, year: String): TmdbInfo? {
+        val q = "$title " + (if (tv) "dizi" else "film") + (if (year.isNotEmpty()) " $year" else "")
+        val s = JsonParser.parseString(Http.get("https://tr.wikipedia.org/w/api.php?action=query&list=search&srlimit=1&format=json&srsearch=${enc(q)}")).asJsonObject
+        val hit = s.getAsJsonObject("query")?.getAsJsonArray("search")?.firstOrNull()?.asJsonObject ?: return null
+        val page = hit.s("title")
+        val d = JsonParser.parseString(Http.get("https://tr.wikipedia.org/api/rest_v1/page/summary/${enc(page).replace("+", "%20")}")).asJsonObject
+        val ex = d.s("extract")
+        if (ex.isBlank()) return null
+        val img = d.getAsJsonObject("thumbnail")?.s("source").orEmpty()
+        return TmdbInfo(ex, img, emptyList(), 0.0, year = year)
     }
 
     private fun tvmaze(title: String): TmdbInfo? {

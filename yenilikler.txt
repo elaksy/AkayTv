@@ -1,6 +1,3 @@
-- Üst köşede sayfa adı yerine renkli tarih ve saat
-- İlk ekranda 20 şirin avatar, isim ve Mobil / TV seçimi (Ayarlar > Görünüm'den değiştirilebilir)
-- TV kipinde alt menü, arama, kategori ve oynatıcı panelleri yaklaşık %50 küçüldü
-- Kumanda: oynatıcıda sağa basınca alttaki kategorilere geçiş, aşağıdan yukarı basınca üst düğmelere dönüş
-- Film sayfasında Oynat düğmesine otomatik odak ve geri okundan aşağı geçiş
-- TMDB anahtarı olmadan da film/dizi bilgisi (TVMaze ve iTunes)
+- Soldaki kategori paneli artık renkli dolgulu (seçili kategori parlak)
+- Kirli başlıklardan (yıl, tür, oyuncu eklenmiş) doğru film adı çıkarılıyor; bilgi artık bulunabiliyor
+- Bilgi bulunamazsa Türkçe Vikipedi'den özet ve afiş
