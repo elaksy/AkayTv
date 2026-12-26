@@ -175,7 +175,7 @@ fun AkaiBottomBar(selected: Int, onSelect: (Int) -> Unit) {
     val selBrush = if (neon) Brush.horizontalGradient(listOf(colors.first(), colors[colors.size / 2])) else AkaiGradient
     Box(Modifier.fillMaxWidth().padding(horizontal = if (tvMode()) 48.dp else 12.dp, vertical = if (tv) 3.dp else 8.dp)) {
         Row(
-            Modifier.fillMaxWidth()
+            Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min)
                 .then(if (neon) Modifier.shadow(14.dp, shape, ambientColor = colors[colors.size / 2], spotColor = colors.first()) else Modifier)
                 .clip(shape).background(Color(0xFF12121F))
                 .drawWithContent {
@@ -191,10 +191,10 @@ fun AkaiBottomBar(selected: Int, onSelect: (Int) -> Unit) {
                 val sel = i == selected
                 val fg by animateColorAsState(if (sel) Ink else Color.White.copy(alpha = 0.75f), label = "fg")
                 Column(
-                    Modifier.weight(1f).clip(RoundedCornerShape(22.dp))
+                    Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(22.dp))
                         .then(if (sel) Modifier.background(selBrush) else Modifier)
                         .tvFocus().clickable { onSelect(i) }.padding(vertical = if (tv) 2.dp else 7.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
                 ) {
                     NeonIcon(i, iconStyle, if (tv) 14.dp else 24.dp, sel)
                     Text(label, fontSize = if (tv) 8.sp else 9.sp, color = fg, fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
