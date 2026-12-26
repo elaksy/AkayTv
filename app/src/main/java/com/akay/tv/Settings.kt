@@ -314,7 +314,10 @@ fun SettingsScreen(st: AppState, profile: Profile, cat: Catalog?, onSwitch: () -
                     GhostButton("+ Profil ekle") { addProf = true }
                 }
                 Group("🎬 TMDB (afiş, özet, oyuncular)") {
-                    OutlinedTextField(tmdb, { tmdb = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("TMDB API anahtarı (ücretsiz)") }, shape = RoundedCornerShape(12.dp))
+                    var tmShow by remember { mutableStateOf(false) }
+                    OutlinedTextField(tmdb, { tmdb = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("TMDB API anahtarı (ücretsiz)") }, shape = RoundedCornerShape(12.dp),
+                        visualTransformation = if (tmShow) androidx.compose.ui.text.input.VisualTransformation.None else androidx.compose.ui.text.input.PasswordVisualTransformation('★'),
+                        trailingIcon = { Text(if (tmShow) "🙈" else "👁", Modifier.clickable { tmShow = !tmShow }.padding(8.dp)) })
                     Spacer(Modifier.height(10.dp))
                     GradButton("Kaydet") { st.setTmdb(tmdb); Toast.makeText(ctx, "Kaydedildi", Toast.LENGTH_SHORT).show() }
                 }
@@ -382,6 +385,7 @@ fun SettingsScreen(st: AppState, profile: Profile, cat: Catalog?, onSwitch: () -
                 Group("📺 Kanal listesi") {
                     SetSwitch(pf, "showLogos", true, "Kanal logoları")
                     SetSwitch(pf, "favFirst", false, "Favoriler önce", "Favori kanallar listenin başında görünür")
+                    SetSwitch(pf, "natRadio", true, "Ulusal radyolar", "Radyo sekmesine Türkiye radyolarını ekler (radio-browser.info dizini, internet gerekir)")
                     SetSwitch(pf, "showEpg", true, "EPG göster", "Kanal listesinde ve oynatıcıda şimdi / sonra program bilgisi (Xtream)")
                 }
                 Group("🔁 Bağlantı") {
