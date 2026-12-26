@@ -1,0 +1,25 @@
+OK   ekranda var: Kim izliyor
+OK   ekranda var: Mobil
+OK   ekranda var: TV
+OK   dokun: TV
+OK   dokun: Mobil
+OK   dokun: Deneme
+OK   ekranda var: Ana Ekran
+YOK  bulunamadı: Film, dizi veya kanal ara
+OK   çalışıyor (arama)
+YOK  ekranda yok: Oynat
+OK   dokun: Listem
+OK   çalışıyor (detay)
+OK   dokun: TV
+OK   çalışıyor (tv-modu)
+OK   dokun: Mobil
+OK   çalışıyor (mobil-modu)
+OK   çalışıyor (yeniden)
+OK   çalışıyor (arka-plan-donus)
+OK   çalışıyor (arama-tusu)
+data="7"
+Got IOException performing flipjava.io.FileNotFoundException: /dev/input/event0: open failed: EACCES (Permission denied)
+    // Injection Failed
+Events injected: 1200
+## Network stats: elapsed time=106179ms (0ms mobile, 0ms wifi, 106179ms not connected)
+OK   monkey sonrası çalışıyor
