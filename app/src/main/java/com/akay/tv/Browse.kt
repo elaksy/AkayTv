@@ -303,7 +303,6 @@ private fun CatRail(cats: List<Cat>, sel: String, total: Int, onSel: (String) ->
     }
 }
 
-@Composable
 private val RailColors = listOf(0xFF2D3A5C, 0xFF2F6FB0, 0xFF1FA89A, 0xFF1FB36B, 0xFF7B4FD0, 0xFFE8663A, 0xFFB8478F, 0xFF4F7C88, 0xFFC9962B)
 
 @Composable
