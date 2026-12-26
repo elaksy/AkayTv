@@ -141,7 +141,7 @@ class AppState(ctx: Context) {
 
     fun setTmdb(k: String) { tmdbKey = k.trim(); sp.edit().putString("tmdbKey", tmdbKey).apply() }
 
-    fun exportJson(): String = g.toJson(Backup(accounts, profiles, favs, recents, progress, tmdbKey))
+    fun exportJson(): String = g.toJson(Backup(accounts, profiles, favs, recents, progress, ""))
     fun importJson(json: String) {
         val b = g.fromJson(json, Backup::class.java)
         accounts = b.accounts; save("accounts", accounts)
@@ -149,7 +149,7 @@ class AppState(ctx: Context) {
         favs = b.favs; save("favs", favs)
         recents = b.recents; save("recents", recents)
         progress = b.progress; save("progress", progress)
-        setTmdb(b.tmdbKey)
+        if (b.tmdbKey.isNotBlank()) setTmdb(b.tmdbKey)
         setActive(accounts.firstOrNull()?.id ?: "")
     }
 }
