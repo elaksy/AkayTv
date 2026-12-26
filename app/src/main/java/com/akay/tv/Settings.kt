@@ -195,33 +195,53 @@ fun SettingsScreen(st: AppState, profile: Profile, cat: Catalog?, onSwitch: () -
     Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         if (page.isEmpty()) {
+            var avDlg by remember { mutableStateOf(false) }
+            val curMode = isTvMode(pf, ctx)
             AkayCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Avatar(profile.name, 56.dp, avatar = profile.avatar)
+                    Avatar(profile.name, 56.dp, Modifier.tvFocus(28.dp).clickable { avDlg = true }, profile.avatar)
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
                         Text(profile.name, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                        Text(if (profile.kids) "Çocuk profili" else "Standart profil", fontSize = 13.sp, color = Dim)
+                        Text(if (profile.kids) "Çocuk profili · avatara dokun, değiştir" else "Standart profil · avatara dokun, değiştir", fontSize = 12.sp, color = Dim)
                     }
                     GhostButton("Değiştir") { onSwitch() }
                 }
-            }
-            val curMode = isTvMode(pf, ctx)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                listOf(Triple("mobile", "📱", "Mobil"), Triple("tv", "📺", "TV")).forEach { (m, ic, nm) ->
-                    val on = (m == "tv") == curMode
-                    Column(
-                        Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
-                            .background(if (on) androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Violet, Pink)) else androidx.compose.ui.graphics.SolidColor(Color(0x14FFFFFF)))
-                            .border(if (on) 2.dp else 1.dp, if (on) Color.White else Color(0x33FFFFFF), RoundedCornerShape(16.dp))
-                            .tvFocus(16.dp).clickable { pf.set("uiMode", m) }.padding(vertical = 12.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text(ic, fontSize = 28.sp)
-                        Text(nm, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Spacer(Modifier.height(12.dp))
+                Text("Kullanım türü", fontSize = 12.sp, color = Dim)
+                Spacer(Modifier.height(6.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    listOf(Triple("mobile", "📱", "Mobil"), Triple("tv", "📺", "TV")).forEach { (m, ic, nm) ->
+                        val on = (m == "tv") == curMode
+                        Row(
+                            Modifier.weight(1f).clip(RoundedCornerShape(14.dp))
+                                .background(if (on) androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Violet, Pink)) else androidx.compose.ui.graphics.SolidColor(Color(0x14FFFFFF)))
+                                .border(if (on) 2.dp else 1.dp, if (on) Color.White else Color(0x33FFFFFF), RoundedCornerShape(14.dp))
+                                .tvFocus(14.dp).clickable { pf.set("uiMode", m) }.padding(vertical = 10.dp),
+                            horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(ic, fontSize = 22.sp); Spacer(Modifier.width(8.dp))
+                            Text(nm, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        }
                     }
                 }
             }
+            if (avDlg) AlertDialog(
+                onDismissRequest = { avDlg = false }, title = { Text("Avatar seç") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                        AvatarEmoji.indices.chunked(5).forEach { row ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                row.forEach { i ->
+                                    Avatar("", 44.dp, Modifier.then(if (profile.avatar == i + 1) Modifier.border(3.dp, Color.White, CircleShape) else Modifier)
+                                        .tvFocus(22.dp).clickable { st.setProfileAvatar(profile.id, i + 1); avDlg = false }, i + 1)
+                                }
+                            }
+                        }
+                    }
+                },
+                confirmButton = { TextButton({ avDlg = false }) { Text("Kapat") } }
+            )
             pages.forEach { (h, sub) ->
                 AkayCard(Modifier.tvFocus().clickable { page = h.first }) {
                     Row(verticalAlignment = Alignment.CenterVertically) {

@@ -223,7 +223,8 @@ fun ProfileGate(st: AppState, onPick: (Profile) -> Unit) {
 
 // ======================= ANA İSKELET =======================
 @Composable
-fun MainScreen(st: AppState, profile: Profile, onSwitch: () -> Unit) {
+fun MainScreen(st: AppState, profile0: Profile, onSwitch: () -> Unit) {
+    val profile = st.profiles.firstOrNull { it.id == profile0.id } ?: profile0
     val enabled = st.accounts.filter { st.prefs.bool("accOn_${it.id}", true) }
     val account = enabled.firstOrNull()
     val enabledKey = enabled.joinToString(",") { it.id }
