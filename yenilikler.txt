@@ -1,2 +1,3 @@
-- Mobil / TV seçimi Ayarlar'ın ilk sayfasında iki yatay simge olarak; Görünüm'den kaldırıldı
-- Soldaki kategori paneli biraz küçüldü, içerik için daha çok yer kaldı
+- Ana sayfa arama çubuğuna sesli arama (mikrofon)
+- Gruplanmış dizi/film artık doğrudan bilgi sayfasında açılıyor: altında sezon/bölüm listesi, "Devam / Önceki bölüm / Sonraki bölüm" düğmeleri
+- Oynatma sırası bölüm bölüm devam ediyor

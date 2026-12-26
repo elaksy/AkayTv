@@ -189,3 +189,6 @@ fun GroupDialog(title: String, members: List<Item>, series: Boolean, onOpen: (It
         confirmButton = { TextButton(onClick = onClose) { Text("Kapat") } }
     )
 }
+
+/** Gruplanmış kartın üyeleri; Ayrıntı ekranı bölüm/film listesini buradan okur. */
+object GroupStore { val m = java.util.concurrent.ConcurrentHashMap<String, List<Item>>() }

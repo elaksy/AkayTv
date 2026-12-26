@@ -116,8 +116,8 @@ fun ContentScreen(kind: Kind, cat: Catalog, st: AppState, profile: Profile, radi
     }
     val list = grouped.first
     var groupOpen by remember { mutableStateOf<Item?>(null) }
-    val open: (Item) -> Unit = { if (it.from == "grp") groupOpen = it else onOpen(it) }
-    groupOpen?.let { g -> GroupDialog(g.title, grouped.second[g.id].orEmpty(), kind == Kind.SERIES, { m -> groupOpen = null; onOpen(m) }) { groupOpen = null } }
+    LaunchedEffect(grouped) { GroupStore.m.putAll(grouped.second) }
+    val open: (Item) -> Unit = { onOpen(it) }
 
     val voice = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         r.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let { q = it }
