@@ -104,7 +104,7 @@ fun AkaiWordmark(size: TextUnit = 22.sp) {
 /** Her sekmenin üstündeki başlık şeridi: logo, sayfa adı, profil avatarı. */
 @Composable
 fun AkaiHeader(title: String, profileName: String, onBack: (() -> Unit)? = null, avatar: Int = 0, onProfile: () -> Unit) {
-    val tv = tvMode()
+    val tv = compactUi()
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = if (tv) 4.dp else 10.dp), verticalAlignment = Alignment.CenterVertically) {
         if (onBack != null) {
             Text("←", Modifier.clip(androidx.compose.foundation.shape.CircleShape).tvFocus(20.dp).clickable(onClick = onBack).padding(horizontal = 10.dp, vertical = 4.dp), fontSize = 22.sp, color = Color.White)
@@ -159,7 +159,7 @@ private val BarPalettes: List<List<Color>?> = listOf(
 
 @Composable
 fun AkaiBottomBar(selected: Int, onSelect: (Int) -> Unit) {
-    val tv = tvMode()
+    val tv = compactUi()
     val items = listOf("🏠" to "Ana Ekran", "📺" to "Canlı TV", "🎬" to "Filmler", "🎞" to "Diziler", "📻" to "Radyo", "⚙" to "Ayarlar")
     val iconStyle = LocalPrefs.current.int("iconSet", 2)
     val shape = RoundedCornerShape(28.dp)
@@ -173,7 +173,7 @@ fun AkaiBottomBar(selected: Int, onSelect: (Int) -> Unit) {
         label = "barShift"
     ) else remember { mutableStateOf(0f) }
     val selBrush = if (neon) Brush.horizontalGradient(listOf(colors.first(), colors[colors.size / 2])) else AkaiGradient
-    Box(Modifier.fillMaxWidth().padding(horizontal = if (tv) 48.dp else 12.dp, vertical = if (tv) 3.dp else 8.dp)) {
+    Box(Modifier.fillMaxWidth().padding(horizontal = if (tvMode()) 48.dp else 12.dp, vertical = if (tv) 3.dp else 8.dp)) {
         Row(
             Modifier.fillMaxWidth()
                 .then(if (neon) Modifier.shadow(14.dp, shape, ambientColor = colors[colors.size / 2], spotColor = colors.first()) else Modifier)
@@ -232,6 +232,10 @@ fun isTvMode(pf: Prefs, ctx: android.content.Context): Boolean {
     if (!ctx.packageManager.hasSystemFeature("android.hardware.touchscreen")) return true
     return try { (ctx.getSystemService(android.content.Context.UI_MODE_SERVICE) as android.app.UiModeManager).currentModeType == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION } catch (e: Exception) { false }
 }
+/** TV ya da geniş ekran (tablet): çubuklar ve kategoriler daha ince çizilir. */
+@Composable
+fun compactUi(): Boolean = tvMode() || androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
+
 @Composable
 fun tvMode(): Boolean { val pf = LocalPrefs.current; return isTvMode(pf, androidx.compose.ui.platform.LocalContext.current) }
 

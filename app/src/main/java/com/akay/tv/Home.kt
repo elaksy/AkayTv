@@ -130,7 +130,7 @@ fun HomeScreen(st: AppState, profile: Profile, cat: Catalog, account: Account?, 
 
 @Composable
 private fun HomeSearchBar(value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier) {
-    val tvm = tvMode()
+    val tvm = compactUi()
     val vctx = androidx.compose.ui.platform.LocalContext.current
     val voice = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { r ->
         r.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let { onChange(it) }
