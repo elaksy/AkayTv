@@ -1,3 +1,2 @@
-- Arka plan parıltısı kaldırıldı (yazıların siyah görünmesine yol açıyordu, yazılar yeniden beyaz)
-- Ana sayfadaki kayan afiş alanı çerçeveli, dolu bir kart içine alındı
-- Canlı TV, Filmler ve Diziler listeleri çerçeveli, dolu bir panel içinde
+- Ayarlar'ın ilk kartında avatar, isim ve hemen altında Mobil / TV seçimi bir arada
+- Avatara dokununca avatar değiştirilebiliyor
