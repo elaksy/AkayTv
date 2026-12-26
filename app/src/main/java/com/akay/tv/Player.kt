@@ -375,6 +375,7 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
     val rootFr = remember { FocusRequester() }
     val playFr = remember { FocusRequester() }
     val panelFr = remember { FocusRequester() }
+    val topFr = remember { FocusRequester() }
     var hud by remember { mutableStateOf("") }
     var extSub by remember { mutableStateOf<Uri?>(null) }
     var subShift by remember { mutableStateOf(0L) }       // dosyadan yüklenen altyazının gecikmesi (ms)
@@ -842,7 +843,7 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
                         Column(Modifier.weight(1f).padding(end = 10.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 if (cur.image.isNotBlank()) { coil.compose.AsyncImage(cur.image, null, Modifier.size(46.dp), contentScale = androidx.compose.ui.layout.ContentScale.Fit); Spacer(Modifier.width(10.dp)) }
-                                Text(cur.title, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(cur.title, color = Color.White, fontSize = if (tvMode()) 15.sp else 22.sp, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             if (live && pf.bool("showEpg", true)) {
                                 epgNow?.let { Text("Şimdi: ${it.title}", Modifier.padding(top = 4.dp), color = Color.White, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
@@ -850,8 +851,15 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
                             }
                         }
                         Column(horizontalAlignment = Alignment.End, modifier = Modifier.weight(1.6f, fill = false)) {
-                            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                NeonBtn("🖼 Görüntü" + if (openGroup == 0) " ▴" else " ▾", openGroup == 0) { touch++; infoOpen = false; openGroup = if (openGroup == 0) -1 else 0 }
+                            val fmTop = androidx.compose.ui.platform.LocalFocusManager.current
+                            Row(Modifier.onPreviewKeyEvent { e ->
+                                if (e.type == KeyEventType.KeyDown && e.key == Key.DirectionRight) {
+                                    // Sağa kayacak yer yoksa alttaki kategorilere geç
+                                    if (!fmTop.moveFocus(androidx.compose.ui.focus.FocusDirection.Right)) fmTop.moveFocus(androidx.compose.ui.focus.FocusDirection.Down)
+                                    true
+                                } else false
+                            }.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                NeonBtn("🖼 Görüntü" + if (openGroup == 0) " ▴" else " ▾", openGroup == 0, null, Modifier.focusRequester(topFr)) { touch++; infoOpen = false; openGroup = if (openGroup == 0) -1 else 0 }
                                 NeonBtn("ℹ Bilgi", infoOpen) { touch++; openGroup = -1; infoOpen = !infoOpen }
                                 NeonBtn("⚙ Ayarlar" + if (openGroup == 1) " ▴" else " ▾", openGroup == 1) { touch++; infoOpen = false; openGroup = if (openGroup == 1) -1 else 1 }
                                 NeonBtn("🔒") { locked = true; controls = false }
@@ -988,31 +996,39 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
                 val tabs = listOf("all" to "Tümü") + req.cats
                 val pls = rememberLazyListState(initialFirstVisibleItemIndex = (idx - 2).coerceAtLeast(0))
                 var searchDlg by remember { mutableStateOf(false) }
-                val panelShape = RoundedCornerShape(22.dp)
+                val tvm = tvMode()
+                val fm = androidx.compose.ui.platform.LocalFocusManager.current
+                val panelShape = RoundedCornerShape(if (tvm) 14.dp else 22.dp)
                 LaunchedEffect(pls.isScrollInProgress) { if (pls.isScrollInProgress) touch++ }
-                Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp).clip(panelShape).background(Color(0xEE07070F)).border(1.2.dp, AkaiGradient, panelShape)) {
-                    Spacer(Modifier.height(10.dp))
-                    Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 10.dp, vertical = if (tvm) 4.dp else 8.dp).clip(panelShape).background(Color(0xEE07070F)).border(1.2.dp, AkaiGradient, panelShape)) {
+                    Spacer(Modifier.height(if (tvm) 4.dp else 10.dp))
+                    Row(Modifier.onPreviewKeyEvent { e ->
+                        if (e.type == KeyEventType.KeyDown && e.key == Key.DirectionUp) {
+                            // Yukarıda odaklanacak bir yer yoksa üst düğmelere geç
+                            if (!fm.moveFocus(androidx.compose.ui.focus.FocusDirection.Up)) { try { topFr.requestFocus() } catch (x: Exception) { } }
+                            true
+                        } else false
+                    }.horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         PanelTab("🔍", "ARA", Color(tabColors[0]), qry.isNotEmpty(), neon = true) { searchDlg = true }
                         tabs.forEachIndexed { i, (id, name) -> PanelTab(catIcon(name), name.uppercase(), Color(tabColors[(i + 1) % tabColors.size]), catSel == id, neon = true) { catSel = id } }
                     }
-                    LazyRow(state = pls, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    LazyRow(state = pls, contentPadding = PaddingValues(horizontal = 12.dp, vertical = if (tvm) 5.dp else 10.dp), horizontalArrangement = Arrangement.spacedBy(if (tvm) 6.dp else 10.dp)) {
                         itemsIndexed(queue, key = { _, q -> q.key }) { _, q ->
                             val sel = q.key == cur.key
                             val cs = RoundedCornerShape(14.dp)
                             Column(
-                                Modifier.width(112.dp).then(if (sel) Modifier.focusRequester(panelFr) else Modifier).clip(cs)
+                                Modifier.width(if (tvm) 78.dp else 112.dp).then(if (sel) Modifier.focusRequester(panelFr) else Modifier).clip(cs)
                                     .background(if (sel) Color(0x33FFFFFF) else Color(0x1AFFFFFF))
                                     .border(if (sel) 2.dp else 1.dp, if (sel) AkaiGradient else Brush.linearGradient(listOf(Color(0x44FFFFFF), Color(0x22FFFFFF))), cs)
-                                    .tvFocus(14.dp).clickable { touch++; loadItem(q); panel = false }.padding(8.dp),
+                                    .tvFocus(14.dp).clickable { touch++; loadItem(q); panel = false }.padding(if (tvm) 4.dp else 8.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                Box(Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(10.dp)).background(Color(0x22FFFFFF)), contentAlignment = Alignment.Center) {
-                                    if (q.image.isBlank()) Text(q.title.take(2).uppercase(), fontSize = 20.sp, fontWeight = FontWeight.Black, color = Color.White.copy(alpha = 0.7f))
+                                Box(Modifier.fillMaxWidth().height(if (tvm) 32.dp else 56.dp).clip(RoundedCornerShape(10.dp)).background(Color(0x22FFFFFF)), contentAlignment = Alignment.Center) {
+                                    if (q.image.isBlank()) Text(q.title.take(2).uppercase(), fontSize = if (tvm) 12.sp else 20.sp, fontWeight = FontWeight.Black, color = Color.White.copy(alpha = 0.7f))
                                     else coil.compose.AsyncImage(q.image, null, Modifier.fillMaxSize().padding(4.dp), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
                                 }
                                 Spacer(Modifier.height(4.dp))
-                                Text(q.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                                Text(q.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = if (tvm) 9.sp else 12.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
                             }
                         }
                     }
@@ -1220,39 +1236,41 @@ fun catIcon(n: String): String {
 
 @Composable
 fun PanelTab(icon: String, label: String, color: Color, selected: Boolean, neon: Boolean = false, onClick: () -> Unit) {
+    val tvm = tvMode()
     if (neon) {
         // Neon stil: koyu zemin, kategoriye özel renkli ince çizgi; seçili olan degrade dolgulu
         val bg: Modifier = if (selected) Modifier.background(AkaiGradient, SlantShape)
             else Modifier.background(Brush.horizontalGradient(listOf(color.copy(alpha = 0.55f), color.copy(alpha = 0.22f))), SlantShape)
         Row(
             Modifier.widthIn(max = 260.dp).clip(SlantShape).then(bg).border(1.2.dp, if (selected) Color.White else color.copy(alpha = 0.85f), SlantShape)
-                .tvFocus(0.dp).clickable(onClick = onClick).padding(horizontal = 18.dp, vertical = 11.dp),
+                .tvFocus(0.dp).clickable(onClick = onClick).padding(horizontal = if (tvm) 10.dp else 18.dp, vertical = if (tvm) 4.dp else 11.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(icon, fontSize = 15.sp)
-            Spacer(Modifier.width(8.dp))
-            Text(label, fontSize = 14.sp, fontWeight = FontWeight.Black, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(icon, fontSize = if (tvm) 10.sp else 15.sp)
+            Spacer(Modifier.width(if (tvm) 4.dp else 8.dp))
+            Text(label, fontSize = if (tvm) 9.sp else 14.sp, fontWeight = FontWeight.Black, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         return
     }
     Row(
-        Modifier.widthIn(max = 260.dp).clip(SlantShape).background(if (selected) Color.White else color).tvFocus(0.dp).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 13.dp),
+        Modifier.widthIn(max = 260.dp).clip(SlantShape).background(if (selected) Color.White else color).tvFocus(0.dp).clickable(onClick = onClick).padding(horizontal = if (tvm) 10.dp else 16.dp, vertical = if (tvm) 5.dp else 13.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(icon, fontSize = 15.sp)
-        Spacer(Modifier.width(8.dp))
-        Text(label, fontSize = 15.sp, fontWeight = FontWeight.Black, color = if (selected) Color(0xFF12121F) else Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(icon, fontSize = if (tvm) 10.sp else 15.sp)
+        Spacer(Modifier.width(if (tvm) 4.dp else 8.dp))
+        Text(label, fontSize = if (tvm) 9.sp else 15.sp, fontWeight = FontWeight.Black, color = if (selected) Color(0xFF12121F) else Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
 /** Tam ekran oynatıcının düğmeleri: koyu yarı saydam zemin, hafif yuvarlak köşe, ince açık çerçeve. */
 @Composable
-fun NeonBtn(label: String, on: Boolean = false, tint: Color? = null, onClick: () -> Unit) {
+fun NeonBtn(label: String, on: Boolean = false, tint: Color? = null, mod: Modifier = Modifier, onClick: () -> Unit) {
     val sh = RoundedCornerShape(9.dp)
+    val tvm = tvMode()
     Text(
         label,
-        Modifier.clip(sh).background(if (on) Color(0xCC4A423B) else Color(0x99262220)).border(1.dp, if (on) Color(0x88FFFFFF) else Color(0x44FFFFFF), sh).tvFocus(9.dp).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
-        color = tint ?: Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1
+        mod.clip(sh).background(if (on) Color(0xCC4A423B) else Color(0x99262220)).border(1.dp, if (on) Color(0x88FFFFFF) else Color(0x44FFFFFF), sh).tvFocus(9.dp).clickable(onClick = onClick).padding(horizontal = if (tvm) 9.dp else 16.dp, vertical = if (tvm) 4.dp else 10.dp),
+        color = tint ?: Color.White, fontSize = if (tvm) 10.sp else 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1
     )
 }
 

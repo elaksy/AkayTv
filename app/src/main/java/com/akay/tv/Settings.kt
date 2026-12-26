@@ -197,7 +197,7 @@ fun SettingsScreen(st: AppState, profile: Profile, cat: Catalog?, onSwitch: () -
         if (page.isEmpty()) {
             AkayCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Avatar(profile.name, 56.dp)
+                    Avatar(profile.name, 56.dp, avatar = profile.avatar)
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
                         Text(profile.name, fontSize = 20.sp, fontWeight = FontWeight.Bold)
@@ -268,7 +268,7 @@ fun SettingsScreen(st: AppState, profile: Profile, cat: Catalog?, onSwitch: () -
                 Group("👥 Profiller") {
                     st.profiles.forEach { p ->
                         Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Avatar(p.name, 34.dp)
+                            Avatar(p.name, 34.dp, avatar = p.avatar)
                             Spacer(Modifier.width(10.dp))
                             Text("${p.name}${if (p.kids) " 🧒" else ""}${if (p.pin.isNotEmpty()) " 🔒" else ""}", Modifier.weight(1f))
                             if (p.id != profile.id) TextButton(onClick = { confirm = "“${p.name}” profili silinsin mi?" to { st.removeProfile(p.id) } }) { Text("Sil") }
@@ -285,6 +285,14 @@ fun SettingsScreen(st: AppState, profile: Profile, cat: Catalog?, onSwitch: () -
             }
             "look" -> {
                 ThemePreview(cat, pf.int("iconSet", 2))
+                Group("🖥 Kullanım türü") {
+                    val cur = pf.str("uiMode", "")
+                    Row(Modifier.padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        FilterChip(cur == "mobile", { pf.set("uiMode", "mobile") }, { Text("📱 Mobil") })
+                        FilterChip(cur == "tv", { pf.set("uiMode", "tv") }, { Text("📺 TV (küçük kategori/çubuklar)") })
+                        FilterChip(cur == "", { pf.set("uiMode", "") }, { Text("Otomatik") })
+                    }
+                }
                 Group("🎨 Renk teması") {
                     Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Accents.forEachIndexed { i, a ->

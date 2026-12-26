@@ -1,1 +1,6 @@
-- "＋ Listem" düğmesi: filmleri ve dizileri favorilerden ayrı bir izleme listesine ekle; Ana ekranda "İzleme listem" rafında görünür.
+- Üst köşede sayfa adı yerine renkli tarih ve saat
+- İlk ekranda 20 şirin avatar, isim ve Mobil / TV seçimi (Ayarlar > Görünüm'den değiştirilebilir)
+- TV kipinde alt menü, arama, kategori ve oynatıcı panelleri yaklaşık %50 küçüldü
+- Kumanda: oynatıcıda sağa basınca alttaki kategorilere geçiş, aşağıdan yukarı basınca üst düğmelere dönüş
+- Film sayfasında Oynat düğmesine otomatik odak ve geri okundan aşağı geçiş
+- TMDB anahtarı olmadan da film/dizi bilgisi (TVMaze ve iTunes)

@@ -12,6 +12,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -53,11 +55,14 @@ fun DetailScreen(item: Item, st: AppState, profile: Profile, api: XtreamApi?, on
     val fav = st.isFav(profile.id, item)
     val image = info?.poster?.ifEmpty { null } ?: item.image.ifEmpty { null }
 
+    val playFr = remember { androidx.compose.ui.focus.FocusRequester() }
+    val tvm = tvMode()
+    LaunchedEffect(item.key) { if (tvm) { kotlinx.coroutines.delay(350); try { playFr.requestFocus() } catch (e: Exception) { } } }
+    Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        Box(Modifier.fillMaxWidth().height(400.dp)) {
-            AsyncImage(info?.backdrop?.ifEmpty { null } ?: image, null, Modifier.fillMaxWidth().height(300.dp).background(CardBg), contentScale = ContentScale.Crop, alignment = Alignment.TopCenter)
-            Box(Modifier.fillMaxWidth().height(300.dp).background(Brush.verticalGradient(listOf(Color(0x66000000), Color(0x00000000), MaterialTheme.colorScheme.background))))
-            Text("←", Modifier.padding(12.dp).clip(CircleShape).background(Color(0x66000000)).clickable { onBack() }.padding(horizontal = 14.dp, vertical = 6.dp), fontSize = 22.sp)
+        Box(Modifier.fillMaxWidth().height(if (tvm) 260.dp else 400.dp)) {
+            AsyncImage(info?.backdrop?.ifEmpty { null } ?: image, null, Modifier.fillMaxWidth().height(if (tvm) 200.dp else 300.dp).background(CardBg), contentScale = ContentScale.Crop, alignment = Alignment.TopCenter)
+            Box(Modifier.fillMaxWidth().height(if (tvm) 200.dp else 300.dp).background(Brush.verticalGradient(listOf(Color(0x66000000), Color(0x00000000), MaterialTheme.colorScheme.background))))
             Row(Modifier.align(Alignment.BottomStart).padding(horizontal = 16.dp), verticalAlignment = Alignment.Bottom) {
                 AsyncImage(image, null, Modifier.width(112.dp).aspectRatio(2f / 3f).clip(RoundedCornerShape(12.dp)).background(CardBg), contentScale = ContentScale.Crop)
                 Spacer(Modifier.width(14.dp))
@@ -83,7 +88,7 @@ fun DetailScreen(item: Item, st: AppState, profile: Profile, api: XtreamApi?, on
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (item.kind == Kind.MOVIE || (item.kind == Kind.SERIES && !ia && item.url.isNotBlank())) {
                     val pos = st.progressOf(profile.id, item.key)
-                    GradButton(if (busy) "Yükleniyor…" else if (pos > 5000) "▶  Kaldığın yerden" else "▶  Oynat", Modifier.weight(1f)) {
+                    GradButton(if (busy) "Yükleniyor…" else if (pos > 5000) "▶  Kaldığın yerden" else "▶  Oynat", Modifier.weight(1f).focusRequester(playFr)) {
                         if (!ia) onPlay(item.url, item.title, item.key, emptyList())
                         else if (!busy) { busy = true; err = null; scope.launch {
                             try { onPlay(withContext(Dispatchers.IO) { Archive.resolveMovie(item.url) }, item.title, item.key, emptyList()) } catch (e: Exception) { err = e.message ?: "Video adresi alınamadı" }
@@ -118,7 +123,6 @@ fun DetailScreen(item: Item, st: AppState, profile: Profile, api: XtreamApi?, on
                 }
             }
             if (st.tmdbKey.isNotBlank()) Text("Yanlış içerik mi eşleşti? Doğrusunu seç", Modifier.clickable { fixDialog = true }.padding(vertical = 6.dp), fontSize = 13.sp, color = Color(0xFFFFC857))
-            if (st.tmdbKey.isBlank()) Text("İpucu: Ayarlar'a TMDB anahtarı girersen afiş, özet ve oyuncular görünür.", fontSize = 12.sp, color = Color.White.copy(alpha = 0.5f))
 
             if (item.kind == Kind.SERIES && (ia || (api != null && item.url.isBlank()))) {
                 SectionTitle("Bölümler")
@@ -169,5 +173,7 @@ fun DetailScreen(item: Item, st: AppState, profile: Profile, api: XtreamApi?, on
                     }
                 }
             })
+    }
+    FloatingBack(onBack, Modifier.align(Alignment.TopStart).focusProperties { down = playFr })
     }
 }

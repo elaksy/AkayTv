@@ -21,7 +21,7 @@ data class Account(
     val pack: String? = null // kodla açılan özel bölümün adı; doluysa tüm içerik tek kategoride toplanır
 )
 
-data class Profile(val id: String, val name: String, val pin: String = "", val kids: Boolean = false)
+data class Profile(val id: String, val name: String, val pin: String = "", val kids: Boolean = false, val avatar: Int = 0)
 data class Cat(val id: String, val name: String)
 data class Item(
     val kind: Kind, val id: String, val title: String, val image: String, val catId: String,
@@ -334,7 +334,13 @@ object Tmdb {
         }
     }
 
+    /** Anahtar varsa TMDB; yoksa ya da sonuç bulunamazsa ücretsiz/anahtarsız kaynaklar (TVMaze, iTunes). */
     fun fetch(key: String, title: String, tv: Boolean, forcedId: String = ""): TmdbInfo? {
+        val a = if (key.isNotBlank()) try { fetchTmdb(key, title, tv, forcedId) } catch (e: Exception) { null } else null
+        return a ?: try { FreeMeta.fetch(clean(title), tv) } catch (e: Exception) { null }
+    }
+
+    private fun fetchTmdb(key: String, title: String, tv: Boolean, forcedId: String = ""): TmdbInfo? {
         if (key.isBlank()) return null
         val type = if (tv) "tv" else "movie"
         val id = forcedId.ifEmpty {

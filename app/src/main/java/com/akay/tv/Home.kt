@@ -130,7 +130,8 @@ fun HomeScreen(st: AppState, profile: Profile, cat: Catalog, account: Account?, 
 
 @Composable
 private fun HomeSearchBar(value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier) {
-    Row(modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(24.dp)).background(Color(0x33FFFFFF)).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+    val tvm = tvMode()
+    Row(modifier.fillMaxWidth().height(if (tvm) 32.dp else 48.dp).clip(RoundedCornerShape(24.dp)).background(Color(0x33FFFFFF)).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         Text("🔍", fontSize = 16.sp)
         Spacer(Modifier.width(10.dp))
         Box(Modifier.weight(1f)) {

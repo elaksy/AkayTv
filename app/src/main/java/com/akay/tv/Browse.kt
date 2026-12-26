@@ -178,13 +178,24 @@ fun ContentScreen(kind: Kind, cat: Catalog, st: AppState, profile: Profile, radi
 
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(
+            val tvm = tvMode()
+            if (tvm) {
+                Row(Modifier.weight(1f).height(30.dp).clip(RoundedCornerShape(15.dp)).background(Color(0x33FFFFFF)).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("🔍", fontSize = 11.sp); Spacer(Modifier.width(6.dp))
+                    Box(Modifier.weight(1f)) {
+                        if (q.isEmpty()) Text(if (kind == Kind.LIVE) "Kanal ara" else "Ara…", color = Color.White.copy(alpha = 0.5f), fontSize = 12.sp)
+                        androidx.compose.foundation.text.BasicTextField(q, { q = it }, Modifier.fillMaxWidth().focusRequester(searchFr), singleLine = true,
+                            textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 12.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(Color.White))
+                    }
+                    Text("🎤", Modifier.clip(RoundedCornerShape(10.dp)).tvFocus(10.dp).clickable { startVoice() }.padding(horizontal = 4.dp), fontSize = 11.sp)
+                }
+            } else OutlinedTextField(
                 q, { q = it }, Modifier.weight(1f).focusRequester(searchFr), singleLine = true, placeholder = { Text(if (kind == Kind.LIVE) "Kanal ara" else "Ara…") },
                 shape = RoundedCornerShape(28.dp), leadingIcon = { Text("🔍") },
                 trailingIcon = { Text("🎤", Modifier.tvFocus(16.dp).clickable { startVoice() }.padding(10.dp)) }
             )
-            Box(Modifier.size(52.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xFF2A2F55)).tvFocus(16.dp).clickable { viewDlg = true }, contentAlignment = Alignment.Center) {
-                Text("⚙", fontSize = 22.sp)
+            Box(Modifier.size(if (tvm) 30.dp else 52.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xFF2A2F55)).tvFocus(16.dp).clickable { viewDlg = true }, contentAlignment = Alignment.Center) {
+                Text("⚙", fontSize = if (tvm) 13.sp else 22.sp)
             }
         }
         if (catMode == 3) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
@@ -280,7 +291,8 @@ private fun CatRail(cats: List<Cat>, sel: String, total: Int, onSel: (String) ->
     val rx = remember { Regex("^(.*) \\((\\d+)\\)$") }
     val st = rememberLazyListState()
     LaunchedEffect(sel) { val i = cats.indexOfFirst { it.id == sel }; if (i >= 0) st.animateScrollToItem((i + 2 - 2).coerceAtLeast(0)) }
-    LazyColumn(Modifier.width(112.dp).fillMaxHeight().padding(start = 8.dp, top = 4.dp), st, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    val tvm = tvMode()
+    LazyColumn(Modifier.width(if (tvm) 78.dp else 112.dp).fillMaxHeight().padding(start = 8.dp, top = 4.dp), st, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         item { RailItem("▦", "Tümü", total.toString(), sel == "all") { onSel("all") } }
         item { RailItem("★", "Favori", "", sel == "fav") { onSel("fav") } }
         items(cats, key = { it.id }) { c ->
@@ -294,13 +306,14 @@ private fun CatRail(cats: List<Cat>, sel: String, total: Int, onSel: (String) ->
 @Composable
 private fun RailItem(icon: String, name: String, count: String, selected: Boolean, onClick: () -> Unit) {
     val sh = RoundedCornerShape(14.dp)
+    val tvm = tvMode()
     Column(
         Modifier.fillMaxWidth().clip(sh).background(if (selected) Violet.copy(alpha = 0.35f) else Color(0x14FFFFFF))
-            .border(1.dp, if (selected) Violet else Color(0x1FFFFFFF), sh).tvFocus(14.dp).clickable(onClick = onClick).padding(horizontal = 8.dp, vertical = 10.dp),
+            .border(1.dp, if (selected) Violet else Color(0x1FFFFFFF), sh).tvFocus(14.dp).clickable(onClick = onClick).padding(horizontal = 6.dp, vertical = if (tvm) 4.dp else 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(icon, fontSize = 20.sp)
-        Text(name, Modifier.padding(top = 2.dp), fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
+        Text(icon, fontSize = if (tvm) 12.sp else 20.sp)
+        Text(name, Modifier.padding(top = 1.dp), fontSize = if (tvm) 8.sp else 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
         if (count.isNotEmpty()) Text(count, fontSize = 10.sp, color = Color.White.copy(alpha = 0.5f))
     }
 }

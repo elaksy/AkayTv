@@ -48,6 +48,9 @@ class AppState(ctx: Context) {
 
     var expiry by mutableStateOf(load<Map<String, String>>("expiry", emptyMap())); private set
     fun setExpiry(id: String, v: String) { expiry = expiry + (id to v); save("expiry", expiry) }
+    fun setProfileAvatar(id: String, avatar: Int) {
+        profiles = profiles.map { if (it.id == id) it.copy(avatar = avatar) else it }; save("profiles", profiles)
+    }
     fun renameProfile(id: String, name: String) {
         profiles = profiles.map { if (it.id == id) it.copy(name = name) else it }; save("profiles", profiles)
     }

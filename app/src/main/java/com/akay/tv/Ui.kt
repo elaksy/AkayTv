@@ -190,7 +190,7 @@ fun ProfileGate(st: AppState, onPick: (Profile) -> Unit) {
                 st.profiles.forEach { p ->
                     Column(Modifier.width(92.dp).clip(RoundedCornerShape(16.dp)).tvFocus().clickable { if (p.pin.isEmpty()) onPick(p) else pinFor = p }.padding(6.dp),
                         horizontalAlignment = Alignment.CenterHorizontally) {
-                        Avatar(p.name, 76.dp)
+                        Avatar(p.name, 76.dp, avatar = p.avatar)
                         Spacer(Modifier.height(8.dp))
                         Text(p.name + if (p.kids) " 🧒" else "", maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium)
                         if (p.pin.isNotEmpty()) Text("🔒", fontSize = 12.sp)
@@ -298,7 +298,6 @@ fun MainScreen(st: AppState, profile: Profile, onSwitch: () -> Unit) {
             BackHandler { detail = null }
             Box(Modifier.fillMaxSize()) {
                 DetailScreen(d, st, profile, apis[d.acc], { detail = null }) { url, title, key, q -> startPlay(d, url, title, key, q) }
-                FloatingBack({ detail = null }, Modifier.align(Alignment.TopStart))
             }
         }
         else -> Scaffold(
@@ -306,7 +305,7 @@ fun MainScreen(st: AppState, profile: Profile, onSwitch: () -> Unit) {
             bottomBar = { AkaiBottomBar(tab) { tab = it } }
         ) { pad ->
             Column(Modifier.padding(pad).fillMaxSize()) {
-                AkaiHeader(listOf("Ana sayfa", "Canlı TV", "Filmler", "Diziler", "Radyo", "Ayarlar")[tab], profile.name, if (tab != 0) ({ tab = 0 }) else null) { tab = 5 }
+                AkaiHeader(listOf("Ana sayfa", "Canlı TV", "Filmler", "Diziler", "Radyo", "Ayarlar")[tab], profile.name, if (tab != 0) ({ tab = 0 }) else null, profile.avatar) { tab = 5 }
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     if (account == null && tab != 5) {
                         val (ic, ttl, sub) = when (tab) {
@@ -449,6 +448,9 @@ fun UpdateDialog() {
 @Composable
 fun CreateProfile(st: AppState, onDone: (Profile) -> Unit) {
     var name by remember { mutableStateOf("") }
+    val ctx0 = androidx.compose.ui.platform.LocalContext.current
+    var avatar by remember { mutableIntStateOf(1) }
+    var tvSel by remember { mutableStateOf(isTvMode(st.prefs, ctx0)) }
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF241660), Color(0xFF07070F))))) {
         Column(Modifier.fillMaxSize().padding(28.dp).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             AkaiWordmark(40.sp)
@@ -457,17 +459,37 @@ fun CreateProfile(st: AppState, onDone: (Profile) -> Unit) {
             Spacer(Modifier.height(6.dp))
             Text("Favorilerin, izleme geçmişin ve ayarların bu profile kaydedilir.", color = Color.White.copy(alpha = 0.55f), fontSize = 13.sp)
             Spacer(Modifier.height(22.dp))
-            Avatar(name.ifBlank { "?" }, 88.dp)
-            Spacer(Modifier.height(18.dp))
+            Avatar(name.ifBlank { "?" }, 88.dp, avatar = avatar)
+            Spacer(Modifier.height(14.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                AvatarEmoji.indices.chunked(5).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        row.forEach { i ->
+                            Avatar("", 46.dp, Modifier.then(if (avatar == i + 1) Modifier.border(3.dp, Color.White, androidx.compose.foundation.shape.CircleShape) else Modifier)
+                                .tvFocus(23.dp).clickable { avatar = i + 1 }, i + 1)
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(14.dp))
             OutlinedTextField(name, { name = it.take(20) }, Modifier.widthIn(max = 380.dp).fillMaxWidth(), singleLine = true,
                 label = { Text("Adın") }, shape = RoundedCornerShape(16.dp))
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(14.dp))
+            Text("Nerede kullanacaksın?", color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp)
+            Spacer(Modifier.height(6.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                FilterChip(!tvSel, { tvSel = false }, { Text("📱 Mobil") })
+                FilterChip(tvSel, { tvSel = true }, { Text("📺 TV") })
+            }
+            Spacer(Modifier.height(14.dp))
             GradButton("Devam et", Modifier.widthIn(max = 380.dp).fillMaxWidth()) {
                 val n = name.trim().ifEmpty { "Ben" }
                 val p = st.profiles.first()
                 st.renameProfile(p.id, n)
+                st.setProfileAvatar(p.id, avatar)
+                st.prefs.set("uiMode", if (tvSel) "tv" else "mobile")
                 st.prefs.set("profileDone", true)
-                onDone(p.copy(name = n))
+                onDone(p.copy(name = n, avatar = avatar))
             }
         }
     }
