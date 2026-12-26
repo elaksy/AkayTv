@@ -6,6 +6,8 @@ PKG=com.akay.tv
 OUT="shots/$DEV"; mkdir -p "$OUT"
 RAW="https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${GITHUB_REF_NAME}/demo"
 adb install -r -t app/build/outputs/apk/debug/*.apk
+adb shell pm grant com.akay.tv android.permission.POST_NOTIFICATIONS || true
+adb logcat -c
 adb shell am start -n $PKG/.MainActivity; sleep 5; adb shell am force-stop $PKG
 cat > akay.xml <<X
 <?xml version='1.0' encoding='utf-8' standalone='yes' ?>
@@ -59,5 +61,6 @@ key KEYCODE_BACK
 shot 12-geri 2
 key KEYCODE_BACK
 shot 13-geri-2 2
-adb logcat -d -s AndroidRuntime:E > "$OUT/krasalar.txt" || true
+adb shell dumpsys activity activities | grep -i "mResumedActivity\|topResumedActivity" > "$OUT/on-plan.txt" || true
+adb logcat -d | grep -i "akay\|FATAL\|AndroidRuntime" | tail -150 > "$OUT/krasalar.txt" || true
 if command -v convert >/dev/null; then for f in "$OUT"/*.png; do convert "$f" -resize 900x900\> "$f"; done; fi
