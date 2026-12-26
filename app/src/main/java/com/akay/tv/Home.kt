@@ -9,6 +9,9 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.clickable
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
@@ -135,12 +138,19 @@ private fun HomeSearchBar(value: String, onChange: (String) -> Unit, modifier: M
     val voice = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { r ->
         r.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let { onChange(it) }
     }
-    Row(modifier.fillMaxWidth().height(if (tvm) 32.dp else 48.dp).clip(RoundedCornerShape(24.dp)).background(Color(0x33FFFFFF)).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+    var editing by remember { mutableStateOf(false) }
+    var seen by remember { mutableStateOf(false) }
+    val fr = remember { androidx.compose.ui.focus.FocusRequester() }
+    LaunchedEffect(editing) { if (editing) { kotlinx.coroutines.delay(60); try { fr.requestFocus() } catch (e: Exception) { } } }
+    Row(modifier.fillMaxWidth().height(if (tvm) 32.dp else 48.dp).clip(RoundedCornerShape(24.dp)).background(Color(0x33FFFFFF))
+        .then(if (tvm) Modifier.tvFocus(16.dp).clickable { editing = true } else Modifier).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         Text("🔍", fontSize = 16.sp)
         Spacer(Modifier.width(10.dp))
         Box(Modifier.weight(1f)) {
             if (value.isEmpty()) Text("Film, dizi veya kanal ara", color = Color.White.copy(alpha = 0.5f), fontSize = 15.sp)
-            BasicTextField(value, onChange, singleLine = true, textStyle = TextStyle(color = Color.White, fontSize = 15.sp), cursorBrush = SolidColor(Color.White), modifier = Modifier.fillMaxWidth())
+            BasicTextField(value, onChange, singleLine = true, textStyle = TextStyle(color = Color.White, fontSize = 15.sp), cursorBrush = SolidColor(Color.White),
+                modifier = Modifier.fillMaxWidth().focusProperties { canFocus = !tvm || editing }.focusRequester(fr)
+                    .onFocusChanged { if (it.isFocused) seen = true else if (seen) { editing = false; seen = false } })
         }
         if (value.isNotEmpty()) Text("✕", Modifier.clickable { onChange("") }.padding(start = 8.dp), color = Color.White.copy(alpha = 0.7f))
         Text("🎤", Modifier.padding(start = 6.dp).clip(RoundedCornerShape(12.dp)).tvFocus(12.dp).clickable {
