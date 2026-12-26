@@ -43,7 +43,7 @@ fun DetailScreen(item: Item, st: AppState, profile: Profile, api: XtreamApi?, on
     var fixDialog by remember { mutableStateOf(false) }
     val forced = pf.str("tmdbfix_${item.key}")
     LaunchedEffect(item.key, st.tmdbKey, forced) {
-        info = try { withContext(Dispatchers.IO) { Tmdb.fetch(st.tmdbKey, item.title, item.kind == Kind.SERIES, forced) } } catch (e: Exception) { null }
+        info = try { withContext(Dispatchers.IO) { Tmdb.fetch(st.tmdbKey, item.title.substringBefore("  ·  "), item.kind == Kind.SERIES, forced) } } catch (e: Exception) { null }
     }
     LaunchedEffect(item.key) {
         if (item.kind == Kind.SERIES && ia) {
@@ -52,6 +52,12 @@ fun DetailScreen(item: Item, st: AppState, profile: Profile, api: XtreamApi?, on
             try { eps = withContext(Dispatchers.IO) { api.episodes(item.id) }; season = eps.firstOrNull()?.season ?: 1 } catch (e: Exception) { err = e.message }
         }
     }
+    val isGroup = item.from == "grp" && GroupStore.m[item.id].orEmpty().isNotEmpty()
+    val gSeries = item.kind == Kind.SERIES
+    val ordered = remember(item.id) { GroupStore.m[item.id].orEmpty().sortedWith(compareBy({ parseTitle(it.title, gSeries).season }, { parseTitle(it.title, gSeries).num })) }
+    val gQueue = remember(ordered) { ordered.map { QItem(it.title, it.url, it.key) } }
+    fun gLabel(m: Item) = parseTitle(m.title, gSeries).let { if (gSeries) (if (it.num > 0) "S${it.season} · Bölüm ${it.num}" else "S${it.season}") else "${it.num}. film" }
+    var selIdx by remember(item.id) { mutableIntStateOf(ordered.indexOfLast { st.progressOf(profile.id, it.key) > 5000 }.coerceAtLeast(0)) }
     val fav = st.isFav(profile.id, item)
     val image = info?.poster?.ifEmpty { null } ?: item.image.ifEmpty { null }
 
@@ -67,7 +73,7 @@ fun DetailScreen(item: Item, st: AppState, profile: Profile, api: XtreamApi?, on
                 AsyncImage(image, null, Modifier.width(112.dp).aspectRatio(2f / 3f).clip(RoundedCornerShape(12.dp)).background(CardBg), contentScale = ContentScale.Crop)
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.padding(bottom = 4.dp)) {
-                    Text(item.title, fontSize = 22.sp, fontWeight = FontWeight.Black, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    Text(item.title.substringBefore("  ·  "), fontSize = 22.sp, fontWeight = FontWeight.Black, maxLines = 3, overflow = TextOverflow.Ellipsis)
                     val r = info?.rating?.takeIf { it > 0 }?.let { "%.1f".format(it) } ?: item.rating.takeIf { it.isNotBlank() && it != "0" }
                     val meta = listOfNotNull(
                         info?.year?.takeIf { it.isNotBlank() },
@@ -85,8 +91,18 @@ fun DetailScreen(item: Item, st: AppState, profile: Profile, api: XtreamApi?, on
                     g.forEach { Text(it, Modifier.clip(RoundedCornerShape(20.dp)).background(Color(0x33FFFFFF)).padding(horizontal = 16.dp, vertical = 8.dp), fontSize = 13.sp) }
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (item.kind == Kind.MOVIE || (item.kind == Kind.SERIES && !ia && item.url.isNotBlank())) {
+            if (isGroup) {
+                val cm = ordered.getOrNull(selIdx)
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    GradButton("▶  " + (cm?.let { if (st.progressOf(profile.id, it.key) > 5000) "Devam: " + gLabel(it) else gLabel(it) } ?: "Oynat"), Modifier.focusRequester(playFr)) {
+                        cm?.let { onPlay(it.url, it.title, it.key, gQueue.drop(selIdx)) }
+                    }
+                    GhostButton(if (gSeries) "⏮ Önceki bölüm" else "⏮ Önceki") { if (selIdx > 0) selIdx-- }
+                    GhostButton(if (gSeries) "Sonraki bölüm ⏭" else "Sonraki ⏭") { if (selIdx < ordered.lastIndex) selIdx++ }
+                }
+            }
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (!isGroup && (item.kind == Kind.MOVIE || (item.kind == Kind.SERIES && !ia && item.url.isNotBlank()))) {
                     val pos = st.progressOf(profile.id, item.key)
                     GradButton(if (busy) "Yükleniyor…" else if (pos > 5000) "▶  Kaldığın yerden" else "▶  Oynat", Modifier.weight(1f).focusRequester(playFr)) {
                         if (!ia) onPlay(item.url, item.title, item.key, emptyList())
@@ -95,7 +111,7 @@ fun DetailScreen(item: Item, st: AppState, profile: Profile, api: XtreamApi?, on
                             busy = false } }
                     }
                 }
-                GhostButton(if (fav) "★ Favoride" else "☆ Favori", if (item.kind == Kind.MOVIE || (item.kind == Kind.SERIES && !ia && item.url.isNotBlank())) Modifier else Modifier.weight(1f)) { st.toggleFav(profile.id, item) }
+                GhostButton(if (fav) "★ Favoride" else "☆ Favori") { st.toggleFav(profile.id, item) }
                 GhostButton(if (inList) "✓ Listemde" else "＋ Listem") { pf.toggleCsv(wlKey, item.key) }
             }
             if (item.kind == Kind.MOVIE) err?.let { Text("Hata: $it", color = MaterialTheme.colorScheme.error) }
@@ -124,7 +140,20 @@ fun DetailScreen(item: Item, st: AppState, profile: Profile, api: XtreamApi?, on
             }
             if (st.tmdbKey.isNotBlank()) Text("Yanlış içerik mi eşleşti? Doğrusunu seç", Modifier.clickable { fixDialog = true }.padding(vertical = 6.dp), fontSize = 13.sp, color = Color(0xFFFFC857))
 
-            if (item.kind == Kind.SERIES && (ia || (api != null && item.url.isBlank()))) {
+            if (isGroup) {
+                SectionTitle(if (gSeries) "Bölümler" else "Filmler")
+                if (gSeries) {
+                    val seasons = ordered.map { parseTitle(it.title, true).season }.distinct()
+                    var gs by remember(item.id) { mutableIntStateOf(ordered.getOrNull(selIdx)?.let { parseTitle(it.title, true).season } ?: seasons.firstOrNull() ?: 1) }
+                    if (seasons.size > 1) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        seasons.forEach { s -> FilterChip(gs == s, { gs = s }, { Text("Sezon $s") }) }
+                    }
+                    ordered.forEachIndexed { idx, m ->
+                        if (parseTitle(m.title, true).season == gs) GroupRow(m, gLabel(m), idx == selIdx, st.progressOf(profile.id, m.key)) { selIdx = idx; onPlay(m.url, m.title, m.key, gQueue.drop(idx)) }
+                    }
+                } else ordered.forEachIndexed { idx, m -> GroupRow(m, gLabel(m), idx == selIdx, st.progressOf(profile.id, m.key)) { selIdx = idx; onPlay(m.url, m.title, m.key, gQueue.drop(idx)) } }
+            }
+            if (!isGroup && item.kind == Kind.SERIES && (ia || (api != null && item.url.isBlank()))) {
                 SectionTitle("Bölümler")
                 if (api == null && !ia) Text("Dizi bölümleri yalnızca Xtream hesaplarında desteklenir.")
                 err?.let { Text("Hata: $it", color = MaterialTheme.colorScheme.error) }
@@ -156,7 +185,7 @@ fun DetailScreen(item: Item, st: AppState, profile: Profile, api: XtreamApi?, on
     }
     if (fixDialog) {
         var hits by remember { mutableStateOf<List<TmdbHit>?>(null) }
-        LaunchedEffect(Unit) { hits = try { withContext(Dispatchers.IO) { Tmdb.search(st.tmdbKey, item.title, item.kind == Kind.SERIES) } } catch (e: Exception) { emptyList() } }
+        LaunchedEffect(Unit) { hits = try { withContext(Dispatchers.IO) { Tmdb.search(st.tmdbKey, item.title.substringBefore("  ·  "), item.kind == Kind.SERIES) } } catch (e: Exception) { emptyList() } }
         AlertDialog(onDismissRequest = { fixDialog = false }, confirmButton = { TextButton({ fixDialog = false }) { Text("Kapat") } },
             dismissButton = if (forced.isNotEmpty()) ({ TextButton({ pf.set("tmdbfix_${item.key}", ""); fixDialog = false }) { Text("Otomatiğe dön") } }) else null,
             title = { Text("Doğru içeriği seç") },
@@ -175,5 +204,24 @@ fun DetailScreen(item: Item, st: AppState, profile: Profile, api: XtreamApi?, on
             })
     }
     FloatingBack(onBack, Modifier.align(Alignment.TopStart).focusProperties { down = playFr })
+    }
+}
+
+@Composable
+private fun GroupRow(m: Item, label: String, selected: Boolean, pos: Long, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(if (selected) Color(0x33FFFFFF) else CardBg)
+            .then(if (selected) Modifier.border(1.5.dp, AkaiGradient, RoundedCornerShape(16.dp)) else Modifier)
+            .tvFocus().clickable(onClick = onClick).padding(10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        AsyncImage(m.image.ifEmpty { null }, null, Modifier.width(44.dp).aspectRatio(2f / 3f).clip(RoundedCornerShape(8.dp)).background(Color(0xFF23253B)), contentScale = ContentScale.Crop)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(label, fontSize = 12.sp, color = Color.White.copy(alpha = 0.6f))
+            Text(m.title, maxLines = 2, overflow = TextOverflow.Ellipsis, fontSize = 14.sp)
+            if (pos > 5000) Text("▶ ${pos / 60000} dk'da kaldı", fontSize = 11.sp, color = MaterialTheme.colorScheme.secondary)
+        }
+        Text("▶", fontSize = 16.sp)
     }
 }
