@@ -24,6 +24,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.animation.Crossfade
@@ -85,10 +88,24 @@ class MainActivity : AppCompatActivity() {
             ) {
                 MaterialTheme(colorScheme = scheme(Violet)) {
                     var splash by rememberSaveable { mutableStateOf(st.prefs.bool("splashAnim", true)) }
-                    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    // Arka plan: seçilen renk temasının hafif parıltısı (renk değişince yumuşakça geçer)
+                    val ac = Accents[Theme.idx.coerceIn(0, Accents.lastIndex)]
+                    val ca by androidx.compose.animation.animateColorAsState(ac.a, tween(700), label = "bgA")
+                    val cb by androidx.compose.animation.animateColorAsState(ac.b, tween(700), label = "bgB")
+                    val glow = st.prefs.bool("bgGlow", true)
+                    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).drawBehind {
+                        if (glow) {
+                            val r = size.maxDimension * 0.85f
+                            drawRect(androidx.compose.ui.graphics.Brush.radialGradient(listOf(ca.copy(alpha = 0.30f), Color.Transparent), center = androidx.compose.ui.geometry.Offset(0f, 0f), radius = r))
+                            drawRect(androidx.compose.ui.graphics.Brush.radialGradient(listOf(cb.copy(alpha = 0.22f), Color.Transparent), center = androidx.compose.ui.geometry.Offset(size.width, size.height), radius = r))
+                            drawRect(androidx.compose.ui.graphics.Brush.radialGradient(listOf(ca.copy(alpha = 0.10f), Color.Transparent), center = androidx.compose.ui.geometry.Offset(size.width, size.height * 0.35f), radius = r * 0.6f))
+                        }
+                    }) {
+                    Surface(Modifier.fillMaxSize(), color = Color.Transparent) {
                         Crossfade(splash, animationSpec = tween(400), label = "splash") { s ->
                             if (s) AkaiSplash { splash = false } else AppRoot(st)
                         }
+                    }
                     }
                 }
             }

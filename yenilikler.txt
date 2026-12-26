@@ -1,3 +1,2 @@
-- Ana sayfa arama çubuğuna sesli arama (mikrofon)
-- Gruplanmış dizi/film artık doğrudan bilgi sayfasında açılıyor: altında sezon/bölüm listesi, "Devam / Önceki bölüm / Sonraki bölüm" düğmeleri
-- Oynatma sırası bölüm bölüm devam ediyor
+- Seçilen renk temasının hafif parıltısı artık arka planda da görünüyor (tema değişince yumuşak geçişle)
+- Ayarlar > Görünüm'den arka plan parıltısı kapatılabilir
