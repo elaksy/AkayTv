@@ -1,2 +1,3 @@
-- Kumandadaki arama / sesli komut tuşuna basınca uygulama ana sayfadaki aramayı açıyor ve sesli aramayı başlatıyor (cihaz destekliyorsa, desteklemezse yazma kutusu açılır)
-- Sistem aramasından (ACTION_SEARCH) gelen sorgu ana sayfa aramasına yazılıyor
+- Detay ekranında tek filmlerde kaybolan "Oynat" düğmesi geri geldi
+- Diziler/Filmler gruplanırken yanlışlıkla "Sonuç bulunamadı" yazısı çıkıyordu, artık yükleme göstergesi çıkıyor
+- Ayarlar profil kartında uzun yazı kısaltıldı

@@ -104,7 +104,7 @@ fun DetailScreen(item: Item, st: AppState, profile: Profile, api: XtreamApi?, on
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (!isGroup && (item.kind == Kind.MOVIE || (item.kind == Kind.SERIES && !ia && item.url.isNotBlank()))) {
                     val pos = st.progressOf(profile.id, item.key)
-                    GradButton(if (busy) "Yükleniyor…" else if (pos > 5000) "▶  Kaldığın yerden" else "▶  Oynat", Modifier.weight(1f).focusRequester(playFr)) {
+                    GradButton(if (busy) "Yükleniyor…" else if (pos > 5000) "▶  Kaldığın yerden" else "▶  Oynat", Modifier.focusRequester(playFr)) {
                         if (!ia) onPlay(item.url, item.title, item.key, emptyList())
                         else if (!busy) { busy = true; err = null; scope.launch {
                             try { onPlay(withContext(Dispatchers.IO) { Archive.resolveMovie(item.url) }, item.title, item.key, emptyList()) } catch (e: Exception) { err = e.message ?: "Video adresi alınamadı" }
