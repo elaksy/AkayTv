@@ -6,7 +6,7 @@ permissions:
 
 on:
   push:
-    branches: [ 'ekran/test/**' ]
+    branches: [ 'etest/**' ]
   workflow_dispatch:
 
 jobs:
