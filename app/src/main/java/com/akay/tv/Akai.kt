@@ -286,6 +286,17 @@ fun Modifier.tvFocus(radius: androidx.compose.ui.unit.Dp = 12.dp): Modifier {
 
 /** Kart çerçevesi: 0 neon, 1 cam, 2 düz (Ayarlar › Görünüm). Kumanda odağında beyaz halka. */
 @Composable
+fun Modifier.panel(radius: androidx.compose.ui.unit.Dp = 20.dp): Modifier {
+    val sh = RoundedCornerShape(radius)
+    return when (LocalPrefs.current.int("cardStyle", 0)) {
+        0 -> this.shadow(10.dp, sh, ambientColor = Violet, spotColor = Pink).clip(sh).background(CardBg).border(1.2.dp, AkaiGradient, sh)
+        1 -> this.clip(sh).background(Color(0x1AFFFFFF)).border(1.dp, androidx.compose.ui.graphics.SolidColor(Color(0x33FFFFFF)), sh)
+        else -> this.clip(sh).background(CardBg)
+    }
+}
+
+/** Odak halkası ve büyüme efekti olan kart çerçevesi. */
+@Composable
 fun Modifier.frame(radius: androidx.compose.ui.unit.Dp = 16.dp): Modifier {
     val sh = RoundedCornerShape(radius)
     var f by remember { mutableStateOf(false) }

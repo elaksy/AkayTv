@@ -238,7 +238,7 @@ fun ContentScreen(kind: Kind, cat: Catalog, st: AppState, profile: Profile, radi
                 items(cats, key = { it.id }) { c -> FilterChip(sel == c.id, { setSel(c.id) }, { Text(c.name, maxLines = 1) }) }
             }
         }
-        Row(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxSize().padding(start = 10.dp, end = 10.dp, bottom = 6.dp).panel(20.dp).padding(vertical = 4.dp)) {
         if (catMode == 5) CatRail(cats, sel, cat.items[kind].orEmpty().size, { setSel(it) })
         Column(Modifier.weight(1f)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
