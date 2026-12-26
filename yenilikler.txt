@@ -1,1 +1,1 @@
-- Alt menüde simge ve yazılar çubuğun tam ortasında
+- Profil seçim ekranında profillerin altına Mobil / TV kullanım türü butonları eklendi (ilk girişte seçilir, Ayarlar'dan değiştirilebilir)

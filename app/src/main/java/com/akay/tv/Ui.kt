@@ -201,6 +201,27 @@ fun ProfileGate(st: AppState, onPick: (Profile) -> Unit) {
                     }
                 }
             }
+            Spacer(Modifier.height(30.dp))
+            val gpf = LocalPrefs.current
+            val gctx = androidx.compose.ui.platform.LocalContext.current
+            var gMode by remember { mutableStateOf(isTvMode(gpf, gctx)) }
+            Text(if (gpf.str("uiMode", "").isEmpty()) "Nasıl kullanıyorsun?" else "Kullanım türü", color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp)
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                listOf(Triple("mobile", "📱", "Mobil"), Triple("tv", "📺", "TV")).forEach { (m, ic, nm) ->
+                    val on = (m == "tv") == gMode
+                    Row(
+                        Modifier.width(120.dp).clip(RoundedCornerShape(14.dp))
+                            .background(if (on) Brush.horizontalGradient(listOf(Violet, Pink)) else Brush.horizontalGradient(listOf(Color(0x14FFFFFF), Color(0x14FFFFFF))))
+                            .border(if (on) 2.dp else 1.dp, if (on) Color.White else Color(0x33FFFFFF), RoundedCornerShape(14.dp))
+                            .tvFocus(14.dp).clickable { gMode = m == "tv"; gpf.set("uiMode", m) }.padding(vertical = 10.dp),
+                        horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(ic, fontSize = 20.sp); Spacer(Modifier.width(8.dp))
+                        Text(nm, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    }
+                }
+            }
         }
     }
     pinFor?.let { p ->
