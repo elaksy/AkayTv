@@ -1,2 +1,1 @@
-- Ayarlar'ın ilk kartında avatar, isim ve hemen altında Mobil / TV seçimi bir arada
-- Avatara dokununca avatar değiştirilebiliyor
+- Kategori gösterimi varsayılan olarak açılır liste (daha önce seçim yaptıysan o korunur)
