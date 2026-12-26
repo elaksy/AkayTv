@@ -301,12 +301,6 @@ fun SettingsScreen(st: AppState, profile: Profile, cat: Catalog?, onSwitch: () -
             }
             "look" -> {
                 ThemePreview(cat, pf.int("iconSet", 2))
-                Group("🌌 Arka plan") {
-                    Row(Modifier.fillMaxWidth().tvFocus().clickable { pf.set("bgGlow", !pf.bool("bgGlow", true)) }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) { Text("Tema renginde arka plan parıltısı"); Text("Seçtiğin rengin hafif ışıltısı arka planda görünür", fontSize = 12.sp, color = Dim) }
-                        Switch(pf.bool("bgGlow", true), { pf.set("bgGlow", it) })
-                    }
-                }
                 Group("🎨 Renk teması") {
                     Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Accents.forEachIndexed { i, a ->
