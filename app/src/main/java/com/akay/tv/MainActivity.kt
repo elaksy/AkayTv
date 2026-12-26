@@ -55,9 +55,29 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() { super.onResume(); Power.refresh(this, st.prefs) }
 
+    override fun onKeyDown(keyCode: Int, event: android.view.KeyEvent?): Boolean {
+        if ((keyCode == android.view.KeyEvent.KEYCODE_SEARCH || keyCode == android.view.KeyEvent.KEYCODE_VOICE_ASSIST) && !PipState.active) {
+            SearchBus.request(); return true
+        }
+        return super.onKeyDown(keyCode, event)
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        handleSearchIntent(intent)
+    }
+
+    private fun handleSearchIntent(intent: android.content.Intent?) {
+        if (intent?.action == android.content.Intent.ACTION_SEARCH || intent?.action == "android.media.action.MEDIA_PLAY_FROM_SEARCH") {
+            val q = intent.getStringExtra(android.app.SearchManager.QUERY).orEmpty()
+            if (q.isNotBlank()) { SearchBus.query = q; SearchBus.request() }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Diag.init(applicationContext)
+        handleSearchIntent(intent)
         ListCache.init(applicationContext)
         Theme.idx = st.prefs.int("accent", 2)
         val tv = (getSystemService(UI_MODE_SERVICE) as android.app.UiModeManager).currentModeType == Configuration.UI_MODE_TYPE_TELEVISION

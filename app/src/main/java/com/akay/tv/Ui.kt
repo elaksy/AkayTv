@@ -260,6 +260,7 @@ fun MainScreen(st: AppState, profile0: Profile, onSwitch: () -> Unit) {
     var apis by remember { mutableStateOf<Map<String, XtreamApi?>>(emptyMap()) }
     val ctx = androidx.compose.ui.platform.LocalContext.current
 
+    LaunchedEffect(SearchBus.tick) { if (SearchBus.tick > 0 && play == null) { detail = null; tab = 0 } }
     LaunchedEffect(enabledKey, reload) {
         catalog = null; error = null
         if (enabled.isNotEmpty()) {
