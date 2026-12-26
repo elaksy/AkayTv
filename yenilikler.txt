@@ -1,1 +1,2 @@
-- Oynatıcı hata ekranı: küçük (dikey) video alanında yazı kesilip düğmeler kayboluyordu; düğmeler yukarı alındı, içerik kaydırılabilir yapıldı
+- TMDB anahtarı ve erişim kodları her zaman yıldızlı görünür (göz simgesi kaldırıldı)
+- Yedek dosyasına TMDB anahtarı artık yazılmaz; yedeği paylaşsan da anahtar başkasına geçmez

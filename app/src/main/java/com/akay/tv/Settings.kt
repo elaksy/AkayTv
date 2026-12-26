@@ -314,10 +314,8 @@ fun SettingsScreen(st: AppState, profile: Profile, cat: Catalog?, onSwitch: () -
                     GhostButton("+ Profil ekle") { addProf = true }
                 }
                 Group("🎬 TMDB (afiş, özet, oyuncular)") {
-                    var tmShow by remember { mutableStateOf(false) }
                     OutlinedTextField(tmdb, { tmdb = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("TMDB API anahtarı (ücretsiz)") }, shape = RoundedCornerShape(12.dp),
-                        visualTransformation = if (tmShow) androidx.compose.ui.text.input.VisualTransformation.None else androidx.compose.ui.text.input.PasswordVisualTransformation('★'),
-                        trailingIcon = { Text(if (tmShow) "🙈" else "👁", Modifier.clickable { tmShow = !tmShow }.padding(8.dp)) })
+                        visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation('★'))
                     Spacer(Modifier.height(10.dp))
                     GradButton("Kaydet") { st.setTmdb(tmdb); Toast.makeText(ctx, "Kaydedildi", Toast.LENGTH_SHORT).show() }
                 }
@@ -500,7 +498,7 @@ fun SettingsScreen(st: AppState, profile: Profile, cat: Catalog?, onSwitch: () -
                 var codeRefresh by remember { mutableIntStateOf(0) }
                 Group("🔑 Kod ekle") {
                     Text("Sana verilen kodu gir. Kod doğruysa kategorilerin en başında ayrı bir bölüm açılır.", fontSize = 13.sp, color = Color.White.copy(alpha = 0.7f))
-                    OutlinedTextField(codeTxt, { codeTxt = it }, Modifier.fillMaxWidth().padding(vertical = 6.dp), singleLine = true, label = { Text("Kod") }, shape = RoundedCornerShape(12.dp))
+                    OutlinedTextField(codeTxt, { codeTxt = it }, Modifier.fillMaxWidth().padding(vertical = 6.dp), singleLine = true, label = { Text("Kod") }, shape = RoundedCornerShape(12.dp), visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation('★'))
                     GradButton(if (busy) "Kontrol ediliyor…" else "Etkinleştir", Modifier.fillMaxWidth()) {
                         if (!busy && codeTxt.isNotBlank()) { busy = true
                             scope.launch {
@@ -518,7 +516,7 @@ fun SettingsScreen(st: AppState, profile: Profile, cat: Catalog?, onSwitch: () -
                 if (act.isNotEmpty()) Group("Etkin kodlar") {
                     act.forEach { c ->
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text("🔑  " + c.take(2) + "•".repeat((c.length - 2).coerceAtLeast(1)), Modifier.weight(1f))
+                            Text("🔑  " + "★".repeat(c.length.coerceIn(4, 10)), Modifier.weight(1f))
                             TextButton(onClick = { scope.launch { withContext(Dispatchers.IO) { Codes.deactivate(st, c) }; codeRefresh++; onReload() } }) { Text("Kaldır") }
                         }
                     }
