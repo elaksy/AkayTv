@@ -1,2 +1,4 @@
-- Seçilen renk temasının hafif parıltısı artık arka planda da görünüyor (tema değişince yumuşak geçişle)
-- Ayarlar > Görünüm'den arka plan parıltısı kapatılabilir
+- İlk açılış: önce profil (avatar seç > ad yaz > Mobil / TV seç), sonra liste ekleme; TV kullanıcıları mobil ekranla karşılaşmaz
+- Kurulum ekranlarında kumanda odağı otomatik doğru yere gelir, Geri tuşu bir önceki adıma döner
+- Profil seçiminde ilk profile otomatik odak
+- Oynatıcıda kilitliyken TV'de Geri tuşu kilidi açar

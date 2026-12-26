@@ -613,7 +613,7 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
             dialog.isNotEmpty() -> dialog = ""
             panel -> panel = false
             err != null -> onClose()
-            locked -> {}
+            locked -> { if (isTvMode(pf, ctx)) { locked = false; controls = true } } // TV'de Geri tuşu kilidi açar, kumanda takılı kalmaz
             controls && full -> controls = false
             else -> onClose()
         }
