@@ -159,7 +159,7 @@ private fun Hero(list: List<Item>, onOpen: (Item) -> Unit) {
     LaunchedEffect(list.size) {
         while (list.size > 1) { delay(5000); if (!Power.low) pager.animateScrollToPage((pager.currentPage + 1) % list.size) }
     }
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 12.dp).panel(22.dp).padding(vertical = 12.dp)) {
         val posterW = 138.dp
         val side = (maxWidth - posterW) / 2
         Column(horizontalAlignment = Alignment.CenterHorizontally) {

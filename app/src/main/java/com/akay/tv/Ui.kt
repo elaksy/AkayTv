@@ -305,7 +305,7 @@ fun MainScreen(st: AppState, profile: Profile, onSwitch: () -> Unit) {
             }
         }
         else -> Scaffold(
-            containerColor = Color.Transparent,
+            containerColor = MaterialTheme.colorScheme.background,
             bottomBar = { AkaiBottomBar(tab) { tab = it } }
         ) { pad ->
             Column(Modifier.padding(pad).fillMaxSize()) {
