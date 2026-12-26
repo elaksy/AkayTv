@@ -39,6 +39,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.lazy.itemsIndexed
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -55,7 +56,7 @@ fun ContentScreen(kind: Kind, cat: Catalog, st: AppState, profile: Profile, radi
     // Görünüm, sıralama ve kategori seçimi kalıcı: içeriğe girip çıkınca aynı kalır
     val mode = pf.int("vm_$tag", if (kind == Kind.LIVE) (if (pf.bool("liveGrid", false)) 1 else 0) else (if (pf.bool("gridDefault", true)) 1 else 0))
     val sort = pf.int("so_$tag", pf.int("sortDef", 0))
-    val catMode = pf.int("cs_$tag", 4) // 0 çipler, 1 yuvarlak, 2 kartlar, 3 açılır liste, 4 renkli sekme şeridi
+    val catMode = pf.int("cs_$tag", if (kind == Kind.LIVE) 4 else 5) // 0 çipler, 1 yuvarlak, 2 kartlar, 3 açılır liste, 4 renkli sekme şeridi
     var catDialog by remember { mutableStateOf(false) }
     var viewDlg by remember { mutableStateOf(false) }
     val searchFr = remember { androidx.compose.ui.focus.FocusRequester() }
@@ -64,24 +65,44 @@ fun ContentScreen(kind: Kind, cat: Catalog, st: AppState, profile: Profile, radi
 
     // Filmler ve diziler: 0 kaynak kategorileri, 1 türe göre (Aksiyon, Bilim Kurgu…), 2 yıla göre
     val dim = if (kind == Kind.LIVE) 0 else pf.int("dm_$tag", 1)
-    val derived = remember(cat, kind, dim) { if (dim == 0) null else deriveCats(cat, kind, dim) }
+    val genreVer = GenreCache.version
+    // Tür/yıl ayrımı arka planda hesaplanır; daha önce hesaplandıysa anında gelir (ekran donmaz)
+    val derived by produceState(if (dim == 0) null else DerivedCache.peek(cat, kind, dim, genreVer), cat, kind, dim, genreVer) {
+        if (dim == 0) { value = null; return@produceState }
+        val hit = DerivedCache.peek(cat, kind, dim, genreVer)
+        if (hit != null) { value = hit; return@produceState }
+        value = withContext(Dispatchers.Default) { deriveCats(cat, kind, dim) }.also { DerivedCache.put(cat, kind, dim, genreVer, it) }
+    }
+    val derivedLoading = dim != 0 && derived == null
+    // Türü anlaşılmayan içerikler TMDB'den öğrenilir (anahtar girilmişse)
+    LaunchedEffect(cat, kind, dim, st.tmdbKey) {
+        if (dim == 1 && kind != Kind.LIVE && st.tmdbKey.isNotBlank()) {
+            val unknown = withContext(Dispatchers.Default) { deriveCats(cat, kind, 1).second.entries.filter { it.value == "g:Diğer" }.map { it.key } }
+            GenreCache.enrich(st.tmdbKey, unknown, kind == Kind.SERIES)
+        }
+    }
     val cats = remember(cat, kind, radio, derived) {
         derived?.first ?: cat.cats[kind].orEmpty().filter { if (kind != Kind.LIVE) true else radioRx.containsMatchIn(it.name) == radio }
     }
-    val idOf: (Item) -> String = remember(derived) { if (derived == null) ({ it: Item -> it.catId }) else ({ it: Item -> derived.second[it] ?: "" }) }
+    val idOf: (Item) -> String = remember(derived) { val d = derived; if (d == null) ({ it: Item -> it.catId }) else ({ it: Item -> d.second[it] ?: "" }) }
     val allowed = remember(cats) { cats.map { it.id }.toSet() }
     val sel = if (selRaw == "all" || selRaw == "fav" || selRaw in allowed) selRaw else "all"
     fun setSel(v: String) = pf.set("sel_$tag", v)
     val catName = remember(cats) { cats.associate { it.id to it.name } }
     val favKeys = st.favs[profile.id].orEmpty().toSet()
     val favFirst = pf.bool("favFirst", false)
-    val listAll = remember(cat, sel, q, favKeys, allowed, sort, favFirst, idOf) {
-        val l = cat.items[kind].orEmpty().filter {
-            idOf(it) in allowed && (sel == "all" || (sel == "fav" && it.key in favKeys) || sel == idOf(it)) &&
-                (q.isBlank() || it.title.contains(q, true))
+    // Süzme ve sıralama 60 bin içerikte bile ekranı dondurmaması için arka planda yapılır
+    val listAll by produceState(emptyList<Item>(), cat, kind, sel, q, favKeys, allowed, sort, favFirst, idOf, derivedLoading) {
+        if (derivedLoading) return@produceState
+        if (q.isNotBlank()) delay(200)
+        value = withContext(Dispatchers.Default) {
+            val l = cat.items[kind].orEmpty().filter {
+                idOf(it) in allowed && (sel == "all" || (sel == "fav" && it.key in favKeys) || sel == idOf(it)) &&
+                    (q.isBlank() || it.title.contains(q, true))
+            }
+            val sorted = when (sort) { 1 -> l.sortedBy { it.title.lowercase() }; 2 -> l.asReversed(); else -> l }
+            if (favFirst) sorted.sortedByDescending { it.key in favKeys } else sorted
         }
-        val sorted = when (sort) { 1 -> l.sortedBy { it.title.lowercase() }; 2 -> l.asReversed(); else -> l }
-        if (favFirst) sorted.sortedByDescending { it.key in favKeys } else sorted
     }
     // Aynı filmin devamları (Recep İvedik 1-2-3…) ve dizi bölümleri tek kartta toplanır
     val groupOn = kind != Kind.LIVE && pf.bool("grp_$tag", true)
@@ -128,7 +149,7 @@ fun ContentScreen(kind: Kind, cat: Catalog, st: AppState, profile: Profile, radi
                 }
                 Text("Kategori gösterimi", fontSize = 12.sp, color = Color.White.copy(alpha = 0.6f))
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(4 to "Renkli şerit", 0 to "Çipler", 1 to "Yuvarlak", 2 to "Kartlar", 3 to "Açılır liste").forEach { (v, t) -> FilterChip(catMode == v, { pf.set("cs_$tag", v) }, { Text(t) }) }
+                    listOf(5 to "Dikey panel", 4 to "Renkli şerit", 0 to "Çipler", 1 to "Yuvarlak", 2 to "Kartlar", 3 to "Açılır liste").forEach { (v, t) -> FilterChip(catMode == v, { pf.set("cs_$tag", v) }, { Text(t) }) }
                 }
             }
         },
@@ -157,13 +178,24 @@ fun ContentScreen(kind: Kind, cat: Catalog, st: AppState, profile: Profile, radi
 
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(
+            val tvm = tvMode()
+            if (tvm) {
+                Row(Modifier.weight(1f).height(30.dp).clip(RoundedCornerShape(15.dp)).background(Color(0x33FFFFFF)).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("🔍", fontSize = 11.sp); Spacer(Modifier.width(6.dp))
+                    Box(Modifier.weight(1f)) {
+                        if (q.isEmpty()) Text(if (kind == Kind.LIVE) "Kanal ara" else "Ara…", color = Color.White.copy(alpha = 0.5f), fontSize = 12.sp)
+                        androidx.compose.foundation.text.BasicTextField(q, { q = it }, Modifier.fillMaxWidth().focusRequester(searchFr), singleLine = true,
+                            textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 12.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(Color.White))
+                    }
+                    Text("🎤", Modifier.clip(RoundedCornerShape(10.dp)).tvFocus(10.dp).clickable { startVoice() }.padding(horizontal = 4.dp), fontSize = 11.sp)
+                }
+            } else OutlinedTextField(
                 q, { q = it }, Modifier.weight(1f).focusRequester(searchFr), singleLine = true, placeholder = { Text(if (kind == Kind.LIVE) "Kanal ara" else "Ara…") },
                 shape = RoundedCornerShape(28.dp), leadingIcon = { Text("🔍") },
                 trailingIcon = { Text("🎤", Modifier.tvFocus(16.dp).clickable { startVoice() }.padding(10.dp)) }
             )
-            Box(Modifier.size(52.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xFF2A2F55)).tvFocus(16.dp).clickable { viewDlg = true }, contentAlignment = Alignment.Center) {
-                Text("⚙", fontSize = 22.sp)
+            Box(Modifier.size(if (tvm) 30.dp else 52.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xFF2A2F55)).tvFocus(16.dp).clickable { viewDlg = true }, contentAlignment = Alignment.Center) {
+                Text("⚙", fontSize = if (tvm) 13.sp else 22.sp)
             }
         }
         if (catMode == 3) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
@@ -190,7 +222,7 @@ fun ContentScreen(kind: Kind, cat: Catalog, st: AppState, profile: Profile, radi
                     cats.forEach { c -> CatCard(c.name, sel == c.id) { setSel(c.id) } }
                 }
             }
-            3 -> {}
+            3, 5 -> {}
             4 -> {
                 val tabColors = listOf(0xFF1FA89A, 0xFF2D3A5C, 0xFF2F6FB0, 0xFF1FB36B, 0xFF7B4FD0, 0xFF6B7A86, 0xFFE8663A, 0xFF22B8A6, 0xFF4F7C88)
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy((-10).dp)) {
@@ -206,15 +238,20 @@ fun ContentScreen(kind: Kind, cat: Catalog, st: AppState, profile: Profile, radi
                 items(cats, key = { it.id }) { c -> FilterChip(sel == c.id, { setSel(c.id) }, { Text(c.name, maxLines = 1) }) }
             }
         }
+        Row(Modifier.fillMaxSize()) {
+        if (catMode == 5) CatRail(cats, sel, cat.items[kind].orEmpty().size, { setSel(it) })
+        Column(Modifier.weight(1f)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                "${listAll.size} sonuç" + (if (computing) " · gruplanıyor…" else if (list.size != listAll.size) " · ${list.size} kart" else ""),
+                "${listAll.size} sonuç" + (if (GenreCache.running) " · türler öğreniliyor…" else "") + (if (computing) " · gruplanıyor…" else if (list.size != listAll.size) " · ${list.size} kart" else ""),
                 Modifier.weight(1f), fontSize = 12.sp, color = Color.White.copy(alpha = 0.55f)
             )
             if (kind != Kind.LIVE) FilterChip(groupOn, { pf.set("grp_$tag", !groupOn) }, { Text(if (groupOn) "Gruplu ✓" else "Grupla", fontSize = 12.sp) })
         }
 
-        if (list.isEmpty()) {
+        if (derivedLoading) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        } else if (list.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Sonuç bulunamadı", color = Color.White.copy(alpha = 0.6f)) }
         } else if (mode == 2) {
             LazyVerticalGrid(GridCells.Adaptive(92.dp), Modifier.fillMaxSize(), gs, contentPadding = PaddingValues(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -243,6 +280,41 @@ fun ContentScreen(kind: Kind, cat: Catalog, st: AppState, profile: Profile, radi
                 }
             }
         }
+        }
+        }
+    }
+}
+
+/** Dikey kategori paneli: soldaki liste bağımsız kayar, seçili kategori vurgulanır. */
+@Composable
+private fun CatRail(cats: List<Cat>, sel: String, total: Int, onSel: (String) -> Unit) {
+    val rx = remember { Regex("^(.*) \\((\\d+)\\)$") }
+    val st = rememberLazyListState()
+    LaunchedEffect(sel) { val i = cats.indexOfFirst { it.id == sel }; if (i >= 0) st.animateScrollToItem((i + 2 - 2).coerceAtLeast(0)) }
+    val tvm = tvMode()
+    LazyColumn(Modifier.width(if (tvm) 78.dp else 112.dp).fillMaxHeight().padding(start = 8.dp, top = 4.dp), st, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        item { RailItem("▦", "Tümü", total.toString(), sel == "all") { onSel("all") } }
+        item { RailItem("★", "Favori", "", sel == "fav") { onSel("fav") } }
+        items(cats, key = { it.id }) { c ->
+            val m = rx.find(c.name)
+            val nm = m?.groupValues?.get(1) ?: c.name; val cnt = m?.groupValues?.get(2).orEmpty()
+            RailItem(catIcon(nm), nm, cnt, sel == c.id) { onSel(c.id) }
+        }
+    }
+}
+
+@Composable
+private fun RailItem(icon: String, name: String, count: String, selected: Boolean, onClick: () -> Unit) {
+    val sh = RoundedCornerShape(14.dp)
+    val tvm = tvMode()
+    Column(
+        Modifier.fillMaxWidth().clip(sh).background(if (selected) Violet.copy(alpha = 0.35f) else Color(0x14FFFFFF))
+            .border(1.dp, if (selected) Violet else Color(0x1FFFFFFF), sh).tvFocus(14.dp).clickable(onClick = onClick).padding(horizontal = 6.dp, vertical = if (tvm) 4.dp else 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(icon, fontSize = if (tvm) 12.sp else 20.sp)
+        Text(name, Modifier.padding(top = 1.dp), fontSize = if (tvm) 8.sp else 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
+        if (count.isNotEmpty()) Text(count, fontSize = 10.sp, color = Color.White.copy(alpha = 0.5f))
     }
 }
 
@@ -262,7 +334,9 @@ private fun LiveRow(no: Int, ch: Item, fav: Boolean, api: XtreamApi?, showEpg: B
         }
     }
     val now = System.currentTimeMillis() / 1000
-    val cur = epg.firstOrNull { now >= it.start && now < it.stop }
+    // M3U listelerinde rehber XMLTV dosyasından gelir (Xtream'de API'den)
+    val xml = if (api == null && showEpg) { Xmltv.version; Xmltv.forChannel(ch) } else emptyList()
+    val cur = (if (api == null) xml else epg).firstOrNull { now >= it.start && now < it.stop }
     val tile = RoundedCornerShape(14.dp)
     Row(
         Modifier.fillMaxWidth().tvFocus(16.dp).combinedClickable(onClick = onClick, onLongClick = onLong).padding(vertical = 2.dp),

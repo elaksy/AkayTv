@@ -12,8 +12,14 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -35,6 +41,9 @@ fun HomeScreen(st: AppState, profile: Profile, cat: Catalog, account: Account?, 
     val radioIds = remember(cat) { cat.cats[Kind.LIVE].orEmpty().filter { radioRx.containsMatchIn(it.name) }.map { it.id }.toSet() }
     val live = remember(cat) { cat.items[Kind.LIVE].orEmpty().filter { it.catId !in radioIds }.take(30) }
     val favs = remember(favKeys, cat) { cat.items.values.flatten().filter { it.key in favKeys } }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val wl = pf.csv("wl_${profile.id}")
+    val watchList = remember(cat, wl) { if (wl.isEmpty()) emptyList() else cat.items.values.flatten().filter { it.key in wl } }
     val newMovies = remember(cat) { movies.asReversed().take(20) }
     val newSeries = remember(cat) { series.asReversed().take(20) }
     val featured = remember(cat, recents) {
@@ -46,6 +55,27 @@ fun HomeScreen(st: AppState, profile: Profile, cat: Catalog, account: Account?, 
     val movieShelves = remember(cat) { cat.cats[Kind.MOVIE].orEmpty().filter { (moviesByCat[it.id]?.size ?: 0) >= 1 }.take(4) }
     val seriesShelves = remember(cat) { cat.cats[Kind.SERIES].orEmpty().filter { (seriesByCat[it.id]?.size ?: 0) >= 1 }.take(2) }
 
+    var query by remember { mutableStateOf("") }
+    val results by produceState(emptyList<Item>(), query, cat) {
+        val q = query.trim()
+        if (q.length < 2) { value = emptyList(); return@produceState }
+        delay(250)
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            val tr = java.util.Locale("tr")
+            val n = q.lowercase(tr)
+            Kind.values().flatMap { k -> cat.items[k].orEmpty().filter { it.title.lowercase(tr).contains(n) } }.take(90)
+        }
+    }
+    Column(Modifier.fillMaxSize()) {
+    HomeSearchBar(query, { query = it }, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+    if (query.trim().length >= 2) {
+        if (results.isEmpty()) Text("Sonuç bulunamadı", Modifier.padding(24.dp), color = Color.White.copy(alpha = 0.6f))
+        else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            items(results.chunked(3)) { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { row.forEach { PosterCard(it) { onOpen(it) } } }
+            }
+        }
+    } else
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
         item {
             Text("Merhaba, ${profile.name} 👋", Modifier.padding(horizontal = 16.dp), fontSize = 22.sp, fontWeight = FontWeight.Bold)
@@ -73,6 +103,7 @@ fun HomeScreen(st: AppState, profile: Profile, cat: Catalog, account: Account?, 
         }
         if (recents.isNotEmpty() && pf.bool("sec_continue", true)) item { Shelf("▶ Devam et", recents, onOpen) { st.removeRecent(profile.id, it) } }
         if (favs.isNotEmpty() && pf.bool("sec_fav", true)) item { Shelf("★ Favorilerim", favs, onOpen) }
+        if (watchList.isNotEmpty()) item { Shelf("📌 İzleme listem", watchList, onOpen) }
         if (live.isNotEmpty() && pf.bool("sec_live", true)) item {
             NeonBox("🔴 Şimdi canlıda") {
                 LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -94,35 +125,53 @@ fun HomeScreen(st: AppState, profile: Profile, cat: Catalog, account: Account?, 
             }
         }
     }
+    }
+}
+
+@Composable
+private fun HomeSearchBar(value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier) {
+    val tvm = tvMode()
+    Row(modifier.fillMaxWidth().height(if (tvm) 32.dp else 48.dp).clip(RoundedCornerShape(24.dp)).background(Color(0x33FFFFFF)).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("🔍", fontSize = 16.sp)
+        Spacer(Modifier.width(10.dp))
+        Box(Modifier.weight(1f)) {
+            if (value.isEmpty()) Text("Film, dizi veya kanal ara", color = Color.White.copy(alpha = 0.5f), fontSize = 15.sp)
+            BasicTextField(value, onChange, singleLine = true, textStyle = TextStyle(color = Color.White, fontSize = 15.sp), cursorBrush = SolidColor(Color.White), modifier = Modifier.fillMaxWidth())
+        }
+        if (value.isNotEmpty()) Text("✕", Modifier.clickable { onChange("") }.padding(start = 8.dp), color = Color.White.copy(alpha = 0.7f))
+    }
 }
 
 @Composable
 private fun Hero(list: List<Item>, onOpen: (Item) -> Unit) {
-    val pager = rememberPagerState { list.size }
+    val pager = rememberPagerState(initialPage = list.size / 2) { list.size }
     LaunchedEffect(list.size) {
         while (list.size > 1) { delay(5000); if (!Power.low) pager.animateScrollToPage((pager.currentPage + 1) % list.size) }
     }
-    Column {
-        HorizontalPager(pager, Modifier.fillMaxWidth().height(230.dp), contentPadding = PaddingValues(horizontal = 16.dp), pageSpacing = 12.dp) { i ->
-            val it = list[i]
-            Box(Modifier.fillMaxSize().clip(RoundedCornerShape(22.dp)).background(CardBg).tvFocus().clickable { onOpen(it) }) {
-                AsyncImage(it.image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = Alignment.TopCenter)
-                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x11000000), Color(0xF007070F)))))
-                Column(Modifier.align(Alignment.BottomStart).padding(16.dp)) {
-                    Text(kindLabel(it.kind), Modifier.clip(RoundedCornerShape(6.dp)).background(AkaiGradient).padding(horizontal = 8.dp, vertical = 2.dp),
-                        color = Ink, fontSize = 11.sp, fontWeight = FontWeight.Black)
-                    Spacer(Modifier.height(6.dp))
-                    Text(it.title, fontSize = 20.sp, fontWeight = FontWeight.Black, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Spacer(Modifier.height(10.dp))
-                    GradButton("▶  İzle", Modifier.wrapContentWidth()) { onOpen(it) }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val posterW = 138.dp
+        val side = (maxWidth - posterW) / 2
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            HorizontalPager(pager, Modifier.fillMaxWidth().height(215.dp), contentPadding = PaddingValues(horizontal = side), pageSpacing = (-34).dp, verticalAlignment = Alignment.CenterVertically) { i ->
+                val dist = kotlin.math.abs((pager.currentPage - i) + pager.currentPageOffsetFraction).coerceIn(0f, 2f)
+                val it = list[i]
+                Box(Modifier.width(posterW).aspectRatio(2f / 3f)
+                    .graphicsLayer { val sc = 1f - 0.17f * dist; scaleX = sc; scaleY = sc; alpha = 1f - 0.3f * dist.coerceAtMost(1.5f) }
+                    .zIndex(1f - dist).clip(RoundedCornerShape(14.dp)).background(CardBg).tvFocus().clickable { onOpen(it) }) {
+                    AsyncImage(it.image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                 }
             }
-        }
-        Spacer(Modifier.height(8.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-            repeat(list.size) { i ->
-                Box(Modifier.padding(horizontal = 3.dp).height(6.dp).width(if (i == pager.currentPage) 20.dp else 6.dp)
-                    .clip(RoundedCornerShape(3.dp)).background(if (i == pager.currentPage) Violet else Color(0x33FFFFFF)))
+            val cur = list[pager.currentPage.coerceIn(0, list.size - 1)]
+            Spacer(Modifier.height(10.dp))
+            Text(cur.title, Modifier.padding(horizontal = 24.dp), fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+            val r = cur.rating.toDoubleOrNull()
+            Text(kindLabel(cur.kind) + (if (r != null && r > 0) "  ·  ★ %.1f".format(r) else ""), color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp)
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("▶  Oynat", Modifier.clip(RoundedCornerShape(22.dp)).background(Color.White).clickable { onOpen(cur) }.padding(horizontal = 26.dp, vertical = 10.dp),
+                    color = Color(0xFF111111), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text("ⓘ  Bilgi", Modifier.clip(RoundedCornerShape(22.dp)).background(Color(0x44FFFFFF)).clickable { onOpen(cur) }.padding(horizontal = 22.dp, vertical = 10.dp),
+                    color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
             }
         }
     }

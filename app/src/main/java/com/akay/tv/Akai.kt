@@ -103,17 +103,18 @@ fun AkaiWordmark(size: TextUnit = 22.sp) {
 
 /** Her sekmenin üstündeki başlık şeridi: logo, sayfa adı, profil avatarı. */
 @Composable
-fun AkaiHeader(title: String, profileName: String, onBack: (() -> Unit)? = null, onProfile: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+fun AkaiHeader(title: String, profileName: String, onBack: (() -> Unit)? = null, avatar: Int = 0, onProfile: () -> Unit) {
+    val tv = tvMode()
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = if (tv) 4.dp else 10.dp), verticalAlignment = Alignment.CenterVertically) {
         if (onBack != null) {
             Text("←", Modifier.clip(androidx.compose.foundation.shape.CircleShape).tvFocus(20.dp).clickable(onClick = onBack).padding(horizontal = 10.dp, vertical = 4.dp), fontSize = 22.sp, color = Color.White)
             Spacer(Modifier.width(6.dp))
         }
-        AkaiWordmark(22.sp)
+        AkaiWordmark(if (tv) 16.sp else 22.sp)
         Spacer(Modifier.weight(1f))
-        Text(title, color = Color.White.copy(alpha = 0.6f), fontSize = 14.sp)
+        ClockText(tv)
         Spacer(Modifier.width(10.dp))
-        Avatar(profileName, 34.dp, Modifier.tvFocus().clickable(onClick = onProfile))
+        Avatar(profileName, if (tv) 26.dp else 34.dp, Modifier.tvFocus().clickable(onClick = onProfile), avatar)
     }
 }
 
@@ -158,6 +159,7 @@ private val BarPalettes: List<List<Color>?> = listOf(
 
 @Composable
 fun AkaiBottomBar(selected: Int, onSelect: (Int) -> Unit) {
+    val tv = tvMode()
     val items = listOf("🏠" to "Ana Ekran", "📺" to "Canlı TV", "🎬" to "Filmler", "🎞" to "Diziler", "📻" to "Radyo", "⚙" to "Ayarlar")
     val iconStyle = LocalPrefs.current.int("iconSet", 2)
     val shape = RoundedCornerShape(28.dp)
@@ -171,7 +173,7 @@ fun AkaiBottomBar(selected: Int, onSelect: (Int) -> Unit) {
         label = "barShift"
     ) else remember { mutableStateOf(0f) }
     val selBrush = if (neon) Brush.horizontalGradient(listOf(colors.first(), colors[colors.size / 2])) else AkaiGradient
-    Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
+    Box(Modifier.fillMaxWidth().padding(horizontal = if (tv) 48.dp else 12.dp, vertical = if (tv) 3.dp else 8.dp)) {
         Row(
             Modifier.fillMaxWidth()
                 .then(if (neon) Modifier.shadow(14.dp, shape, ambientColor = colors[colors.size / 2], spotColor = colors.first()) else Modifier)
@@ -191,11 +193,11 @@ fun AkaiBottomBar(selected: Int, onSelect: (Int) -> Unit) {
                 Column(
                     Modifier.weight(1f).clip(RoundedCornerShape(22.dp))
                         .then(if (sel) Modifier.background(selBrush) else Modifier)
-                        .tvFocus().clickable { onSelect(i) }.padding(vertical = 7.dp),
+                        .tvFocus().clickable { onSelect(i) }.padding(vertical = if (tv) 2.dp else 7.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    NeonIcon(i, iconStyle, 24.dp, sel)
-                    Text(label, fontSize = 9.sp, color = fg, fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
+                    NeonIcon(i, iconStyle, if (tv) 14.dp else 24.dp, sel)
+                    Text(label, fontSize = if (tv) 8.sp else 9.sp, color = fg, fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
                 }
             }
         }
@@ -205,10 +207,44 @@ fun AkaiBottomBar(selected: Int, onSelect: (Int) -> Unit) {
 // ---------- Ortak bileşenler ----------
 val CardBg = Color(0xFF14152A)
 
+val AvatarEmoji = listOf("🐱", "🐶", "🦊", "🐼", "🐯", "🦁", "🐸", "🐵", "🐰", "🐨", "🐧", "🦄", "🐙", "🦉", "🐢", "🐻", "🐹", "🦋", "🐳", "🚀")
+val AvatarColors = listOf(0xFFFF8A65, 0xFF4FC3F7, 0xFFFFB74D, 0xFF90A4AE, 0xFFFFD54F, 0xFFE57373, 0xFF81C784, 0xFFA1887F, 0xFFF48FB1, 0xFF9FA8DA,
+    0xFF4DD0E1, 0xFFCE93D8, 0xFFBA68C8, 0xFFFFCC80, 0xFFAED581, 0xFF8D6E63, 0xFFFFAB91, 0xFF80DEEA, 0xFF64B5F6, 0xFF7986CB)
+
+/** avatar 1..20: hazır şirin avatar; 0: baş harf. */
 @Composable
-fun Avatar(name: String, size: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier) {
-    Box(modifier.size(size).clip(androidx.compose.foundation.shape.CircleShape).background(AkaiGradient), contentAlignment = Alignment.Center) {
+fun Avatar(name: String, size: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier, avatar: Int = 0) {
+    val a = avatar - 1
+    if (a in AvatarEmoji.indices) {
+        Box(modifier.size(size).clip(androidx.compose.foundation.shape.CircleShape).background(Color(AvatarColors[a])), contentAlignment = Alignment.Center) {
+            Text(AvatarEmoji[a], fontSize = (size.value * 0.55f).sp)
+        }
+    } else Box(modifier.size(size).clip(androidx.compose.foundation.shape.CircleShape).background(AkaiGradient), contentAlignment = Alignment.Center) {
         Text(name.trim().take(1).uppercase().ifEmpty { "?" }, color = Ink, fontWeight = FontWeight.Black, fontSize = (size.value * 0.46f).sp)
+    }
+}
+
+/** Arayüz kipi: Ayarlar/ilk ekranda seçilir; seçilmediyse cihaz TV ise TV kipi. */
+fun isTvMode(pf: Prefs, ctx: android.content.Context): Boolean {
+    val v = pf.str("uiMode", "")
+    if (v == "tv") return true
+    if (v == "mobile") return false
+    if (!ctx.packageManager.hasSystemFeature("android.hardware.touchscreen")) return true
+    return try { (ctx.getSystemService(android.content.Context.UI_MODE_SERVICE) as android.app.UiModeManager).currentModeType == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION } catch (e: Exception) { false }
+}
+@Composable
+fun tvMode(): Boolean { val pf = LocalPrefs.current; return isTvMode(pf, androidx.compose.ui.platform.LocalContext.current) }
+
+/** Sağ üstte renkli tarih ve saat. */
+@Composable
+fun ClockText(small: Boolean) {
+    val now by produceState(System.currentTimeMillis()) { while (true) { value = System.currentTimeMillis(); delay(15_000) } }
+    val d = remember(now / 60000) { java.text.SimpleDateFormat("d MMM EEE", java.util.Locale("tr")).format(java.util.Date(now)) }
+    val t = remember(now / 60000) { java.text.SimpleDateFormat("HH:mm", java.util.Locale("tr")).format(java.util.Date(now)) }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(d, color = Color(0xFFFFC857), fontSize = if (small) 11.sp else 13.sp, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.width(8.dp))
+        Text(t, style = androidx.compose.ui.text.TextStyle(brush = AkaiGradient, fontSize = if (small) 15.sp else 18.sp, fontWeight = FontWeight.Black))
     }
 }
 
