@@ -1,0 +1,1 @@
+    mResumedActivity: ActivityRecord{46c6d11 u0 com.akay.tv/.MainActivity t6}

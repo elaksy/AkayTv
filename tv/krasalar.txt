@@ -1,0 +1,150 @@
+12-26 15:00:11.347  2966  2966 I com.akay.tv: Late-enabling -Xcheck:jni
+12-26 15:00:11.359  2966  2966 I com.akay.tv: Unquickening 12 vdex files!
+12-26 15:00:11.361  2966  2966 W com.akay.tv: Unexpected CPU variant for X86 using defaults: x86
+12-26 15:00:11.867  2966  2966 W com.akay.tv: Class androidx.compose.runtime.snapshots.SnapshotStateMap failed lock verification and will run slower.
+12-26 15:00:11.867  2966  2966 W com.akay.tv: Common causes for lock verification issues are non-optimized dex code
+12-26 15:00:11.867  2966  2966 W com.akay.tv: and incorrect proguard optimizations.
+12-26 15:00:11.897  2966  2966 W com.akay.tv: Accessing hidden method Landroid/view/ViewGroup;->makeOptionalFitsSystemWindows()V (greylist, reflection, allowed)
+12-26 15:00:12.035  2966  2966 W com.akay.tv: Class androidx.compose.runtime.snapshots.SnapshotStateList failed lock verification and will run slower.
+12-26 15:00:12.386   472   508 D ArtManagerInternalImpl: /data/misc/iorapd/com.akay.tv/6/com.akay.tv.MainActivity/compiled_traces/compiled_trace.pb doesn't exist
+12-26 15:00:12.386   472   508 I ActivityTaskManager: Displayed com.akay.tv/.MainActivity: +1s69ms
+12-26 15:00:15.668   472   612 I AppsFilter: interaction: PackageSetting{2073247 com.akay.tv/10076} -> PackageSetting{84c3a74 com.google.android.tv/10050} BLOCKED
+12-26 15:00:16.040   472   886 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.akay.tv flg=0x4000010 (has extras) } to com.google.android.packageinstaller/com.android.packageinstaller.PackageInstalledReceiver
+12-26 15:00:16.040   472   509 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.akay.tv flg=0x4000010 (has extras) } to com.android.vending/com.google.android.finsky.packagemanager.impl.PackageMonitorReceiverImpl$RegisteredReceiver
+12-26 15:00:16.040   472   509 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.akay.tv flg=0x4000010 (has extras) } to com.google.android.gms/.games.chimera.GamesSystemBroadcastReceiverProxy
+12-26 15:00:16.040   472   509 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.akay.tv flg=0x4000010 (has extras) } to com.google.android.gms/.gass.chimera.PackageChangeBroadcastReceiver
+12-26 15:00:16.040   472   509 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.akay.tv flg=0x4000010 (has extras) } to com.google.android.gms/.chimera.GmsIntentOperationService$PersistentTrustedReceiver
+12-26 15:00:16.040   472   509 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.akay.tv flg=0x4000010 (has extras) } to com.google.android.tv/com.android.tv.receiver.PackageIntentsReceiver
+12-26 15:00:16.393   472  1389 I ActivityManager: Force stopping com.akay.tv appid=10076 user=0: from pid 3264
+12-26 15:00:16.393   472  1389 I ActivityManager: Killing 2966:com.akay.tv/u0a76 (adj 0): stop com.akay.tv due to from pid 3264
+12-26 15:00:16.403   472  1389 W ActivityTaskManager: Force removing ActivityRecord{e0dd791 u0 com.akay.tv/.MainActivity t5 f}}: app died, no saved state
+12-26 15:00:16.409   472  1389 I WindowManager:   Force finishing activity ActivityRecord{e0dd791 u0 com.akay.tv/.MainActivity t5 f} isExiting}
+12-26 15:00:16.409   472  1389 W ActivityTaskManager: Duplicate finish request for r=ActivityRecord{e0dd791 u0 com.akay.tv/.MainActivity t5 f} isExiting}
+12-26 15:00:17.171   472  1389 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.akay.tv/.MainActivity} from uid 2000
+12-26 15:00:17.183   472   510 I ActivityManager: Start proc 3302:com.akay.tv/u0a76 for pre-top-activity {com.akay.tv/com.akay.tv.MainActivity}
+12-26 15:00:17.334  3302  3302 I com.akay.tv: Late-enabling -Xcheck:jni
+12-26 15:00:17.341  3302  3302 I com.akay.tv: Unquickening 12 vdex files!
+12-26 15:00:17.341  3302  3302 W com.akay.tv: Unexpected CPU variant for X86 using defaults: x86
+12-26 15:00:17.956  3302  3302 W com.akay.tv: Class androidx.compose.runtime.snapshots.SnapshotStateMap failed lock verification and will run slower.
+12-26 15:00:17.956  3302  3302 W com.akay.tv: Common causes for lock verification issues are non-optimized dex code
+12-26 15:00:17.956  3302  3302 W com.akay.tv: and incorrect proguard optimizations.
+12-26 15:00:17.991  3302  3302 W com.akay.tv: Accessing hidden method Landroid/view/ViewGroup;->makeOptionalFitsSystemWindows()V (greylist, reflection, allowed)
+12-26 15:00:18.112  3302  3302 W com.akay.tv: Class androidx.compose.runtime.snapshots.SnapshotStateList failed lock verification and will run slower.
+12-26 15:00:18.704   472   508 D ArtManagerInternalImpl: /data/misc/iorapd/com.akay.tv/6/com.akay.tv.MainActivity/compiled_traces/compiled_trace.pb doesn't exist
+12-26 15:00:18.704   472   508 I ActivityTaskManager: Displayed com.akay.tv/.MainActivity: +1s531ms
+12-26 15:00:23.073  3302  3523 D ProfileInstaller: Installing profile for com.akay.tv
+12-26 15:00:37.455  3746  3746 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-26 15:00:37.459  3746  3746 I AndroidRuntime: Using default boot image
+12-26 15:00:37.459  3746  3746 I AndroidRuntime: Leaving lock profiling enabled
+12-26 15:00:37.522  3746  3746 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-26 15:00:37.530  3746  3746 D AndroidRuntime: Shutting down VM
+12-26 15:00:38.345  3302  3314 I com.akay.tv: Background concurrent copying GC freed 222424(9637KB) AllocSpace objects, 10(9544KB) LOS objects, 49% free, 16MB/33MB, paused 35us total 181.046ms
+12-26 15:00:38.692  3302  3314 I com.akay.tv: Background concurrent copying GC freed 104043(23MB) AllocSpace objects, 0(0B) LOS objects, 13% free, 153MB/177MB, paused 4.022ms total 103.698ms
+12-26 15:00:42.360  3302  3314 I com.akay.tv: Background concurrent copying GC freed 711274(26MB) AllocSpace objects, 0(0B) LOS objects, 22% free, 81MB/105MB, paused 37us total 144.853ms
+12-26 15:00:43.171  3302  3314 I com.akay.tv: Background concurrent copying GC freed 923452(34MB) AllocSpace objects, 1(39MB) LOS objects, 27% free, 62MB/86MB, paused 18us total 104.611ms
+12-26 15:00:43.397  3302  3350 I TetheringManager: registerTetheringEventCallback:com.akay.tv
+12-26 15:01:03.749   472  3866 I PackageDexOptimizer: Running dexopt (dexoptNeeded=1) on: /data/app/~~G4T9mXlzJ9B8PJrbK6JHsg==/com.akay.tv-jNhtyoFF4PueQp--CAj-VA==/base.apk pkg=com.akay.tv isa=x86 dexoptFlags=boot_complete,debuggable,public,enable_hidden_api_checks targetFilter=verify oatDir=/data/app/~~G4T9mXlzJ9B8PJrbK6JHsg==/com.akay.tv-jNhtyoFF4PueQp--CAj-VA==/oat classLoaderContext=PCL[]{}
+12-26 15:01:03.750   389   535 V installd: DexInv: --- BEGIN '/data/app/~~G4T9mXlzJ9B8PJrbK6JHsg==/com.akay.tv-jNhtyoFF4PueQp--CAj-VA==/base.apk' ---
+12-26 15:01:03.756  3886  3886 W dex2oat32: /apex/com.android.art/bin/dex2oat32 --zip-fd=7 --zip-location=base.apk --input-vdex-fd=-1 --output-vdex-fd=9 --oat-fd=8 --oat-location=/data/app/~~G4T9mXlzJ9B8PJrbK6JHsg==/com.akay.tv-jNhtyoFF4PueQp--CAj-VA==/oat/x86/base.odex --instruction-set=x86 --instruction-set-variant=x86 --instruction-set-features=default --runtime-arg -Xbootclasspath:/apex/com.android.art/javalib/core-oj.jar:/apex/com.android.art/javalib/core-libart.jar:/apex/com.android.art/javalib/core-icu4j.jar:/apex/com.android.art/javalib/okhttp.jar:/apex/com.android.art/javalib/bouncycastle.jar:/apex/com.android.art/javalib/apache-xml.jar:/system/framework/framework.jar:/system/framework/ext.jar:/system/framework/telephony-common.jar:/system/framework/voip-common.jar:/system/framework/ims-common.jar:/system/framework/framework-atb-backward-compatibility.jar --runtime-arg -Xms64m --runtime-arg -Xmx512m --updatable-bcp-packages-file=/system/etc/updatable-bcp-packages.txt --resolve-startup-const-strings=true --max-image-block-size=524288 --compiler-filter=verify --swap-fd=10 --debuggable --classpath-dir=/data/app/~~G4T9mXlzJ9B8PJrbK6JHsg==/com.akay.tv-jNhtyoFF4PueQp--CAj-VA== --class-loader-context=PCL[]{} --generate-mini-debug-info --compact-dex-level=none --runtime-arg -Xtarget-sdk-version:34 --runtime-arg -Xhidden-api-policy:enabled --compilation-reason=boot
+12-26 15:01:03.756  3886  3886 I dex2oat32: /apex/com.android.art/bin/dex2oat32 --input-vdex-fd=-1 --output-vdex-fd=9 --updatable-bcp-packages-file=/system/etc/updatable-bcp-packages.txt --resolve-startup-const-strings=true --max-image-block-size=524288 --compiler-filter=verify --debuggable --classpath-dir=/data/app/~~G4T9mXlzJ9B8PJrbK6JHsg==/com.akay.tv-jNhtyoFF4PueQp--CAj-VA== --class-loader-context=PCL[]{} --generate-mini-debug-info --compact-dex-level=none --compilation-reason=boot
+12-26 15:01:04.152  3886  3888 I chatty  : uid=50076(com.akay.tv) identical 1 line
+12-26 15:01:04.581   389   535 V installd: DexInv: --- END '/data/app/~~G4T9mXlzJ9B8PJrbK6JHsg==/com.akay.tv-jNhtyoFF4PueQp--CAj-VA==/base.apk' (success) ---
+12-26 15:01:04.600   472  3866 I BackgroundDexOptService: Pinning optimized code {android, com.akay.tv}
+12-26 15:01:05.227  3898  3898 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-26 15:01:05.228  3898  3898 I AndroidRuntime: Using default boot image
+12-26 15:01:05.228  3898  3898 I AndroidRuntime: Leaving lock profiling enabled
+12-26 15:01:05.304  3898  3898 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-26 15:01:05.336  3898  3898 D AndroidRuntime: Shutting down VM
+12-26 15:01:12.063  2263  2348 I Finsky  : [211] eng.a(11): AIM: AppInfoManager-Perf > ItemModel > CacheSize=0, cacheHitCount=0, cacheMissCount=90, total appsWithNoServerDataCount=0. Missed  in cache (limit 10) : [com.google.android.overlay.googlewebview, com.android.se, com.google.android.play.games, com.android.htmlviewer, com.android.systemui.emulation.pixel_5, com.android.systemui.emulation.pixel_4, com.android.internal.emulation.pixel_4_xl, com.akay.tv, com.android.internal.systemui.navbar.twobutton, com.android.providers.tv]
+12-26 15:01:12.066  2263  2348 I Finsky  : [211] jms.c(20): ItemStore: Not cached: com.akay.tv
+12-26 15:01:14.985  3934  3934 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-26 15:01:14.987  3934  3934 I AndroidRuntime: Using default boot image
+12-26 15:01:14.987  3934  3934 I AndroidRuntime: Leaving lock profiling enabled
+12-26 15:01:15.022  3934  3934 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-26 15:01:15.034  3934  3934 D AndroidRuntime: Shutting down VM
+12-26 15:01:15.500  1124  3958 I katniss_interactor_UiActionExecutor: Foreground app = com.akay.tv
+12-26 15:01:15.883  1124  3958 I katniss_interactor_UiActionExecutor: Foreground app = com.akay.tv
+12-26 15:01:16.139  3302  3314 I com.akay.tv: NativeAlloc concurrent copying GC freed 838743(24MB) AllocSpace objects, 20(400KB) LOS objects, 27% free, 63MB/87MB, paused 14us total 223.808ms
+12-26 15:01:16.669  3302  3314 I com.akay.tv: Background young concurrent copying GC freed 782760(25MB) AllocSpace objects, 0(0B) LOS objects, 17% free, 72MB/87MB, paused 14us total 458.815ms
+12-26 15:01:24.945  4015  4015 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-26 15:01:24.947  4015  4015 I AndroidRuntime: Using default boot image
+12-26 15:01:24.947  4015  4015 I AndroidRuntime: Leaving lock profiling enabled
+12-26 15:01:24.996  4015  4015 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-26 15:01:25.003  4015  4015 D AndroidRuntime: Shutting down VM
+12-26 15:01:27.695  3302  3314 I com.akay.tv: Background concurrent copying GC freed 987875(28MB) AllocSpace objects, 0(0B) LOS objects, 28% free, 60MB/84MB, paused 16us total 111.216ms
+12-26 15:01:29.552  3302  3314 I com.akay.tv: Background concurrent copying GC freed 1715929(51MB) AllocSpace objects, 0(0B) LOS objects, 21% free, 85MB/109MB, paused 51us total 542.341ms
+12-26 15:01:30.055  3302  3314 I com.akay.tv: Background young concurrent copying GC freed 990537(29MB) AllocSpace objects, 0(0B) LOS objects, 0% free, 109MB/109MB, paused 35us total 291.673ms
+12-26 15:01:30.816  3302  3314 I com.akay.tv: Background concurrent copying GC freed 1935551(57MB) AllocSpace objects, 0(0B) LOS objects, 15% free, 126MB/150MB, paused 27us total 750.623ms
+12-26 15:01:34.890  4036  4036 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-26 15:01:34.891  4036  4036 I AndroidRuntime: Using default boot image
+12-26 15:01:34.891  4036  4036 I AndroidRuntime: Leaving lock profiling enabled
+12-26 15:01:34.934  4036  4036 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-26 15:01:34.941  4036  4036 D AndroidRuntime: Shutting down VM
+12-26 15:01:34.975  3302  3313 I com.akay.tv: Compiler allocated 4287KB to compile void com.akay.tv.SettingsKt.SettingsScreen(com.akay.tv.AppState, com.akay.tv.Profile, com.akay.tv.Catalog, kotlin.jvm.functions.Function0, kotlin.jvm.functions.Function0, androidx.compose.runtime.Composer, int)
+12-26 15:01:44.549  4059  4059 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-26 15:01:44.550  4059  4059 I AndroidRuntime: Using default boot image
+12-26 15:01:44.550  4059  4059 I AndroidRuntime: Leaving lock profiling enabled
+12-26 15:01:44.596  4059  4059 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-26 15:01:44.602  4059  4059 D AndroidRuntime: Shutting down VM
+12-26 15:01:44.885  3302  3314 I com.akay.tv: Background young concurrent copying GC freed 1263494(44MB) AllocSpace objects, 29(584KB) LOS objects, 9% free, 135MB/150MB, paused 34us total 144.393ms
+12-26 15:01:54.074  4072  4072 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-26 15:01:54.075  4072  4072 I AndroidRuntime: Using default boot image
+12-26 15:01:54.075  4072  4072 I AndroidRuntime: Leaving lock profiling enabled
+12-26 15:01:54.109  4072  4072 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-26 15:01:54.116  4072  4072 D AndroidRuntime: Shutting down VM
+12-26 15:01:56.560  4108  4108 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-26 15:01:56.567  4108  4108 I AndroidRuntime: Using default boot image
+12-26 15:01:56.567  4108  4108 I AndroidRuntime: Leaving lock profiling enabled
+12-26 15:01:56.602  4108  4108 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-26 15:01:56.609  4108  4108 D AndroidRuntime: Shutting down VM
+12-26 15:01:59.056  4121  4121 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-26 15:01:59.057  4121  4121 I AndroidRuntime: Using default boot image
+12-26 15:01:59.057  4121  4121 I AndroidRuntime: Leaving lock profiling enabled
+12-26 15:01:59.095  4121  4121 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-26 15:01:59.102  4121  4121 D AndroidRuntime: Shutting down VM
+12-26 15:02:01.563  4134  4134 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-26 15:02:01.565  4134  4134 I AndroidRuntime: Using default boot image
+12-26 15:02:01.565  4134  4134 I AndroidRuntime: Leaving lock profiling enabled
+12-26 15:02:01.599  4134  4134 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-26 15:02:01.606  4134  4134 D AndroidRuntime: Shutting down VM
+12-26 15:02:04.048  4147  4147 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-26 15:02:04.049  4147  4147 I AndroidRuntime: Using default boot image
+12-26 15:02:04.049  4147  4147 I AndroidRuntime: Leaving lock profiling enabled
+12-26 15:02:04.083  4147  4147 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-26 15:02:04.089  4147  4147 D AndroidRuntime: Shutting down VM
+12-26 15:02:06.532  4206  4206 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-26 15:02:06.533  4206  4206 I AndroidRuntime: Using default boot image
+12-26 15:02:06.533  4206  4206 I AndroidRuntime: Leaving lock profiling enabled
+12-26 15:02:06.566  4206  4206 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-26 15:02:06.578  4206  4206 D AndroidRuntime: Shutting down VM
+12-26 15:02:10.485  4224  4224 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-26 15:02:10.486  4224  4224 I AndroidRuntime: Using default boot image
+12-26 15:02:10.486  4224  4224 I AndroidRuntime: Leaving lock profiling enabled
+12-26 15:02:10.520  4224  4224 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-26 15:02:10.524  4224  4224 D AndroidRuntime: Shutting down VM
+12-26 15:02:16.379  4295  4295 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-26 15:02:16.380  4295  4295 I AndroidRuntime: Using default boot image
+12-26 15:02:16.380  4295  4295 I AndroidRuntime: Leaving lock profiling enabled
+12-26 15:02:16.416  4295  4295 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-26 15:02:16.431  4295  4295 D AndroidRuntime: Shutting down VM
+12-26 15:02:16.548  3302  3313 I com.akay.tv: Method exceeds compiler instruction limit: 20234 in void com.akay.tv.PlayerKt$PlayerScreen$videoBox$1.invoke(androidx.compose.ui.Modifier, boolean, androidx.compose.runtime.Composer, int)
+12-26 15:02:23.070  4324  4324 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-26 15:02:23.071  4324  4324 I AndroidRuntime: Using default boot image
+12-26 15:02:23.071  4324  4324 I AndroidRuntime: Leaving lock profiling enabled
+12-26 15:02:23.109  4324  4324 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-26 15:02:23.113  4324  4324 D AndroidRuntime: Shutting down VM
+12-26 15:02:26.704  4343  4343 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-26 15:02:26.705  4343  4343 I AndroidRuntime: Using default boot image
+12-26 15:02:26.705  4343  4343 I AndroidRuntime: Leaving lock profiling enabled
+12-26 15:02:26.744  4343  4343 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-26 15:02:26.748  4343  4343 D AndroidRuntime: Shutting down VM
+12-26 15:02:30.332  4361  4361 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-26 15:02:30.333  4361  4361 I AndroidRuntime: Using default boot image
+12-26 15:02:30.333  4361  4361 I AndroidRuntime: Leaving lock profiling enabled
+12-26 15:02:30.368  4361  4361 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-26 15:02:30.373  4361  4361 D AndroidRuntime: Shutting down VM
+12-26 15:02:34.957  4379  4379 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-26 15:02:34.959  4379  4379 I AndroidRuntime: Using default boot image
+12-26 15:02:34.959  4379  4379 I AndroidRuntime: Leaving lock profiling enabled
+12-26 15:02:34.999  4379  4379 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-26 15:02:35.003  4379  4379 D AndroidRuntime: Shutting down VM
