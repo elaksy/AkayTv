@@ -56,7 +56,7 @@ fun ContentScreen(kind: Kind, cat: Catalog, st: AppState, profile: Profile, radi
     // Görünüm, sıralama ve kategori seçimi kalıcı: içeriğe girip çıkınca aynı kalır
     val mode = pf.int("vm_$tag", if (kind == Kind.LIVE) (if (pf.bool("liveGrid", false)) 1 else 0) else (if (pf.bool("gridDefault", true)) 1 else 0))
     val sort = pf.int("so_$tag", pf.int("sortDef", 0))
-    val catMode = pf.int("cs_$tag", if (kind == Kind.LIVE) 4 else 5) // 0 çipler, 1 yuvarlak, 2 kartlar, 3 açılır liste, 4 renkli sekme şeridi
+    val catMode = pf.int("cs_$tag", 3) // 0 çipler, 1 yuvarlak, 2 kartlar, 3 açılır liste, 4 renkli sekme şeridi
     var catDialog by remember { mutableStateOf(false) }
     var viewDlg by remember { mutableStateOf(false) }
     val searchFr = remember { androidx.compose.ui.focus.FocusRequester() }
