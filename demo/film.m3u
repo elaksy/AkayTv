@@ -1,0 +1,49 @@
+#EXTM3U
+#EXTINF:-1 group-title="Komedi",Örnek Film 1 (2011)
+https://example.invalid/movie/1.mp4
+#EXTINF:-1 group-title="Dram",Örnek Film 2 (2012)
+https://example.invalid/movie/2.mp4
+#EXTINF:-1 group-title="Bilim Kurgu",Örnek Film 3 (2013)
+https://example.invalid/movie/3.mp4
+#EXTINF:-1 group-title="Korku",Örnek Film 4 (2014)
+https://example.invalid/movie/4.mp4
+#EXTINF:-1 group-title="Macera",Örnek Film 5 (2015)
+https://example.invalid/movie/5.mp4
+#EXTINF:-1 group-title="Aksiyon",Örnek Film 6 (2016)
+https://example.invalid/movie/6.mp4
+#EXTINF:-1 group-title="Komedi",Örnek Film 7 (2017)
+https://example.invalid/movie/7.mp4
+#EXTINF:-1 group-title="Dram",Örnek Film 8 (2018)
+https://example.invalid/movie/8.mp4
+#EXTINF:-1 group-title="Bilim Kurgu",Örnek Film 9 (2019)
+https://example.invalid/movie/9.mp4
+#EXTINF:-1 group-title="Korku",Örnek Film 10 (2020)
+https://example.invalid/movie/10.mp4
+#EXTINF:-1 group-title="Macera",Örnek Film 11 (2021)
+https://example.invalid/movie/11.mp4
+#EXTINF:-1 group-title="Aksiyon",Örnek Film 12 (2022)
+https://example.invalid/movie/12.mp4
+#EXTINF:-1 group-title="Komedi",Örnek Film 13 (2023)
+https://example.invalid/movie/13.mp4
+#EXTINF:-1 group-title="Dram",Örnek Film 14 (2024)
+https://example.invalid/movie/14.mp4
+#EXTINF:-1 group-title="Bilim Kurgu",Örnek Film 15 (2010)
+https://example.invalid/movie/15.mp4
+#EXTINF:-1 group-title="Korku",Örnek Film 16 (2011)
+https://example.invalid/movie/16.mp4
+#EXTINF:-1 group-title="Macera",Örnek Film 17 (2012)
+https://example.invalid/movie/17.mp4
+#EXTINF:-1 group-title="Aksiyon",Örnek Film 18 (2013)
+https://example.invalid/movie/18.mp4
+#EXTINF:-1 group-title="Komedi",Örnek Film 19 (2014)
+https://example.invalid/movie/19.mp4
+#EXTINF:-1 group-title="Dram",Örnek Film 20 (2015)
+https://example.invalid/movie/20.mp4
+#EXTINF:-1 group-title="Bilim Kurgu",Örnek Film 21 (2016)
+https://example.invalid/movie/21.mp4
+#EXTINF:-1 group-title="Korku",Örnek Film 22 (2017)
+https://example.invalid/movie/22.mp4
+#EXTINF:-1 group-title="Macera",Örnek Film 23 (2018)
+https://example.invalid/movie/23.mp4
+#EXTINF:-1 group-title="Aksiyon",Örnek Film 24 (2019)
+https://example.invalid/movie/24.mp4

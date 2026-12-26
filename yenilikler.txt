@@ -1,1 +1,3 @@
-- Tablet ve geniş ekranlarda üst bilgi, arama çubuğu, alt menü ve kategori paneli daha ince (ekrana yaslı, yükseklikleri düşük)
+- TV: arama kutusuna kumandayla gelince klavye kendiliğinden açılmıyor (OK'a basınca yazma kipine geçer)
+- TV/tablet: kategori açılır listesi ve film ızgarası daha kompakt, ekrana daha çok afiş sığıyor
+- Geliştirici aracı: ekran/ ile başlayan dallarda emülatörde (telefon, tablet, TV) ekran görüntüsü alan iş akışı

@@ -18,6 +18,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.foundation.clickable
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
@@ -176,15 +179,21 @@ fun ContentScreen(kind: Kind, cat: Catalog, st: AppState, profile: Profile, radi
     var firstRun by remember { mutableStateOf(true) }
     LaunchedEffect(sel, q, sort) { if (firstRun) firstRun = false else { ls.scrollToItem(0); gs.scrollToItem(0) } }
 
+    val cmp = compactUi()
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val tvm = compactUi()
             if (tvm) {
-                Row(Modifier.weight(1f).height(30.dp).clip(RoundedCornerShape(15.dp)).background(Color(0x33FFFFFF)).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                // Kumandada yazı kutusuna kendiliğinden odaklanıp klavye açılmasın: tamam/OK ile yazma kipine geçilir
+                var editing by remember { mutableStateOf(false) }
+                var seen by remember { mutableStateOf(false) }
+                LaunchedEffect(editing) { if (editing) { delay(60); try { searchFr.requestFocus() } catch (e: Exception) { } } }
+                Row(Modifier.weight(1f).height(30.dp).clip(RoundedCornerShape(15.dp)).background(Color(0x33FFFFFF)).tvFocus(15.dp).clickable { editing = true }.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("🔍", fontSize = 11.sp); Spacer(Modifier.width(6.dp))
                     Box(Modifier.weight(1f)) {
                         if (q.isEmpty()) Text(if (kind == Kind.LIVE) "Kanal ara" else "Ara…", color = Color.White.copy(alpha = 0.5f), fontSize = 12.sp)
-                        androidx.compose.foundation.text.BasicTextField(q, { q = it }, Modifier.fillMaxWidth().focusRequester(searchFr), singleLine = true,
+                        androidx.compose.foundation.text.BasicTextField(q, { q = it }, Modifier.fillMaxWidth().focusProperties { canFocus = editing }.focusRequester(searchFr)
+                            .onFocusChanged { if (it.isFocused) seen = true else if (seen) { editing = false; seen = false } }, singleLine = true,
                             textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 12.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(Color.White))
                     }
                     Text("🎤", Modifier.clip(RoundedCornerShape(10.dp)).tvFocus(10.dp).clickable { startVoice() }.padding(horizontal = 4.dp), fontSize = 11.sp)
@@ -201,11 +210,11 @@ fun ContentScreen(kind: Kind, cat: Catalog, st: AppState, profile: Profile, radi
         if (catMode == 3) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
             val curName = when (sel) { "all" -> "Tümü"; "fav" -> "★ Favori"; else -> catName[sel].orEmpty() }
             Row(
-                Modifier.weight(1f).clip(RoundedCornerShape(28.dp)).background(Color(0xFF2A2F55)).tvFocus(28.dp).clickable { catDialog = true }.padding(horizontal = 18.dp, vertical = 13.dp),
+                Modifier.weight(1f).clip(RoundedCornerShape(28.dp)).background(Color(0xFF2A2F55)).tvFocus(28.dp).clickable { catDialog = true }.padding(horizontal = 18.dp, vertical = if (cmp) 5.dp else 13.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text("☰", fontSize = 18.sp); Spacer(Modifier.width(10.dp))
-                Text(curName, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
+                Text(curName, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold, fontSize = if (cmp) 13.sp else 16.sp)
                 Text("▾", fontSize = 16.sp)
             }
         }
@@ -260,7 +269,7 @@ fun ContentScreen(kind: Kind, cat: Catalog, st: AppState, profile: Profile, radi
         } else if (mode == 1) {
             if (kind == Kind.LIVE) LazyVerticalGrid(GridCells.Adaptive(100.dp), Modifier.fillMaxSize(), gs, contentPadding = PaddingValues(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(list, key = { it.key }) { ChannelTile(it) { open(it) } }
-            } else LazyVerticalGrid(GridCells.Adaptive(pf.int("posterW", 116).dp - 4.dp), Modifier.fillMaxSize(), gs, contentPadding = PaddingValues(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            } else LazyVerticalGrid(GridCells.Adaptive(((pf.int("posterW", 116) - 4) * (if (cmp) 0.8f else 1f)).dp), Modifier.fillMaxSize(), gs, contentPadding = PaddingValues(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 items(list, key = { it.key }) { PosterCard(it) { open(it) } }
             }
         } else {
