@@ -203,7 +203,7 @@ fun SettingsScreen(st: AppState, profile: Profile, cat: Catalog?, onSwitch: () -
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
                         Text(profile.name, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                        Text(if (profile.kids) "Çocuk profili · avatara dokun, değiştir" else "Standart profil · avatara dokun, değiştir", fontSize = 12.sp, color = Dim)
+                        Text(if (profile.kids) "Çocuk profili · avatara dokun" else "Standart profil · avatara dokun", fontSize = 12.sp, color = Dim)
                     }
                     GhostButton("Değiştir") { onSwitch() }
                 }
