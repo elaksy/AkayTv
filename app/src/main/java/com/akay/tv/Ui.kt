@@ -182,6 +182,9 @@ fun Onboarding(st: AppState, onSkip: () -> Unit, onDone: (Profile) -> Unit) {
 @Composable
 fun ProfileGate(st: AppState, onPick: (Profile) -> Unit) {
     var pinFor by remember { mutableStateOf<Profile?>(null) }
+    val gpf = LocalPrefs.current
+    var chosen by remember { mutableStateOf(gpf.str("modeChosen", "") == "1") }
+    var selId by remember { mutableStateOf(st.profiles.firstOrNull()?.id) }
     val firstFr = remember { androidx.compose.ui.focus.FocusRequester() }
     LaunchedEffect(Unit) { kotlinx.coroutines.delay(250); try { firstFr.requestFocus() } catch (e: Exception) { } }
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF241660), Color(0xFF07070F))))) {
@@ -192,7 +195,7 @@ fun ProfileGate(st: AppState, onPick: (Profile) -> Unit) {
             Spacer(Modifier.height(28.dp))
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                 st.profiles.forEachIndexed { pi, p ->
-                    Column(Modifier.width(92.dp).then(if (pi == 0) Modifier.focusRequester(firstFr) else Modifier).clip(RoundedCornerShape(16.dp)).tvFocus().clickable { if (p.pin.isEmpty()) onPick(p) else pinFor = p }.padding(6.dp),
+                    Column(Modifier.width(92.dp).then(if (pi == 0) Modifier.focusRequester(firstFr) else Modifier).clip(RoundedCornerShape(16.dp)).tvFocus().clickable { if (!chosen) selId = p.id else if (p.pin.isEmpty()) onPick(p) else pinFor = p }.then(if (!chosen && p.id == selId) Modifier.background(Color(0x22FFFFFF)) else Modifier).padding(6.dp),
                         horizontalAlignment = Alignment.CenterHorizontally) {
                         Avatar(p.name, 76.dp, avatar = p.avatar)
                         Spacer(Modifier.height(8.dp))
@@ -201,11 +204,11 @@ fun ProfileGate(st: AppState, onPick: (Profile) -> Unit) {
                     }
                 }
             }
+            if (!chosen) {
             Spacer(Modifier.height(30.dp))
-            val gpf = LocalPrefs.current
             val gctx = androidx.compose.ui.platform.LocalContext.current
             var gMode by remember { mutableStateOf(isTvMode(gpf, gctx)) }
-            Text(if (gpf.str("uiMode", "").isEmpty()) "Nasıl kullanıyorsun?" else "Kullanım türü", color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp)
+            Text("Nasıl kullanıyorsun?", color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp)
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 listOf(Triple("mobile", "📱", "Mobil"), Triple("tv", "📺", "TV")).forEach { (m, ic, nm) ->
@@ -221,6 +224,15 @@ fun ProfileGate(st: AppState, onPick: (Profile) -> Unit) {
                         Text(nm, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                     }
                 }
+            }
+            Spacer(Modifier.height(22.dp))
+            GradButton("Devam et") {
+                val p = st.profiles.firstOrNull { it.id == selId } ?: st.profiles.firstOrNull()
+                if (p != null) {
+                    gpf.set("uiMode", if (gMode) "tv" else "mobile"); gpf.set("modeChosen", "1"); chosen = true
+                    if (p.pin.isEmpty()) onPick(p) else pinFor = p
+                }
+            }
             }
         }
     }
@@ -263,6 +275,7 @@ fun MainScreen(st: AppState, profile0: Profile, onSwitch: () -> Unit) {
     LaunchedEffect(SearchBus.tick) { if (SearchBus.tick > 0 && play == null) { detail = null; tab = 0 } }
     LaunchedEffect(enabledKey, reload) {
         catalog = null; error = null
+        var baseCat: Catalog? = null
         if (enabled.isNotEmpty()) {
             loading = true
             val tags = enabled.mapIndexed { i, a -> a to (if (i == 0) "" else a.id.take(6)) }
@@ -274,10 +287,16 @@ fun MainScreen(st: AppState, profile0: Profile, onSwitch: () -> Unit) {
             if (ok.isEmpty()) error = bad.firstOrNull()?.third?.exceptionOrNull()?.message ?: "Yüklenemedi"
             else {
                 apis = tags.associate { (a, t) -> t to a.takeIf { it.type == "xtream" }?.let { XtreamApi(it) } }
-                catalog = withContext(Dispatchers.Default) { mergeCatalogs(ok.map { Triple(it.first, it.second, it.third.getOrThrow()) }, enabled.size > 1) }
+                baseCat = withContext(Dispatchers.Default) { mergeCatalogs(ok.map { Triple(it.first, it.second, it.third.getOrThrow()) }, enabled.size > 1) }
+                catalog = baseCat
                 if (bad.isNotEmpty()) android.widget.Toast.makeText(ctx, "Yüklenemeyen liste: " + bad.joinToString { it.second.name }, android.widget.Toast.LENGTH_LONG).show()
             }
             loading = false
+            val bc = baseCat
+            if (bc != null && st.prefs.bool("natRadio", true)) {
+                val extra = runCatching { withContext(Dispatchers.IO) { NatRadio.load() } }.getOrNull()
+                if (!extra.isNullOrEmpty()) catalog = withContext(Dispatchers.Default) { NatRadio.addTo(bc, extra) }
+            }
             tags.forEach { (a, t) -> apis[t]?.let { ap -> try { st.setExpiry(a.id, withContext(Dispatchers.IO) { ap.login() }) } catch (e: Exception) { } } }
         }
     }
@@ -492,7 +511,7 @@ fun CreateProfile(st: AppState, onDone: (Profile) -> Unit) {
         val p = st.profiles.first()
         st.renameProfile(p.id, n)
         st.setProfileAvatar(p.id, avatar)
-        st.prefs.set("uiMode", if (tvSel) "tv" else "mobile")
+        st.prefs.set("uiMode", if (tvSel) "tv" else "mobile"); st.prefs.set("modeChosen", "1")
         st.prefs.set("profileDone", true)
         onDone(p.copy(name = n, avatar = avatar))
     }
