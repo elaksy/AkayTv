@@ -34,16 +34,16 @@ adb shell "run-as $PKG sh -c 'mkdir -p shared_prefs && cp /data/local/tmp/akay.x
 SZ=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1); W=${SZ%x*}; H=${SZ#*x}
 DPI=$(adb shell wm density | grep -o '[0-9]*' | tail -1)
 shot() { sleep "${2:-2}"; adb exec-out screencap -p > "$OUT/$1.png"; }
-key() { adb shell input keyevent "$1"; sleep 1; }
-tab() { adb shell input tap $(( W * (2*$1+1) / 12 )) $(( H - TABDP * DPI / 160 )); sleep 3; }
+key() { adb shell input keyevent "$1"; sleep 2; }
+tab() { adb shell input tap $(( W * (2*$1+1) / 12 )) $(( H - TABDP * DPI / 160 )); sleep 6; }
 
 adb shell am start -n $PKG/.MainActivity
-shot 01-profil-secimi 6
+shot 01-profil-secimi 20
 key KEYCODE_DPAD_CENTER
-shot 02-ana-sayfa 8
-tab 1; shot 03-canli-tv 4
-tab 2; shot 04-filmler 4
-tab 3; shot 05-diziler 4
+shot 02-ana-sayfa 25
+tab 1; shot 03-canli-tv 3
+tab 2; shot 04-filmler 3
+tab 3; shot 05-diziler 3
 tab 5; shot 06-ayarlar 3
 # Kumanda taraması: Filmler'de gez, detaya gir, Geri
 tab 2; sleep 3
