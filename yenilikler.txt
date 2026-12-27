@@ -1,3 +1,1 @@
-- İlk ekranda her zaman "Devam et" butonu (Mobil/TV seçimi yalnızca ilk girişte)
-- Radyo ekranı sahneleri yenilendi: harıl harıl yanan şömine (ocak içi), yağmurlu pencere, pencereden vadi, karlı kale vadisi, şelale
-- Sahnelere eşlik eden ortam sesi (çıtırtı, yağmur, rüzgâr, su): kapalı / düşük / orta / yüksek
+• Yeni: Ayarlar > Uygulama simgesi bölümünden 6 yeni Akay TV simgesi arasından seçim yapabilirsin
