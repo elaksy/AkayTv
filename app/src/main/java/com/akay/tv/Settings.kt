@@ -161,20 +161,6 @@ fun SettingsScreen(st: AppState, profile: Profile, cat: Catalog?, onSwitch: () -
 
     BackHandler(page.isNotEmpty()) { page = "" }
 
-    val exportL = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-        if (uri != null) try {
-            ctx.contentResolver.openOutputStream(uri)?.use { it.write(st.exportJson().toByteArray()) }
-            Toast.makeText(ctx, "Yedek kaydedildi", Toast.LENGTH_SHORT).show()
-        } catch (e: Exception) { Toast.makeText(ctx, "Hata: ${e.message}", Toast.LENGTH_LONG).show() }
-    }
-    val importL = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) try {
-            val t = ctx.contentResolver.openInputStream(uri)?.bufferedReader()?.readText().orEmpty()
-            st.importJson(t); onReload()
-            Toast.makeText(ctx, "Yedek geri yüklendi", Toast.LENGTH_SHORT).show()
-        } catch (e: Exception) { Toast.makeText(ctx, "Geçersiz yedek: ${e.message}", Toast.LENGTH_LONG).show() }
-    }
-
     fun pingAll() { st.accounts.forEach { a -> scope.launch { pings[a.id] = "…"; pings[a.id] = ping(if (a.type == "xtream") a.server else a.url) } } }
     LaunchedEffect(page) { if (page == "acc" && pf.bool("autoPing", true)) pingAll() }
 
@@ -384,6 +370,7 @@ fun SettingsScreen(st: AppState, profile: Profile, cat: Catalog?, onSwitch: () -
                     SetSwitch(pf, "showLogos", true, "Kanal logoları")
                     SetSwitch(pf, "favFirst", false, "Favoriler önce", "Favori kanallar listenin başında görünür")
                     SetSwitch(pf, "natRadio", true, "Ulusal radyolar", "Radyo sekmesine Türkiye radyolarını ekler (radio-browser.info dizini, internet gerekir)")
+                    SetChoice(pf, "radioScene", 0, "Radyo ekranı sahnesi", RadioSceneNames, "Radyo çalarken video yerine gösterilir; oynatıcıda da değiştirilebilir")
                     SetSwitch(pf, "showEpg", true, "EPG göster", "Kanal listesinde ve oynatıcıda şimdi / sonra program bilgisi (Xtream)")
                 }
                 Group("🔁 Bağlantı") {
@@ -458,13 +445,9 @@ fun SettingsScreen(st: AppState, profile: Profile, cat: Catalog?, onSwitch: () -
                 }
             }
             "data" -> {
-                Group("☁ Yedekleme") {
-                    Text("Listeler, profiller, favoriler ve izleme ilerlemesi tek dosyaya yedeklenir.", fontSize = 13.sp, color = Dim)
+                Group("☁ Yedek") {
+                    Text("Güvenlik için dışarıya yedek dosyası verilmez. Bilgilerin yalnızca bu cihazda saklanır.", fontSize = 13.sp, color = Dim)
                     Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        GradButton("Yedekle") { exportL.launch("akaytv-yedek.json") }
-                        GhostButton("Geri yükle") { importL.launch(arrayOf("application/json", "*/*")) }
-                    }
                     SetSwitch(pf, "autoBackup", false, "Haftalık otomatik yedek", "Uygulama açıldığında 7 günde bir cihaza yedek alır")
                     val last = pf.str("lastBackup", "0").toLongOrNull() ?: 0L
                     if (last > 0) {
