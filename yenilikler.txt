@@ -1,3 +1,3 @@
-- TMDB anahtarı artık uygulamaya gömülü: Ayarlar'da yazılamaz, görünmez, değiştirilemez
-- Diziler/Filmler yüklenirken kısa süre görünen yanlış "Sonuç bulunamadı" hatası giderildi
-- Ayarlar > Veri: ilk ekran Mobil/TV seçimini yeniden sorduran sıfırlama düğmesi
+- İlk ekranda her zaman "Devam et" butonu (Mobil/TV seçimi yalnızca ilk girişte)
+- Radyo ekranı sahneleri yenilendi: harıl harıl yanan şömine (ocak içi), yağmurlu pencere, pencereden vadi, karlı kale vadisi, şelale
+- Sahnelere eşlik eden ortam sesi (çıtırtı, yağmur, rüzgâr, su): kapalı / düşük / orta / yüksek

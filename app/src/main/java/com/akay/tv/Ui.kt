@@ -195,7 +195,7 @@ fun ProfileGate(st: AppState, onPick: (Profile) -> Unit) {
             Spacer(Modifier.height(28.dp))
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                 st.profiles.forEachIndexed { pi, p ->
-                    Column(Modifier.width(92.dp).then(if (pi == 0) Modifier.focusRequester(firstFr) else Modifier).clip(RoundedCornerShape(16.dp)).tvFocus().clickable { if (!chosen) selId = p.id else if (p.pin.isEmpty()) onPick(p) else pinFor = p }.then(if (!chosen && p.id == selId) Modifier.background(Color(0x22FFFFFF)) else Modifier).padding(6.dp),
+                    Column(Modifier.width(92.dp).then(if (pi == 0) Modifier.focusRequester(firstFr) else Modifier).clip(RoundedCornerShape(16.dp)).tvFocus().clickable { if (!chosen) selId = p.id else if (p.pin.isEmpty()) onPick(p) else pinFor = p }.then(if (!chosen && p.id == selId && st.profiles.size > 1) Modifier.background(Color(0x22FFFFFF)) else Modifier).padding(6.dp),
                         horizontalAlignment = Alignment.CenterHorizontally) {
                         Avatar(p.name, 76.dp, avatar = p.avatar)
                         Spacer(Modifier.height(8.dp))
@@ -204,10 +204,10 @@ fun ProfileGate(st: AppState, onPick: (Profile) -> Unit) {
                     }
                 }
             }
-            if (!chosen) {
-            Spacer(Modifier.height(30.dp))
             val gctx = androidx.compose.ui.platform.LocalContext.current
             var gMode by remember { mutableStateOf(isTvMode(gpf, gctx)) }
+            if (!chosen) {
+            Spacer(Modifier.height(30.dp))
             Text("Nasıl kullanıyorsun?", color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp)
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -225,14 +225,14 @@ fun ProfileGate(st: AppState, onPick: (Profile) -> Unit) {
                     }
                 }
             }
-            Spacer(Modifier.height(22.dp))
+            }
+            Spacer(Modifier.height(if (chosen) 30.dp else 22.dp))
             GradButton("Devam et") {
                 val p = st.profiles.firstOrNull { it.id == selId } ?: st.profiles.firstOrNull()
                 if (p != null) {
-                    gpf.set("uiMode", if (gMode) "tv" else "mobile"); gpf.set("modeChosen", "1"); chosen = true
+                    if (!chosen) { gpf.set("uiMode", if (gMode) "tv" else "mobile"); gpf.set("modeChosen", "1"); chosen = true }
                     if (p.pin.isEmpty()) onPick(p) else pinFor = p
                 }
-            }
             }
         }
     }
