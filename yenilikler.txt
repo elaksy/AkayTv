@@ -1,3 +1,3 @@
-- Radyo çalarken siyah ekran yerine hareketli sahneler: şömine, yıldızlı gece, yağmur, dalgalar, ekolayzer, aurora (oynatıcıdaki 🎨 düğmesi ya da Ayarlar > Canlı TV'den değişir)
-- Dışarıya yedek dosyası verme kaldırıldı
-- Erişim kodları depoda artık açık yazılmıyor (özet/hash)
+- TMDB anahtarı artık uygulamaya gömülü: Ayarlar'da yazılamaz, görünmez, değiştirilemez
+- Diziler/Filmler yüklenirken kısa süre görünen yanlış "Sonuç bulunamadı" hatası giderildi
+- Ayarlar > Veri: ilk ekran Mobil/TV seçimini yeniden sorduran sıfırlama düğmesi

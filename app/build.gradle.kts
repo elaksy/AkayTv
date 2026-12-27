@@ -21,9 +21,10 @@ android {
         val code = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
         versionCode = code
         versionName = "1.0.$code"
+        buildConfigField("String", "TMDB_KEY", "\"" + (System.getenv("TMDB_KEY") ?: "") + "\"")   // CI gizli değişkeninden gömülür; depoda yok
         ndk { abiFilters += ((project.findProperty("abis") as String?)?.split(",") ?: listOf("arm64-v8a", "armeabi-v7a")) }   // FFmpeg eklentisi yalnızca bu iki mimaride: APK küçük kalır
     }
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

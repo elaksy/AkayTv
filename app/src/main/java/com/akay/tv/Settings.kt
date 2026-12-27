@@ -154,7 +154,6 @@ fun SettingsScreen(st: AppState, profile: Profile, cat: Catalog?, onSwitch: () -
     var page by rememberSaveable { mutableStateOf("") }
     var addAcc by remember { mutableStateOf(false) }
     var addProf by remember { mutableStateOf(false) }
-    var tmdb by remember(st.tmdbKey) { mutableStateOf(st.tmdbKey) }
     var confirm by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
     val pings = remember { mutableStateMapOf<String, String>() }
     var catKind by rememberSaveable { mutableStateOf("LIVE") }
@@ -299,11 +298,8 @@ fun SettingsScreen(st: AppState, profile: Profile, cat: Catalog?, onSwitch: () -
                     Spacer(Modifier.height(8.dp))
                     GhostButton("+ Profil ekle") { addProf = true }
                 }
-                Group("🎬 TMDB (afiş, özet, oyuncular)") {
-                    OutlinedTextField(tmdb, { tmdb = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("TMDB API anahtarı (ücretsiz)") }, shape = RoundedCornerShape(12.dp),
-                        visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation('★'))
-                    Spacer(Modifier.height(10.dp))
-                    GradButton("Kaydet") { st.setTmdb(tmdb); Toast.makeText(ctx, "Kaydedildi", Toast.LENGTH_SHORT).show() }
+                Group("🎬 Film / dizi bilgileri") {
+                    Text(if (st.tmdbKey.isNotBlank()) "TMDB bağlantısı etkin ✓ (uygulamaya gömülü, değiştirilemez)" else "TMDB anahtarı yok; ücretsiz kaynaklar (TVMaze, iTunes, Vikipedi) kullanılır", fontSize = 13.sp, color = Dim)
                 }
             }
             "look" -> {
@@ -448,6 +444,7 @@ fun SettingsScreen(st: AppState, profile: Profile, cat: Catalog?, onSwitch: () -
                 Group("☁ Yedek") {
                     Text("Güvenlik için dışarıya yedek dosyası verilmez. Bilgilerin yalnızca bu cihazda saklanır.", fontSize = 13.sp, color = Dim)
                     Spacer(Modifier.height(8.dp))
+                    SetAction("Karşılama seçimini sıfırla", "İlk ekrandaki Mobil / TV seçimi bir sonraki açılışta yeniden sorulur") { pf.set("modeChosen", ""); Toast.makeText(ctx, "Sıfırlandı", Toast.LENGTH_SHORT).show() }
                     SetSwitch(pf, "autoBackup", false, "Haftalık otomatik yedek", "Uygulama açıldığında 7 günde bir cihaza yedek alır")
                     val last = pf.str("lastBackup", "0").toLongOrNull() ?: 0L
                     if (last > 0) {
