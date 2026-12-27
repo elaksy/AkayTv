@@ -80,7 +80,17 @@ tap_text "Devam et" || key KEYCODE_DPAD_CENTER
 bekle "Merhaba" 70
 tab 4; bekle "Ulusal Radyolar" 40
 adb shell input tap $((W/2)) $((H*40/100)); sleep 8; shot radyo 0
-for k in 0 1 2 3 4 5 6 7 8; do shot sahne$k 2; tap_text "›" >/dev/null; done
+bekle "Karlı\|Şömine\|Yağmurlu\|Pencereden\|Şelale\|Yıldızlı\|Dalgalar\|Aurora\|Ekolayzer" 40
+for k in 1 2 3 4 5 6 7 8 9 10; do dump; XY=$(python3 - <<'PY'
+import re,xml.etree.ElementTree as ET
+r=ET.parse("tmp/u.xml").getroot()
+for n in r.iter("node"):
+    s=(n.get("text") or "")
+    if "🎨" in s:
+        m=re.findall(r"\d+",n.get("bounds")); print((int(m[0])+int(m[2]))//2,(int(m[1])+int(m[3]))//2); break
+PY
+); [ -n "$XY" ] && adb shell input tap $XY; sleep 1; done
+for k in 1 2 3; do shot somine$k 2; done
 crash_check radyo
 say "Süre: $(( $(date +%s) - $(cat tmp/t0) )) sn (betik)"
 if command -v convert >/dev/null; then for f in "$OUT"/*.png; do convert "$f" -resize 700x700\> "$f"; done; fi
