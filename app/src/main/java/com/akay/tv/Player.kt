@@ -352,6 +352,7 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
     var playing by remember { mutableStateOf(true) }
     var buffering by remember { mutableStateOf(true) }
     var radioScene by remember { mutableIntStateOf(pf.int("radioScene", 0).coerceIn(0, RadioSceneNames.lastIndex)) }
+    var ambient by remember { mutableIntStateOf(pf.int("ambient", 1).coerceIn(0, 3)) }
     var pos by remember { mutableLongStateOf(0L) }
     var dur by remember { mutableLongStateOf(0L) }
     var err by remember { mutableStateOf<String?>(null) }
@@ -751,7 +752,7 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
             )
 
             // Radyo: video yerine hareketli sahne
-            if (audioOnly && !inPip) RadioScene(cur.title, radioScene, Modifier.fillMaxSize())
+            if (audioOnly && !inPip) RadioScene(cur.title, radioScene, ambient, Modifier.fillMaxSize())
 
             // Dokunma ve hareket katmanı
             Box(
@@ -1054,7 +1055,7 @@ fun PlayerScreen(req: PlayReq, st: AppState, pid: String, api: XtreamApi?, onClo
             // Tamponlama göstergesi (kontroller gizliyken)
             if (buffering && (!controls || locked) && err == null) CircularProgressIndicator(color = Violet, modifier = Modifier.align(Alignment.Center).size(40.dp))
 
-            if (audioOnly && !inPip && err == null && !locked) RadioSceneChip(radioScene, { radioScene = it; pf.set("radioScene", it) }, (if (compact) Modifier.align(Alignment.TopCenter).padding(top = 8.dp) else Modifier.align(Alignment.BottomCenter).padding(bottom = 110.dp)))
+            if (audioOnly && !inPip && err == null && !locked) RadioSceneChip(radioScene, { radioScene = it; pf.set("radioScene", it) }, ambient, { ambient = it; pf.set("ambient", it) }, (if (compact) Modifier.align(Alignment.TopCenter).padding(top = 8.dp) else Modifier.align(Alignment.BottomCenter).padding(bottom = 110.dp)))
             // Parlaklık / ses / atlama göstergesi
             if (hud.isNotEmpty()) Text(hud, Modifier.align(Alignment.Center).clip(RoundedCornerShape(14.dp)).background(Color(0xCC000000)).padding(horizontal = 18.dp, vertical = 10.dp), color = Color.White, fontSize = 18.sp)
 

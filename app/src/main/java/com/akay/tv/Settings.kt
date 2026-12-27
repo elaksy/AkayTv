@@ -367,6 +367,7 @@ fun SettingsScreen(st: AppState, profile: Profile, cat: Catalog?, onSwitch: () -
                     SetSwitch(pf, "favFirst", false, "Favoriler önce", "Favori kanallar listenin başında görünür")
                     SetSwitch(pf, "natRadio", true, "Ulusal radyolar", "Radyo sekmesine Türkiye radyolarını ekler (radio-browser.info dizini, internet gerekir)")
                     SetChoice(pf, "radioScene", 0, "Radyo ekranı sahnesi", RadioSceneNames, "Radyo çalarken video yerine gösterilir; oynatıcıda da değiştirilebilir")
+                    SetChoice(pf, "ambient", 1, "Radyo ekranı ortam sesi", AmbientNames, "Çıtırtı, yağmur, rüzgâr, su sesi; radyonun arkasında kısık çalar (cihazda üretilir)")
                     SetSwitch(pf, "showEpg", true, "EPG göster", "Kanal listesinde ve oynatıcıda şimdi / sonra program bilgisi (Xtream)")
                 }
                 Group("🔁 Bağlantı") {
