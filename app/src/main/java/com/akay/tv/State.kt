@@ -44,7 +44,10 @@ class AppState(ctx: Context) {
     var favs by mutableStateOf(load<Map<String, List<String>>>("favs", emptyMap())); private set
     var recents by mutableStateOf(load<Map<String, List<Item>>>("recents", emptyMap())); private set
     var progress by mutableStateOf(load<Map<String, Long>>("progress", emptyMap())); private set
-    var tmdbKey by mutableStateOf(sp.getString("tmdbKey", "") ?: ""); private set
+    private var tmdbStored by mutableStateOf(sp.getString("tmdbKey", "") ?: "")
+    /** Gömülü anahtar (CI gizli değişkeni) varsa o; yoksa bu cihazda daha önce kaydedilmiş olan. Arayüzde gösterilmez/değiştirilemez. */
+    val tmdbKey: String get() = BuildConfig.TMDB_KEY.ifBlank { tmdbStored }
+    val tmdbBuiltIn: Boolean get() = BuildConfig.TMDB_KEY.isNotBlank()
 
     var expiry by mutableStateOf(load<Map<String, String>>("expiry", emptyMap())); private set
     fun setExpiry(id: String, v: String) { expiry = expiry + (id to v); save("expiry", expiry) }
@@ -139,7 +142,7 @@ class AppState(ctx: Context) {
     fun progressOf(pid: String, key: String): Long = progress["$pid|$key"] ?: 0L
     fun setProgress(pid: String, key: String, ms: Long) { progress = progress + ("$pid|$key" to ms); save("progress", progress) }
 
-    fun setTmdb(k: String) { tmdbKey = k.trim(); sp.edit().putString("tmdbKey", tmdbKey).apply() }
+    fun setTmdb(k: String) { tmdbStored = k.trim(); sp.edit().putString("tmdbKey", tmdbStored).apply() }
 
     fun exportJson(): String = g.toJson(Backup(accounts, profiles, favs, recents, progress, ""))
     fun importJson(json: String) {

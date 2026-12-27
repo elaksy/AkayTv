@@ -95,7 +95,9 @@ fun ContentScreen(kind: Kind, cat: Catalog, st: AppState, profile: Profile, radi
     val favKeys = st.favs[profile.id].orEmpty().toSet()
     val favFirst = pf.bool("favFirst", false)
     // Süzme ve sıralama 60 bin içerikte bile ekranı dondurmaması için arka planda yapılır
+    var listBusy by remember { mutableStateOf(true) }
     val listAll by produceState(emptyList<Item>(), cat, kind, sel, q, favKeys, allowed, sort, favFirst, idOf, derivedLoading) {
+        listBusy = true
         if (derivedLoading) return@produceState
         if (q.isNotBlank()) delay(200)
         value = withContext(Dispatchers.Default) {
@@ -106,6 +108,7 @@ fun ContentScreen(kind: Kind, cat: Catalog, st: AppState, profile: Profile, radi
             val sorted = when (sort) { 1 -> l.sortedBy { it.title.lowercase() }; 2 -> l.asReversed(); else -> l }
             if (favFirst) sorted.sortedByDescending { it.key in favKeys } else sorted
         }
+        listBusy = false
     }
     // Aynı filmin devamları (Recep İvedik 1-2-3…) ve dizi bölümleri tek kartta toplanır
     val groupOn = kind != Kind.LIVE && pf.bool("grp_$tag", true)
@@ -260,7 +263,7 @@ fun ContentScreen(kind: Kind, cat: Catalog, st: AppState, profile: Profile, radi
 
         if (derivedLoading) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-        } else if (list.isEmpty() && computing) {
+        } else if (list.isEmpty() && (computing || listBusy || listAll.isNotEmpty())) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         } else if (list.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Sonuç bulunamadı", color = Color.White.copy(alpha = 0.6f)) }

@@ -39,6 +39,8 @@ jobs:
           fi
 
       - name: Debug APK derle
+        env:
+          TMDB_KEY: ${{ secrets.TMDB_KEY }}
         run: |
           set -o pipefail
           gradle assembleDebug --no-daemon --stacktrace 2>&1 | tee build.log
