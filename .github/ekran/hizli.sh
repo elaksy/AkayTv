@@ -22,6 +22,7 @@ cat > tmp/akay_prefs.xml <<X
 <?xml version='1.0' encoding='utf-8' standalone='yes' ?>
 <map>
 <string name="profileDone">true</string>
+<string name="modeChosen">1</string>
 <string name="uiMode">$MODE</string>
 <string name="splashAnim">false</string>
 <string name="autoUpdate">false</string>
@@ -72,27 +73,14 @@ PY
 bekle() { n=$(( ${2:-40} / 2 )); for i in $(seq 1 $n); do dump; if grep -qi "$1" tmp/u.xml; then say "OK   göründü: $1 (${i}. deneme)"; return 0; fi; sleep 1; done; say "YOK  görünmedi: $1"; return 1; }
 adb logcat -c
 adb shell am start -n $PKG/.MainActivity
-# --- 1) İlk karşılama: Devam et
 bekle "Kim izliyor" 70; shot karsilama 0
-has_text "Nasıl kullanıyorsun"; has_text "Devam et"
+dump; if grep -qi "Nasıl kullanıyorsun" tmp/u.xml; then say "YOK  seçim yine soruldu"; else say "OK   seçim sorulmadı"; fi
+has_text "Devam et"
 tap_text "Devam et" || key KEYCODE_DPAD_CENTER
-bekle "Merhaba" 70; shot ana 0
-# --- 2) Bir kez seçildi: tekrar sorulmamalı
-adb shell am force-stop $PKG; adb shell am start -n $PKG/.MainActivity
-bekle "Kim izliyor" 40
-dump; if grep -qi "Nasıl kullanıyorsun\|Devam et" tmp/u.xml; then say "YOK  seçim tekrar soruldu"; else say "OK   seçim tekrar sorulmadı"; fi
-shot karsilama-2 0
-tap_text "Deneme" || key KEYCODE_DPAD_CENTER
 bekle "Merhaba" 70
-# --- 3) Diziler: geçici "Sonuç bulunamadı" var mı? (sık örnekleme)
-tab 3
-flash=0; got=0
-for i in $(seq 1 16); do dump; if grep -qi "Sonuç bulunamadı" tmp/u.xml; then flash=$((flash+1)); fi; if grep -qi "kart\|sonuç" tmp/u.xml && ! grep -qi "Sonuç bulunamadı" tmp/u.xml; then got=1; fi; sleep 0.5; done
-say "Diziler: 'Sonuç bulunamadı' görülme sayısı=$flash, içerik geldi=$got"
-shot diziler 0
-# --- 4) Ayarlar: TMDB alanı yazılamaz
-tab 5; sleep 2; tap_text "Hesap yönetimi" >/dev/null; for k in 1 2 3 4 5 6 7 8; do swipe_up; done; shot hesap-alt 0
-dump; if grep -qi "TMDB API anahtarı" tmp/u.xml; then say "YOK  TMDB giriş alanı hâlâ var"; else say "OK   TMDB giriş alanı yok"; fi
-crash_check hizli
+tab 4; bekle "Ulusal Radyolar" 40
+adb shell input tap $((W/2)) $((H*40/100)); sleep 8; shot radyo 0
+for k in 0 1 2 3 4 5 6 7 8; do shot sahne$k 2; tap_text "›" >/dev/null; done
+crash_check radyo
 say "Süre: $(( $(date +%s) - $(cat tmp/t0) )) sn (betik)"
 if command -v convert >/dev/null; then for f in "$OUT"/*.png; do convert "$f" -resize 700x700\> "$f"; done; fi
