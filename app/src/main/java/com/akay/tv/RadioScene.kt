@@ -74,19 +74,19 @@ private fun DrawScope.fire(t: Float) {
     rotate(8f, Offset(cx, base)) { drawRoundRect(Color(0xFF3B2314), Offset(cx - lw / 2, base - lh / 2), Size(lw, lh), androidx.compose.ui.geometry.CornerRadius(lh / 2)) }
     rotate(-8f, Offset(cx, base)) { drawRoundRect(Color(0xFF4A2C18), Offset(cx - lw / 2, base - lh / 2), Size(lw, lh), androidx.compose.ui.geometry.CornerRadius(lh / 2)) }
     drawOval(Brush.radialGradient(listOf(Color(0xFFFF9A1F), Color.Transparent), Offset(cx, base), lw * 0.6f), Offset(cx - lw * 0.6f, base - lh), Size(lw * 1.2f, lh * 2f))
-    // Alevler
-    for (p in 0 until 90) {
-        val ph = (t * 0.55f + hs(p, 1)) % 1f
-        val sway = sin(t * 2.3f + p * 1.7f) * w * 0.05f * (0.3f + ph)
-        val x = cx + (hs(p, 2) - 0.5f) * w * 0.26f * (1f - ph * 0.7f) + sway
-        val y = base - ph * h * 0.42f
-        val r = (1f - ph) * w * 0.055f + w * 0.006f
+    // Alevler: ince, yukarı doğru daralan dil şeklinde parçacıklar
+    for (p in 0 until 160) {
+        val ph = (t * 0.7f + hs(p, 1)) % 1f
+        val spread = (hs(p, 2) - 0.5f) * w * 0.16f * (1f - ph)
+        val x = cx + spread + sin(t * 3.1f + p * 1.9f) * w * 0.018f * ph
+        val y = base - lh * 0.5f - ph * h * 0.36f
+        val r = (1f - ph) * w * 0.030f + w * 0.003f
         val col = when {
-            ph < 0.25f -> Color(0xFFFFE27A)
-            ph < 0.6f -> Color(0xFFFF9A1F)
-            else -> Color(0xFFE5400F)
+            ph < 0.2f -> Color(0xFFFFF1A8)
+            ph < 0.5f -> Color(0xFFFFA21F)
+            else -> Color(0xFFD9360C)
         }
-        drawCircle(col.copy(alpha = (1f - ph) * 0.55f), r, Offset(x, y))
+        drawCircle(col.copy(alpha = (1f - ph) * 0.22f), r, Offset(x, y))
     }
     // Kıvılcımlar
     for (p in 0 until 28) {
