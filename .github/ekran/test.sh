@@ -73,7 +73,7 @@ PY
 adb logcat -c
 adb shell am start -n $PKG/.MainActivity
 sleep 20; tap_text "Deneme" || key KEYCODE_DPAD_CENTER; sleep 30
-tab 4; sleep 15; adb shell input tap $((W/2)) $((H*40/100)); sleep 12; shot r-1 1; udump r-1
-for k in 1 2 3 4 5; do tap_text "Sahne" || tap_text "›"; sleep 3; shot r-sahne$k 1; done
+tab 4; sleep 15; adb shell input tap $((W/2)) $((H*40/100)); sleep 14; shot r-1 1; udump r-1
+shot r-0 1; for k in 1 2 3 4 5; do tap_text "Şömine" || tap_text "›" || true; sleep 3; shot r-sahne$k 1; done
 crash_check radyo
 if command -v convert >/dev/null; then for f in "$OUT"/*.png; do convert "$f" -resize 700x700\> "$f"; done; fi
