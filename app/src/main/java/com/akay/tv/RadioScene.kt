@@ -55,8 +55,6 @@ fun RadioScene(title: String, scene: Int, modifier: Modifier = Modifier) {
     }
 }
 
-private fun Modifier = this
-
 @Composable
 fun RadioSceneChip(scene: Int, onChange: (Int) -> Unit, modifier: Modifier = Modifier) {
     Text("🎨 " + RadioSceneNames[scene.coerceIn(0, RadioSceneNames.lastIndex)] + "  ›",
