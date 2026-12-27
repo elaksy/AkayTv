@@ -1,2 +1,3 @@
-- TMDB anahtarı ve erişim kodları her zaman yıldızlı görünür (göz simgesi kaldırıldı)
-- Yedek dosyasına TMDB anahtarı artık yazılmaz; yedeği paylaşsan da anahtar başkasına geçmez
+- Radyo çalarken siyah ekran yerine hareketli sahneler: şömine, yıldızlı gece, yağmur, dalgalar, ekolayzer, aurora (oynatıcıdaki 🎨 düğmesi ya da Ayarlar > Canlı TV'den değişir)
+- Dışarıya yedek dosyası verme kaldırıldı
+- Erişim kodları depoda artık açık yazılmıyor (özet/hash)

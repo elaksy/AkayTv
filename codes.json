@@ -1,12 +1,16 @@
 {
-  "_not": "AkayTV kod dosyası. Her kod ayrı bir özel bölüm açar. code: kodun kendisi (küçük harf). Kodu açık yazmak istemezsen code yerine hash yaz (kodun küçük harfli SHA-256 özeti). title: bölüm adı. sources[].type: m3u, json, xtream, builtin veya repo (GitHub deposu adresi: içindeki m3u/json dosyaları eklenir). target: auto, live, movie, series. Kodu değiştirmek için code değerini güncelle; eski kod bir sonraki açılışta kapanır.",
-  "codes": [
+ "_not": "AkayTV kod dosyası. Her kod ayrı bir özel bölüm açar. code: kodun kendisi (küçük harf). Kodu açık yazmak istemezsen code yerine hash yaz (kodun küçük harfli SHA-256 özeti). title: bölüm adı. sources[].type: m3u, json, xtream, builtin veya repo (GitHub deposu adresi: içindeki m3u/json dosyaları eklenir). target: auto, live, movie, series. Kodu değiştirmek için code değerini güncelle; eski kod bir sonraki açılışta kapanır.",
+ "codes": [
+  {
+   "title": "Özel",
+   "sources": [
     {
-      "code": "akay1",
-      "title": "Özel",
-      "sources": [
-        { "id": "a", "name": "Telifsiz Film ve Dizi Arşivi", "type": "builtin" }
-      ]
+     "id": "a",
+     "name": "Telifsiz Film ve Dizi Arşivi",
+     "type": "builtin"
     }
-  ]
+   ],
+   "hash": "a79fd79f883dae595d1e73166bc69e72fb70b99cab678438a38395a926fe5049"
+  }
+ ]
 }
