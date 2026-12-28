@@ -13,3 +13,4 @@ ks.b64
 pw.txt
 *gizli-degerler*
 local.properties
+.kotlin/

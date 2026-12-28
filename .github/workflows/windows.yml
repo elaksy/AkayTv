@@ -1,0 +1,119 @@
+name: Windows derle
+
+permissions:
+  contents: write
+
+on:
+  push:
+    branches: [ '**' ]
+    paths: [ 'app/src/**', 'desktop/**', 'yenilikler.txt', '.github/workflows/windows.yml', '.github/windows/**' ]
+  workflow_dispatch:
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.9
+
+      # Android ile aynı Akay anahtarı: açık anahtar uygulamaya gömülür, kurulum dosyası özel anahtarla imzalanır
+      - name: İmza anahtarını hazırla
+        shell: bash
+        env:
+          KS_B64: ${{ secrets.KEYSTORE_B64 }}
+          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
+        run: |
+          if [ -z "$KS_B64" ]; then
+            echo "::warning::KEYSTORE_B64 yok: kurulum dosyası imzalanmayacak, güncelleme yayınlanmayacak."; exit 0
+          fi
+          set -o pipefail
+          echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/akaytv.p12"
+          p12() { openssl pkcs12 -in "$RUNNER_TEMP/akaytv.p12" -passin env:KEYSTORE_PASS "$@" 2>/dev/null || openssl pkcs12 -legacy -in "$RUNNER_TEMP/akaytv.p12" -passin env:KEYSTORE_PASS "$@"; }
+          p12 -nocerts -nodes | openssl pkey -out "$RUNNER_TEMP/akay.key"
+          PUB="$(openssl pkey -in "$RUNNER_TEMP/akay.key" -pubout -outform DER | base64 -w0)"
+          echo "UPDATE_PUBKEY=$PUB" >> "$GITHUB_ENV"
+          echo "SIGN_KEY=1" >> "$GITHUB_ENV"
+
+      - name: Uygulamayı derle
+        shell: bash
+        env:
+          TMDB_KEY: ${{ secrets.TMDB_KEY }}
+        run: |
+          set -o pipefail
+          mkdir -p sonuc
+          gradle -p desktop createDistributable --no-daemon --stacktrace 2>&1 | tee sonuc/derleme.log
+
+      - name: VLC bileşenini ekle
+        shell: pwsh
+        run: |
+          choco install vlc --version=3.0.21 -y --no-progress
+          if ($LASTEXITCODE -ne 0) { choco install vlc -y --no-progress }
+          $src = "C:\Program Files\VideoLAN\VLC"
+          $dst = "desktop\build\compose\binaries\main\app\AkayTV\vlc"
+          New-Item -ItemType Directory -Force $dst | Out-Null
+          Copy-Item "$src\libvlc.dll","$src\libvlccore.dll","$src\COPYING.txt" $dst
+          Copy-Item "$src\plugins" $dst -Recurse
+          if (-not (Test-Path "$dst\libvlc.dll")) { throw "VLC kopyalanamadı" }
+
+      - name: Kurulum dosyasını oluştur
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          & $iscc "/DAppVersion=1.0.$env:GITHUB_RUN_NUMBER" desktop\installer.iss
+          if ($LASTEXITCODE -ne 0) { throw "Kurulum dosyası oluşturulamadı" }
+
+      - name: Akay anahtarıyla imzala
+        if: env.SIGN_KEY == '1'
+        shell: bash
+        run: |
+          openssl dgst -sha256 -sign "$RUNNER_TEMP/akay.key" -out desktop/build/installer/AkayTV-Kurulum.exe.sig desktop/build/installer/AkayTV-Kurulum.exe
+          rm -f "$RUNNER_TEMP/akay.key" "$RUNNER_TEMP/akaytv.p12"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AkayTV-Windows
+          path: desktop/build/installer/*
+
+      - name: Kur ve dene
+        shell: pwsh
+        run: .github/windows/dene.ps1
+
+      # "ön sürüm" + latest=false: Android'in güncelleme denetlediği "son sürüm" etkilenmez
+      - name: Windows sürümünü yayınla (yalnızca main)
+        if: github.ref == 'refs/heads/main' && env.SIGN_KEY == '1'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          NOTES="$(cat desktop/yenilikler.txt 2>/dev/null)"
+          SUM="$(sha256sum desktop/build/installer/AkayTV-Kurulum.exe | cut -d' ' -f1)"
+          printf '%s\n\nsha256: %s\n' "$NOTES" "$SUM" > notes.txt
+          gh release create "win-${{ github.run_number }}" desktop/build/installer/AkayTV-Kurulum.exe desktop/build/installer/AkayTV-Kurulum.exe.sig \
+            --title "AkayTV Windows 1.0.${{ github.run_number }}" --notes-file notes.txt --prerelease --latest=false
+
+      - name: Günlük ve ekran görüntülerini windows-sonuc dalına yaz
+        if: always() && github.ref != 'refs/heads/main'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p sonuc && cd sonuc
+          git init -q -b windows-sonuc
+          git config user.name "windows-bot"; git config user.email "bot@users.noreply.github.com"
+          echo "Kaynak: ${GITHUB_REF_NAME} ${GITHUB_SHA} run=${GITHUB_RUN_NUMBER}" > KAYNAK.txt
+          git add -A; git commit -qm "Windows derleme sonucu ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" windows-sonuc

@@ -6,6 +6,8 @@ permissions:
 on:
   push:
     branches: [ '**' ]
+    # Yalnızca Windows tarafı değiştiyse Android sürümü çıkarılmaz
+    paths-ignore: [ 'desktop/**', '.github/workflows/windows.yml', '.github/windows/**' ]
   workflow_dispatch:
 
 jobs:

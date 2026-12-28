@@ -29,3 +29,11 @@ Xtream hesabı veya M3U listesiyle çalışır.
 1. Yeni bir GitHub deposu aç, bu klasörün içeriğini yükle (`.github` klasörü dahil).
 2. Repo > **Actions** sekmesi > "APK derle" > **Run workflow** (push ile de otomatik çalışır).
 3. İş bitince çalıştırmanın sayfasında **Artifacts > AkayTV-debug-apk** dosyasını indir, zip'ten çıkan APK'yı telefona kur.
+
+## Windows sürümü
+`desktop/` klasörü Android ile **aynı kaynak dosyalarını** derler; ayrıca yazılan yalnızca Android'e özel parçaların
+Windows karşılıklarıdır (VLC oynatıcı, pencere, güncelleme). "Windows derle" iş akışı `AkayTV-Kurulum.exe` üretir;
+`main` dalında Akay anahtarıyla imzalayıp `win-N` sürümü olarak yayınlar.
+
+- Kısayollar: **Esc** geri, **F11** tam ekran, **Ctrl+F** arama
+- Windows'ta olmayanlar: Chromecast, sesli arama. Hatırlatıcılar yalnızca uygulama açıkken bildirir.
