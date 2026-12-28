@@ -188,6 +188,7 @@ fun ContentScreen(kind: Kind, cat: Catalog, st: AppState, profile: Profile, radi
             val tvm = compactUi()
             if (tvm) {
                 // Kumandada yazı kutusuna kendiliğinden odaklanıp klavye açılmasın: tamam/OK ile yazma kipine geçilir
+                val remote = tvMode()
                 var editing by remember { mutableStateOf(false) }
                 var seen by remember { mutableStateOf(false) }
                 LaunchedEffect(editing) { if (editing) { delay(60); try { searchFr.requestFocus() } catch (e: Exception) { } } }
@@ -195,7 +196,7 @@ fun ContentScreen(kind: Kind, cat: Catalog, st: AppState, profile: Profile, radi
                     Text("🔍", fontSize = 11.sp); Spacer(Modifier.width(6.dp))
                     Box(Modifier.weight(1f)) {
                         if (q.isEmpty()) Text(if (kind == Kind.LIVE) "Kanal ara" else "Ara…", color = Color.White.copy(alpha = 0.5f), fontSize = 12.sp)
-                        androidx.compose.foundation.text.BasicTextField(q, { q = it }, Modifier.fillMaxWidth().focusProperties { canFocus = editing }.focusRequester(searchFr)
+                        androidx.compose.foundation.text.BasicTextField(q, { q = it }, Modifier.fillMaxWidth().focusProperties { canFocus = !remote || editing }.focusRequester(searchFr)
                             .onFocusChanged { if (it.isFocused) seen = true else if (seen) { editing = false; seen = false } }, singleLine = true,
                             textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 12.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(Color.White))
                     }

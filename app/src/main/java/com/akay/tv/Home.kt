@@ -134,6 +134,7 @@ fun HomeScreen(st: AppState, profile: Profile, cat: Catalog, account: Account?, 
 @Composable
 private fun HomeSearchBar(value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier) {
     val tvm = compactUi()
+    val remote = tvMode() // yalnızca kumandalı TV: yazı kutusu OK ile açılır; tablet/telefonda dokununca açılır
     val vctx = androidx.compose.ui.platform.LocalContext.current
     val voice = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { r ->
         r.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let { onChange(it) }
@@ -157,13 +158,13 @@ private fun HomeSearchBar(value: String, onChange: (String) -> Unit, modifier: M
         }
     }
     Row(modifier.fillMaxWidth().height(if (tvm) 32.dp else 48.dp).clip(RoundedCornerShape(24.dp)).background(Color(0x33FFFFFF))
-        .then(if (tvm) Modifier.tvFocus(16.dp).clickable { editing = true } else Modifier).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        .then(if (remote) Modifier.tvFocus(16.dp).clickable { editing = true } else Modifier).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         Text("🔍", fontSize = 16.sp)
         Spacer(Modifier.width(10.dp))
         Box(Modifier.weight(1f)) {
             if (value.isEmpty()) Text("Film, dizi veya kanal ara", color = Color.White.copy(alpha = 0.5f), fontSize = 15.sp)
             BasicTextField(value, onChange, singleLine = true, textStyle = TextStyle(color = Color.White, fontSize = 15.sp), cursorBrush = SolidColor(Color.White),
-                modifier = Modifier.fillMaxWidth().focusProperties { canFocus = !tvm || editing }.focusRequester(fr)
+                modifier = Modifier.fillMaxWidth().focusProperties { canFocus = !remote || editing }.focusRequester(fr)
                     .onFocusChanged { if (it.isFocused) seen = true else if (seen) { editing = false; seen = false } })
         }
         if (value.isNotEmpty()) Text("✕", Modifier.clickable { onChange("") }.padding(start = 8.dp), color = Color.White.copy(alpha = 0.7f))
