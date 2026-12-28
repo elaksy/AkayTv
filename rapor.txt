@@ -1,0 +1,12 @@
+Kurulum: True
+İlk açılış çalışıyor: True
+Gezinme sonrası çalışıyor: True
+Oynatıcı çalışıyor: True  adres: https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8
+AkayTV tanılama raporu
+Sürüm: 1.0.4 (4)
+Android 10.0 (API 34) · Windows Server 2025 PC · amd64
+Ekran: 1024x697dp
+
+--- SON OLAYLAR ---
+08:39:12 [oynatıcı] kaynak açılıyor https://test-streams.mux.dev/….m3u8
+08:39:12 [oynatıcı] ön kontrol · Sunucu yanıtı: HTTP 206 · HLS/M3U listesi · tür=application/x-mpegURL · varsayılan kimlik
