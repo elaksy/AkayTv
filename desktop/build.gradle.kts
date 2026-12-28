@@ -38,7 +38,7 @@ val prepareShared by tasks.registering {
         }
 
         androidSrc.listFiles()!!.filter { it.extension == "kt" && it.name != "MainActivity.kt" }.forEach { f ->
-            var s = f.readText()
+            var s = f.readText().replace("\r\n", "\n")
             // Fareyle yatay listeleri sürükleyebilmek için
             s = s.replace("import androidx.compose.foundation.lazy.LazyRow\n", "")
             s = s.replace(Regex("\\bLazyRow\\("), "MouseLazyRow(")
