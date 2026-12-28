@@ -401,7 +401,6 @@ fun UpdateDialog() {
     var verified by remember { mutableStateOf(false) }
     val busy = Updater.progress != null
     val pct = Updater.progress?.filter { it.isDigit() }?.toIntOrNull()
-    val canInstall = remember(busy, err, verified) { android.os.Build.VERSION.SDK_INT < 26 || ctx.packageManager.canRequestPackageInstalls() }
     val notes = remember(info.notes) {
         info.notes.lines().map { it.trim() }
             .filter { it.isNotEmpty() && !it.startsWith("Merge pull request") && !it.startsWith("🤖") && !it.startsWith("http") && !it.startsWith("Co-Authored") && !it.startsWith("Claude-Session") }
@@ -450,12 +449,11 @@ fun UpdateDialog() {
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(card).padding(16.dp)) {
                     Text("ℹ️ Kurulum sırasında göreceklerin", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
                     Spacer(Modifier.height(8.dp))
-                    Text("1. \"Bilinmeyen kaynaklardan yükleme\" izni: Uygulama Play Store dışından güncellendiği için Android bu izni ister. İzni yalnızca AkayTV'ye ver; açılan ayar sayfasında anahtarı aç ve geri dön.", color = Color.White.copy(alpha = 0.8f), fontSize = 13.sp)
+                    Text("1. \"Güncelle\"ye basınca dosya indirilir, doğrulanır ve İndirilenler klasörüne kaydedilir.", color = Color.White.copy(alpha = 0.8f), fontSize = 13.sp)
                     Spacer(Modifier.height(6.dp))
-                    Text("2. Google Play Protect: Kurulumdan önce \"Uygulamayı tara\" seçeneği çıkarsa taramayı başlat. Play Protect, dosyayı Google'ın güvenlik veritabanıyla kontrol eder; güvenli bulunursa kur. Tarama kapalıysa Play Store › profil simgesi › Play Protect bölümünden açabilirsin.", color = Color.White.copy(alpha = 0.8f), fontSize = 13.sp)
+                    Text("2. Açılan İndirilenler ekranında AkayTV dosyasına dokunup kurulumu onayla. Android ilk seferde dosya yöneticisine \"bilinmeyen kaynaklardan yükleme\" izni sorabilir.", color = Color.White.copy(alpha = 0.8f), fontSize = 13.sp)
                     Spacer(Modifier.height(6.dp))
-                    Text("3. Kurulumdan sonra izni dilersen Ayarlar'dan geri kapatabilirsin.", color = Color.White.copy(alpha = 0.8f), fontSize = 13.sp)
-                    if (!canInstall) { Spacer(Modifier.height(8.dp)); Text("⚠️ Bu cihazda AkayTV için yükleme izni henüz verilmemiş. \"Güncelle\"ye bastığında ayar sayfası açılır.", color = Color(0xFFFFC857), fontSize = 13.sp) }
+                    Text("3. Google Play Protect \"Uygulamayı tara\" seçeneği sunarsa taramayı başlat; güvenli bulunursa kur.", color = Color.White.copy(alpha = 0.8f), fontSize = 13.sp)
                 }
 
                 if (busy) {
@@ -479,7 +477,7 @@ fun UpdateDialog() {
                             verified = true
                             Updater.progress = null
                             if (Updater.install(ctx, f)) Updater.pending = null
-                            else err = "Kurulum izni gerekli: açılan ayar sayfasında AkayTV için izin verip geri dönerek tekrar dene."
+                            else err = "Dosya İndirilenler klasörüne kaydedilemedi. Dosya yöneticisinden indirip kurabilirsin."
                         } catch (e: Exception) { Updater.progress = null; err = e.message ?: "İndirilemedi" }
                     }
                 }

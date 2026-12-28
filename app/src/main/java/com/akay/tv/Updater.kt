@@ -2,13 +2,10 @@ package com.akay.tv
 
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.os.Build
-import android.provider.Settings
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.core.content.FileProvider
 import com.google.gson.JsonParser
 import okhttp3.Request
 import java.io.File
@@ -85,16 +82,27 @@ object Updater {
         if (newer.isEmpty() || newer != mine) throw RuntimeException("Güvenlik: güncelleme farklı bir anahtarla imzalanmış, kurulum iptal edildi")
     }
 
-    /** Kurulum ekranını açar. "Bilinmeyen kaynaklar" izni yoksa önce o ayar sayfasına yönlendirir; true = kurulum açıldı. */
+    /** Doğrulanmış APK'yı İndirilenler klasörüne kaydeder ve İndirilenler ekranını açar (kurulumu orada kullanıcı başlatır).
+     *  Uygulama kendi kendini kurmaya çalışmaz: "paket yükleme" izni gerekmez. true = kaydedildi ve açıldı. */
     fun install(ctx: Context, apk: File): Boolean {
-        if (Build.VERSION.SDK_INT >= 26 && !ctx.packageManager.canRequestPackageInstalls()) {
-            ctx.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${ctx.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            return false
-        }
-        val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.fileprovider", apk)
-        ctx.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK))
-        return true
+        try {
+            val name = "AkayTV-${System.currentTimeMillis() / 1000}.apk"
+            if (Build.VERSION.SDK_INT >= 29) {
+                val v = android.content.ContentValues().apply {
+                    put(android.provider.MediaStore.Downloads.DISPLAY_NAME, name)
+                    put(android.provider.MediaStore.Downloads.MIME_TYPE, "application/vnd.android.package-archive")
+                    put(android.provider.MediaStore.Downloads.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS)
+                }
+                val uri = ctx.contentResolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, v) ?: return false
+                ctx.contentResolver.openOutputStream(uri)?.use { os -> apk.inputStream().use { it.copyTo(os) } } ?: return false
+            } else {
+                val dir = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS).also { it.mkdirs() }
+                apk.copyTo(File(dir, name), overwrite = true)
+            }
+            android.widget.Toast.makeText(ctx, "İndirilenler klasörüne kaydedildi. AkayTV dosyasına dokunup kur.", android.widget.Toast.LENGTH_LONG).show()
+            try { ctx.startActivity(Intent(android.app.DownloadManager.ACTION_VIEW_DOWNLOADS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) { }
+            return true
+        } catch (e: Exception) { return false }
     }
 }
 

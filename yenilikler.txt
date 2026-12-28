@@ -1,1 +1,2 @@
-• Bakım: Uygulama imzası yenilendi (bu sürümden sonra eski sürümün üzerine güncelleme yapılamaz; eski uygulamayı silip yeniden kur)
+• Güvenlik: Uygulama artık normal (release) olarak derleniyor ve kendi kendini kurma izni kaldırıldı
+• Güncelleme: "Güncelle"ye basınca dosya indirilir, doğrulanır, İndirilenler klasörüne kaydedilir; oradan dokunup kurarsın
