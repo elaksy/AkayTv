@@ -157,7 +157,8 @@ class VlcPlayer(ctx: Context, private val http: DefaultHttpDataSource.Factory) :
 
     private fun open() {
         val it = item ?: return
-        val m = mp ?: run { fail("VLC bileşeni bulunamadı. Uygulamayı yeniden kur."); return }
+        val m = mp
+        if (m == null) { fail("VLC bileşeni bulunamadı. Uygulamayı yeniden kur."); return }
         val gen = ++generation
         opened = true; started = false; openedAt = System.currentTimeMillis()
         lastTracks = ""; externalSub = false; duration = 0L
