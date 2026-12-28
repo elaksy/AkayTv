@@ -1,1 +1,1 @@
-• Düzeltme: Tablette arama kutusuna dokununca artık yazı yazılabiliyor (kumanda düzeni yalnızca TV modunda kaldı)
+• Bakım: Eski kalıntı proje dosyası depodan temizlendi (uygulamada işlevsel değişiklik yok)
