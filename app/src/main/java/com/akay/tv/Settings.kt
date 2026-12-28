@@ -323,26 +323,6 @@ fun SettingsScreen(st: AppState, profile: Profile, cat: Catalog?, onSwitch: () -
                     SetChoice(pf, "barStyle", 0, "Alt menü çizgileri", BarStyleNames, "Alt menü çerçevesinin neon renkleri")
                     SetChoice(pf, "cardStyle", 0, "Kart çerçevesi", listOf("Neon çerçeve", "Cam", "Düz"), "Poster, kanal ve ayar kartlarının görünümü")
                 }
-                Group("🎨 Uygulama simgesi") {
-                    val ictx = LocalContext.current
-                    val icur = pf.int("appIcon", 0).coerceIn(0, 6)
-                    val icons = listOf(com.akay.tv.R.mipmap.ic_launcher, com.akay.tv.R.drawable.ic_pv_1, com.akay.tv.R.drawable.ic_pv_2, com.akay.tv.R.drawable.ic_pv_3, com.akay.tv.R.drawable.ic_pv_4, com.akay.tv.R.drawable.ic_pv_5, com.akay.tv.R.drawable.ic_pv_6)
-                    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        icons.chunked(4).forEachIndexed { r, rowIcons ->
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                                rowIcons.forEachIndexed { c, res ->
-                                    val i = r * 4 + c
-                                    Image(androidx.compose.ui.res.painterResource(res), AppIconNames[i],
-                                        Modifier.size(60.dp).clip(RoundedCornerShape(16.dp)).tvFocus()
-                                            .then(if (icur == i) Modifier.border(3.dp, Color.White, RoundedCornerShape(16.dp)) else Modifier)
-                                            .clickable { pf.set("appIcon", i); applyAppIcon(ictx, i) })
-                                }
-                            }
-                        }
-                    }
-                    Text("Seçilen: " + AppIconNames[icur], color = Dim, fontSize = 12.sp, modifier = Modifier.padding(bottom = 4.dp))
-                    Text("Ana ekran simgesi birkaç saniye içinde değişir. Bazı cihazlarda eski kısayolu yeniden eklemek gerekebilir.", color = Dim, fontSize = 11.sp)
-                }
                 Group("🎛 Oynatıcı düğmeleri") {
                     SetSwitch(pf, "ctlSimple", true, "Sade oynatıcı menüsü", "Ses, Görüntü ve Araçlar gruplarını dokununca açılıp kapanan menülerde toplar")
                     SetChoice(pf, "panelStyle", 1, "Kanal paneli", listOf("Yan liste (klasik)", "Alt şerit: kategori sekmeli"), "Canlı yayında ☰ Kanallar / Menü ile açılan panel")
@@ -713,14 +693,3 @@ private fun ThemePreview(cat: Catalog?, iconSet: Int) {
     }
 }
 
-private val AppIconNames = listOf("Varsayılan", "Yörüngeli A", "Ekranlı halka", "Film şeritli A", "Yıldız kuyruklu A", "Kanatlı oynat", "Ekranda A")
-
-/** Seçilen simgeyi etkinleştirir, diğerlerini kapatır (activity-alias). */
-private fun applyAppIcon(ctx: android.content.Context, sel: Int) {
-    val pm = ctx.packageManager
-    for (i in 0..6) {
-        val st = if (i == sel) android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED else android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED
-        if (i == sel) pm.setComponentEnabledSetting(android.content.ComponentName(ctx.packageName, "com.akay.tv.Icon$i"), st, android.content.pm.PackageManager.DONT_KILL_APP)
-    }
-    for (i in 0..6) if (i != sel) pm.setComponentEnabledSetting(android.content.ComponentName(ctx.packageName, "com.akay.tv.Icon$i"), android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED, android.content.pm.PackageManager.DONT_KILL_APP)
-}
