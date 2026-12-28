@@ -28,14 +28,15 @@ jobs:
 
       - name: İmza anahtarını hazırla
         env:
-          KS_B64: ${{ secrets.KEYSTORE_B64 }}
+          KS_B64: ${{ secrets.KEYSTORE2_B64 != '' && secrets.KEYSTORE2_B64 || secrets.KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.KEYSTORE2_B64 != '' && secrets.KEYSTORE2_PASS || secrets.KEYSTORE_PASS }}
         run: |
           if [ -n "$KS_B64" ]; then
             echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/akaytv.p12"
             echo "KEYSTORE_FILE=$RUNNER_TEMP/akaytv.p12" >> "$GITHUB_ENV"
-            echo "KEYSTORE_PASS=${{ secrets.KEYSTORE_PASS }}" >> "$GITHUB_ENV"
+            echo "KEYSTORE_PASS=$KS_PASS" >> "$GITHUB_ENV"
           else
-            echo "::warning::KEYSTORE_B64 gizli değişkeni yok: APK sabit anahtarla imzalanmayacak, güncelleme yayınlanmayacak."
+            echo "::warning::İmza anahtarı gizli değişkeni yok: APK sabit anahtarla imzalanmayacak, güncelleme yayınlanmayacak."
           fi
 
       - name: Debug APK derle
