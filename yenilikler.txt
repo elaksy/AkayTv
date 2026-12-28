@@ -1,1 +1,1 @@
-• Bakım: Eski kalıntı proje dosyası depodan temizlendi (uygulamada işlevsel değişiklik yok)
+• Düzeltme: Güvenlik taramalarında (Play Protect) şüpheli görünebilen simge değiştirme özelliği geçici olarak kaldırıldı
