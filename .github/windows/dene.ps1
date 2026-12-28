@@ -61,9 +61,12 @@ Get-Process AkayTV -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sl
 
 # 3) Oynatıcı (VLC)
 $env:AKAY_HOME = "$env:TEMP\akay-video"; seed $env:AKAY_HOME
-$url = (Get-Content demo\film.m3u | Where-Object { $_ -match '^https?://' } | Select-Object -First 1)
+$url = 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8'   # herkese açık deneme yayını (HLS)
 $env:AKAY_PLAY = $url
-$p = Start-Process $exe -PassThru; Start-Sleep 14; shot '09-oynatici'; Start-Sleep 14; shot '10-oynatici'
+$p = Start-Process $exe -PassThru; Start-Sleep 14; shot '09-oynatici'; Start-Sleep 9; shot '10-oynatici'
+# Ekrana tıkla: düğmeler gizliyse gelsin
+$b = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+click ([int]($b.Width * 0.3)) ([int]($b.Height * 0.6)); Start-Sleep 2; shot '11-dugmeler'
 say "Oynatıcı çalışıyor: $(-not $p.HasExited)  adres: $url"
 if (Test-Path "$env:AKAY_HOME\files\rapor.txt") { Get-Content "$env:AKAY_HOME\files\rapor.txt" | Add-Content $log }
 if (Test-Path "$env:AKAY_HOME\files\crash.txt") { Get-Content "$env:AKAY_HOME\files\crash.txt" | Add-Content $log }
