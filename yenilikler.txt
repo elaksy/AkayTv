@@ -1,1 +1,1 @@
-• Yeni: Ayarlar > Uygulama simgesi bölümünden 6 yeni Akay TV simgesi arasından seçim yapabilirsin (simgelerin altında Akay TV yazısı var)
+• Düzeltme: Tablette arama kutusuna dokununca artık yazı yazılabiliyor (kumanda düzeni yalnızca TV modunda kaldı)
