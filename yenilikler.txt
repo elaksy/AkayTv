@@ -1,1 +1,2 @@
-• Yeni: Ayarlar > Veri > "Yükleme sürelerini göster": listelerin indirme, işleme ve birleştirme sürelerini ayrı ayrı gösterir (yavaşlığın nerede olduğunu bulmak için)
+• Hız: M3U liste ayrıştırma hızlandırıldı (büyük listelerde açılış süresi kısalır)
+• Hız: Listeler 10 dakika içinde tekrar açılırsa sunucuya sormadan önbellekten yüklenir

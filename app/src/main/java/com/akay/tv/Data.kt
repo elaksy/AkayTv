@@ -232,28 +232,61 @@ object M3u {
     private val movGroup = Regex("(?i)film|movie|vod|sinema|cinema")
 
     /** Başlık, grup ve adresten türü tahmin eder: dizi / film / canlı. */
-    fun kindOf(title: String, group: String, url: String): Kind = when {
-        serGroup.containsMatchIn(group) || serTitle.containsMatchIn(title) -> if (vodExt.containsMatchIn(url) || serGroup.containsMatchIn(group)) Kind.SERIES else Kind.LIVE
-        vodExt.containsMatchIn(url) || movGroup.containsMatchIn(group) && !url.contains(".m3u8", true) -> Kind.MOVIE
+    fun kindOf(title: String, group: String, url: String): Kind = kindOf(title, group, url, serGroup.containsMatchIn(group), movGroup.containsMatchIn(group))
+
+    /** Grup eşleşmeleri dışarıdan verilir (aynı grup için bir kez hesaplanır: 74 bin satırlık listede ciddi hız farkı). */
+    private fun kindOf(title: String, group: String, url: String, serG: Boolean, movG: Boolean): Kind = when {
+        serG || serTitle.containsMatchIn(title) -> if (isVodUrl(url) || serG) Kind.SERIES else Kind.LIVE
+        isVodUrl(url) || movG && !url.contains(".m3u8", true) -> Kind.MOVIE
         else -> Kind.LIVE
+    }
+
+    /** Eski vodExt düzenli ifadesiyle aynı sonucu verir: ".mp4/.mkv/..." ile biter ya da bir "?" öncesinde gelir. */
+    private fun isVodUrl(u: String): Boolean {
+        if (hasVodExt(u, u.length)) return true
+        var i = u.indexOf('?')
+        while (i >= 0) { if (hasVodExt(u, i)) return true; i = u.indexOf('?', i + 1) }
+        return false
+    }
+    private val vodExts = arrayOf(".mp4", ".mkv", ".avi", ".mov", ".m4v", ".webm")
+    private fun hasVodExt(u: String, end: Int): Boolean {
+        for (e in vodExts) { val st = end - e.length; if (st >= 0 && u.regionMatches(st, e, 0, e.length, ignoreCase = true)) return true }
+        return false
+    }
+
+    /** İlk/son değil, "anahtar=\"değer\"" biçimindeki son geçerli özelliği döndürür (eski düzenli ifadeyle aynı anlam). */
+    private fun attrVal(l: String, key: String): String {
+        val pat = "$key=\""
+        var from = 0; var res = ""
+        while (true) {
+            val i = l.indexOf(pat, from, ignoreCase = true)
+            if (i < 0) return res
+            val ok = i == 0 || !(l[i - 1].isLetterOrDigit() && l[i - 1].code < 128 || l[i - 1] == '_' || l[i - 1] == '-')
+            val st = i + pat.length
+            val en = l.indexOf('"', st)
+            if (en < 0) return res
+            if (ok) res = l.substring(st, en)
+            from = en + 1
+        }
     }
 
     fun parse(text: String): Catalog {
         val cats = Kind.values().associateWith { LinkedHashMap<String, Cat>() }
         val lists = Kind.values().associateWith { mutableListOf<Item>() }
         var name = ""; var logo = ""; var group = ""; var tvgId = ""; var n = 0; var optUa = ""; var optRef = ""
+        val grpCache = HashMap<String, Pair<Boolean, Boolean>>()
         for (raw in text.lineSequence()) {
             val l = raw.trim()
             if (l.startsWith("#EXTINF")) {
-                val at = attr.findAll(l).associate { it.groupValues[1].lowercase() to it.groupValues[2] }
                 name = l.substringAfterLast(',').trim()
-                logo = at["tvg-logo"].orEmpty(); group = at["group-title"].orEmpty().ifEmpty { "Diğer" }; tvgId = at["tvg-id"].orEmpty()
+                logo = attrVal(l, "tvg-logo"); group = attrVal(l, "group-title").ifEmpty { "Diğer" }; tvgId = attrVal(l, "tvg-id")
             } else if (l.startsWith("#EXTVLCOPT:", true)) {
                 val kv = l.substringAfter(':'); val k = kv.substringBefore('=').trim().lowercase(); val v = kv.substringAfter('=', "").trim()
                 if (k == "http-user-agent") optUa = v else if (k == "http-referrer" || k == "http-referer") optRef = v
             } else if (l.isNotEmpty() && !l.startsWith("#") && name.isNotEmpty()) {
                 val cid = group.lowercase()
-                val k = kindOf(name, group, l)
+                val gk = grpCache.getOrPut(group) { (serGroup.containsMatchIn(group) to movGroup.containsMatchIn(group)) }
+                val k = kindOf(name, group, l, gk.first, gk.second)
                 cats.getValue(k).getOrPut(cid) { Cat(cid, group) }
                 val hdr = buildList { if (optUa.isNotEmpty()) add("User-Agent=" + java.net.URLEncoder.encode(optUa, "UTF-8")); if (optRef.isNotEmpty()) add("Referer=" + java.net.URLEncoder.encode(optRef, "UTF-8")) }
                 val fullUrl = if (hdr.isNotEmpty() && !l.contains('|')) l + "|" + hdr.joinToString("&") else l
@@ -389,7 +422,7 @@ object Tmdb {
 
 /** "file:" ile başlayan adresler cihazdaki kopyadan, diğerleri internetten okunur. */
 fun readList(url: String): String =
-    if (url.startsWith("file:")) File(url.removePrefix("file:")).readText() else Http.getCached(url)
+    if (url.startsWith("file:")) File(url.removePrefix("file:")).readText() else Http.getCached(url, 10 * 60 * 1000L)   // 10 dk içinde tekrar açılırsa sunucuya sormadan önbellekten
 
 /** Seçilen yerel M3U dosyasını uygulamanın kendi alanına kopyalar ve "file:" adresini döndürür. */
 fun copyLocalFile(ctx: Context, uri: Uri, id: String, ext: String): String {
