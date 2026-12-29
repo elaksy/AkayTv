@@ -1,2 +1,1 @@
-• Düzeltme: Film/Dizi kategori gösterimi tekrar seçtiğin düzene uyuyor (açılır liste, dikey panel, renkli şerit, çipler…); çerçeveli liste alanı geri geldi
-• Sinema stilinde kayan çentik yalnızca "Çipler" seçiliyken kullanılıyor, rengi düzeltildi
+• Yeni: Ayarlar > Veri > "Yükleme sürelerini göster": listelerin indirme, işleme ve birleştirme sürelerini ayrı ayrı gösterir (yavaşlığın nerede olduğunu bulmak için)

@@ -447,6 +447,12 @@ fun SettingsScreen(st: AppState, profile: Profile, cat: Catalog?, onSwitch: () -
                     Text("Güvenlik için dışarıya yedek dosyası verilmez. Bilgilerin yalnızca bu cihazda saklanır.", fontSize = 13.sp, color = Dim)
                     Spacer(Modifier.height(8.dp))
                     SetAction("Karşılama seçimini sıfırla", "İlk ekrandaki Mobil / TV seçimi bir sonraki açılışta yeniden sorulur") { pf.set("modeChosen", ""); Toast.makeText(ctx, "Sıfırlandı", Toast.LENGTH_SHORT).show() }
+                    var perfOpen by remember { mutableStateOf(false) }
+                    SetAction("⏱ Yükleme sürelerini göster", "Son açılışta indirme, işleme ve birleştirme sürelerini ayrı ayrı gösterir") { perfOpen = !perfOpen }
+                    if (perfOpen) {
+                        val pl = Perf.lines()
+                        Text(if (pl.isEmpty()) "Henüz ölçüm yok. Ana ekranı yeniden açıp tekrar bak." else pl.joinToString("\n"), color = Dim, fontSize = 12.sp, modifier = Modifier.padding(vertical = 6.dp))
+                    }
                     SetSwitch(pf, "autoBackup", false, "Haftalık otomatik yedek", "Uygulama açıldığında 7 günde bir cihaza yedek alır")
                     val last = pf.str("lastBackup", "0").toLongOrNull() ?: 0L
                     if (last > 0) {

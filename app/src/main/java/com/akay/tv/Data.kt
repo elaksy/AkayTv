@@ -293,18 +293,26 @@ fun packCollapse(c: Catalog, title: String?): Catalog {
     return Catalog(cats, items)
 }
 
-fun loadCatalog(a: Account): Catalog = packCollapse(retarget(loadCatalogRaw(a), a.target), a.pack)
+fun loadCatalog(a: Account): Catalog = Perf.time(a.name.take(18) + " · TOPLAM (liste yükleme)") { packCollapse(retarget(loadCatalogRaw(a), a.target), a.pack) }
 
 private fun loadCatalogRaw(a: Account): Catalog {
     if (a.type == "builtin") return openCatalog()
-    if (a.type == "m3u") { val t = readList(a.url); Xmltv.registerFromHeader(t); return M3u.parse(t) }
-    if (a.type == "json") return JsonSource.parse(readList(a.url))
+    val nm = a.name.take(18)
+    if (a.type == "m3u") {
+        val t = Perf.time("$nm · indirme/okuma") { readList(a.url) }
+        Perf.add("$nm · dosya boyutu: ${t.length / 1024} KB")
+        Perf.time("$nm · EPG bilgisi") { Xmltv.registerFromHeader(t) }
+        val c = Perf.time("$nm · M3U işleme") { M3u.parse(t) }
+        Perf.add("$nm · öğe sayısı: " + c.items.values.sumOf { it.size })
+        return c
+    }
+    if (a.type == "json") return Perf.time("$nm · JSON okuma+işleme") { JsonSource.parse(readList(a.url)) }
     val api = XtreamApi(a)
-    api.login()
+    Perf.time("$nm · giriş") { api.login() }
     val cats = mutableMapOf<Kind, List<Cat>>(); val items = mutableMapOf<Kind, List<Item>>()
     for (k in Kind.values()) {
-        cats[k] = try { api.cats(k) } catch (e: Exception) { emptyList() }
-        items[k] = try { api.items(k) } catch (e: Exception) { emptyList() }
+        cats[k] = Perf.time("$nm · $k kategori") { try { api.cats(k) } catch (e: Exception) { emptyList() } }
+        items[k] = Perf.time("$nm · $k içerik (indirme+işleme)") { try { api.items(k) } catch (e: Exception) { emptyList() } }
     }
     return Catalog(cats, items)
 }
