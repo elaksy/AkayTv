@@ -46,6 +46,16 @@ jobs:
           set -o pipefail
           gradle assembleDebug --no-daemon --stacktrace 2>&1 | tee build.log
 
+      - name: Deneme sürümü yayınla (yalnızca deneme/* dalları, ön sürüm)
+        if: startsWith(github.ref, 'refs/heads/deneme/') && env.KEYSTORE_FILE != ''
+        env:
+          TMDB_KEY: ${{ secrets.TMDB_KEY }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gradle assembleRelease --no-daemon
+          cp app/build/outputs/apk/release/*.apk AkayTV-izinli.apk
+          gh release create "deneme-izinli-${{ github.run_number }}" AkayTV-izinli.apk --prerelease --latest=false --title "DENEME izinli ${{ github.run_number }} (release + kurulum izni)" --notes "Yalnızca Play Protect testi. Güncelleme olarak sunulmaz."
+
       - name: Güncelleme sürümü yayınla (yalnızca main)
         if: github.ref == 'refs/heads/main' && env.KEYSTORE_FILE != ''
         env:
