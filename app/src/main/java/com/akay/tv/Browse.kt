@@ -31,6 +31,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import androidx.compose.ui.layout.layout
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.focus.focusRequester
 import android.content.Intent
@@ -61,6 +62,7 @@ fun ContentScreen(kind: Kind, cat: Catalog, st: AppState, profile: Profile, radi
     val sort = pf.int("so_$tag", pf.int("sortDef", 0))
     val catMode = pf.int("cs_$tag", 3) // 0 çipler, 1 yuvarlak, 2 kartlar, 3 açılır liste, 4 renkli sekme şeridi
     var catDialog by remember { mutableStateOf(false) }
+    val cine = kind != Kind.LIVE && pf.int("filmStyle", 1) == 1   // 1 Sinema (yeni), 0 Klasik
     var viewDlg by remember { mutableStateOf(false) }
     val searchFr = remember { androidx.compose.ui.focus.FocusRequester() }
     val selRaw = pf.str("sel_$tag", "all")
@@ -125,6 +127,9 @@ fun ContentScreen(kind: Kind, cat: Catalog, st: AppState, profile: Profile, radi
     LaunchedEffect(grouped) { GroupStore.m.putAll(grouped.second) }
     val open: (Item) -> Unit = { onOpen(it) }
 
+    val heroItems = remember(list, sel) {
+        if (!cine) emptyList() else list.asSequence().filter { it.image.isNotBlank() }.take(300).toList().shuffled(java.util.Random(sel.hashCode().toLong())).take(8)
+    }
     val voice = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         r.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let { q = it }
     }
@@ -211,7 +216,7 @@ fun ContentScreen(kind: Kind, cat: Catalog, st: AppState, profile: Profile, radi
                 Text("⚙", fontSize = if (tvm) 13.sp else 22.sp)
             }
         }
-        if (catMode == 3) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+        if (catMode == 3 && !cine) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
             val curName = when (sel) { "all" -> "Tümü"; "fav" -> "★ Favori"; else -> catName[sel].orEmpty() }
             Row(
                 Modifier.weight(1f).clip(RoundedCornerShape(28.dp)).background(Color(0xFF2A2F55)).tvFocus(28.dp).clickable { catDialog = true }.padding(horizontal = 18.dp, vertical = if (cmp) 5.dp else 13.dp),
@@ -222,7 +227,8 @@ fun ContentScreen(kind: Kind, cat: Catalog, st: AppState, profile: Profile, radi
                 Text("▾", fontSize = 16.sp)
             }
         }
-        when (catMode) {
+        when (if (cine) 99 else catMode) {
+            99 -> SlideChips(listOf("all" to "Tümü", "fav" to "★ Favori") + cats.map { it.id to it.name }, sel, { setSel(it) }, cmp)
             1 -> LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 item { CatRound("Tümü", "∞", sel == "all") { setSel("all") } }
                 item { CatRound("Favori", "★", sel == "fav") { setSel("fav") } }
@@ -251,7 +257,7 @@ fun ContentScreen(kind: Kind, cat: Catalog, st: AppState, profile: Profile, radi
                 items(cats, key = { it.id }) { c -> FilterChip(sel == c.id, { setSel(c.id) }, { Text(c.name, maxLines = 1) }) }
             }
         }
-        Row(Modifier.fillMaxSize().padding(start = 10.dp, end = 10.dp, bottom = 6.dp).panel(20.dp).padding(vertical = 4.dp)) {
+        Row(if (cine) Modifier.fillMaxSize() else Modifier.fillMaxSize().padding(start = 10.dp, end = 10.dp, bottom = 6.dp).panel(20.dp).padding(vertical = 4.dp)) {
         if (catMode == 5) CatRail(cats, sel, cat.items[kind].orEmpty().size, { setSel(it) })
         Column(Modifier.weight(1f)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -275,7 +281,8 @@ fun ContentScreen(kind: Kind, cat: Catalog, st: AppState, profile: Profile, radi
         } else if (mode == 1) {
             if (kind == Kind.LIVE) LazyVerticalGrid(GridCells.Adaptive(100.dp), Modifier.fillMaxSize(), gs, contentPadding = PaddingValues(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(list, key = { it.key }) { ChannelTile(it) { open(it) } }
-            } else LazyVerticalGrid(GridCells.Adaptive(((pf.int("posterW", 116) - 4) * (if (cmp) 0.8f else 1f)).dp), Modifier.fillMaxSize(), gs, contentPadding = PaddingValues(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            } else LazyVerticalGrid(GridCells.Adaptive(((pf.int("posterW", 116) - 4) * (if (cmp) 0.8f else 1f)).dp), Modifier.fillMaxSize(), gs, contentPadding = if (cine) PaddingValues(start = 16.dp, end = 16.dp, bottom = 90.dp) else PaddingValues(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                if (cine && q.isBlank() && heroItems.size > 1) item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }, key = "cinema-hero") { Box(Modifier.layout { m, c -> val p = m.measure(c.copy(maxWidth = c.maxWidth + 32.dp.roundToPx())); layout(c.maxWidth, p.height) { p.place(-16.dp.roundToPx(), 0) } }) { CinemaHero(heroItems, cmp) { open(it) } } }
                 items(list, key = { it.key }) { PosterCard(it) { open(it) } }
             }
         } else {

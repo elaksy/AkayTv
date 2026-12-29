@@ -1,2 +1,2 @@
-• Güvenlik: Uygulama artık normal (release) olarak derleniyor ve kendi kendini kurma izni kaldırıldı
-• Güncelleme: "Güncelle"ye basınca dosya indirilir, doğrulanır, İndirilenler klasörüne kaydedilir; oradan dokunup kurarsın
+• Yeni: Film ve Dizi ekranı "Sinema" stili: kaydırmalı büyük afişler, kategoriler arasında kayan parlak çentik, ekranın altına kadar uzayan afiş listesi
+• Ayarlar > Film/Dizi ekranı stili bölümünden eski (Klasik) görünüme dönebilirsin

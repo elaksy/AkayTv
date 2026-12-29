@@ -343,6 +343,7 @@ fun SettingsScreen(st: AppState, profile: Profile, cat: Catalog?, onSwitch: () -
                 Group("🖼 Posterler ve listeler") {
                     SetStepper(pf, "posterW", 116, 90, 180, 10, "Poster genişliği", " dp")
                     SetSwitch(pf, "showRating", true, "Puan rozeti", "Posterlerde ★ puanını göster")
+                    SetChoice(pf, "filmStyle", 1, "Film/Dizi ekranı stili", listOf("Klasik (eski görünüm)", "Sinema (kaydırmalı afiş, kayan kategori)"))
                     SetSwitch(pf, "gridDefault", true, "Film/Dizi görünümü: ızgara", "Kapalıysa liste görünümü açılır")
                     SetSwitch(pf, "liveGrid", false, "Canlı TV görünümü: ızgara", "Kapalıysa liste görünümü açılır")
                     SetChoice(pf, "sortDef", 0, "Varsayılan sıralama", listOf("Liste sırası", "A-Z", "En yeni"))
