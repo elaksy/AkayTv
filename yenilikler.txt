@@ -1,2 +1,2 @@
-• Yeni: Ayarlar > Canlı TV içinde ek rehber (XMLTV) adresi; rehberi olmayan Xtream kanallarına da program bilgisi
-• Düzeltme: Logosu olmayan veya açılmayan kanallarda rehberdeki simge, o da yoksa kanal baş harfleri gösterilir
+• Yeni: Logosu olmayan kanallara açık veritabanından (iptv-org) kanal adıyla logo bulunur; Ayarlar > Canlı TV > Logo kaynağı
+• Yeni: Davet kodu için cihaz sınırı altyapısı (sunucu adresi access.json içine eklenince çalışır)

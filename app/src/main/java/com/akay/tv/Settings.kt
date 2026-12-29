@@ -365,6 +365,7 @@ fun SettingsScreen(st: AppState, profile: Profile, cat: Catalog?, onSwitch: () -
             "live" -> {
                 Group("📺 Kanal listesi") {
                     SetSwitch(pf, "showLogos", true, "Kanal logoları")
+                    SetChoice(pf, "logoSrc", 0, "Logo kaynağı", listOf("Önce listenin logosu, yoksa açık veritabanı", "Önce açık veritabanı (iptv-org), yoksa listenin logosu"), "Logosu olmayan ya da açılmayan kanallar için veritabanından kanal adıyla bulunur")
                     SetSwitch(pf, "favFirst", false, "Favoriler önce", "Favori kanallar listenin başında görünür")
                     SetSwitch(pf, "natRadio", true, "Ulusal radyolar", "Radyo sekmesine Türkiye radyolarını ekler (radio-browser.info dizini, internet gerekir)")
                     SetChoice(pf, "radioScene", 0, "Radyo ekranı sahnesi", RadioSceneNames, "Radyo çalarken video yerine gösterilir; oynatıcıda da değiştirilebilir")
