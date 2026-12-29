@@ -99,6 +99,37 @@ object Http {
      * değişmediyse indirmeden eski kopyayı kullanır. ttlMs > 0: süre dolana kadar sunucuya hiç gitmez.
      * Sunucuya ulaşılamazsa eldeki kopya kullanılır (çevrimdışı açılış).
      */
+    /**
+     * Önbellekteki ham liste hâlâ güncel mi? Gövdeyi okumadan karar verir: süre dolmadıysa evet; dolduysa sunucuya "değişti mi?" diye sorar
+     * (304 = güncel). Değişmişse yeni gövdeyi kaydeder ve false döner. Ağ yoksa eldeki kopya güncel sayılır.
+     */
+    fun isFresh(url: String, ttlMs: Long): Boolean {
+        val dir = ListCache.dir ?: return false
+        val key = ListCache.key(url)
+        val body = File(dir, "$key.txt"); val meta = File(dir, "$key.meta")
+        if (!(body.exists() && body.length() > 0) || System.currentTimeMillis() < ListCache.forceUntil) return false
+        val m = ListCache.readMeta(meta)
+        if (ttlMs > 0 && System.currentTimeMillis() - (m["time"]?.toLongOrNull() ?: 0L) < ttlMs) return true
+        if (m["etag"].isNullOrEmpty() && m["lm"].isNullOrEmpty()) return false
+        return try {
+            val rb = Request.Builder().url(url)
+            m["etag"]?.let { rb.header("If-None-Match", it) }; m["lm"]?.let { rb.header("If-Modified-Since", it) }
+            client.newCall(rb.build()).execute().use { r ->
+                if (r.code == 304) { ListCache.writeMeta(meta, m + ("time" to System.currentTimeMillis().toString())); true }
+                else {
+                    if (r.isSuccessful) {
+                        val text = r.body?.string() ?: ""
+                        if (text.isNotEmpty()) try {
+                            body.writeText(text)
+                            ListCache.writeMeta(meta, mapOf("etag" to r.header("ETag").orEmpty(), "lm" to r.header("Last-Modified").orEmpty(), "time" to System.currentTimeMillis().toString()).filterValues { it.isNotEmpty() })
+                        } catch (_: Exception) { }
+                    }
+                    false
+                }
+            }
+        } catch (e: Exception) { true }   // çevrimdışı: eldeki işlenmiş kopya kullanılır
+    }
+
     fun getCached(url: String, ttlMs: Long = 0L): String {
         val dir = ListCache.dir ?: return get(url)
         val key = ListCache.key(url)
@@ -332,11 +363,16 @@ private fun loadCatalogRaw(a: Account): Catalog {
     if (a.type == "builtin") return openCatalog()
     val nm = a.name.take(18)
     if (a.type == "m3u") {
+        if (a.url.startsWith("http")) {
+            val hit = Perf.time("$nm · işlenmiş önbellek denemesi") { if (Http.isFresh(a.url, 10 * 60 * 1000L)) ParsedCache.load(a.url) else null }
+            if (hit != null) { Perf.add("$nm · işlenmiş önbellekten yüklendi (ayrıştırma atlandı)"); return hit }
+        }
         val t = Perf.time("$nm · indirme/okuma") { readList(a.url) }
         Perf.add("$nm · dosya boyutu: ${t.length / 1024} KB")
         Perf.time("$nm · EPG bilgisi") { Xmltv.registerFromHeader(t) }
         val c = Perf.time("$nm · M3U işleme") { M3u.parse(t) }
         Perf.add("$nm · öğe sayısı: " + c.items.values.sumOf { it.size })
+        if (a.url.startsWith("http")) Perf.time("$nm · işlenmiş sonucu kaydetme") { ParsedCache.save(a.url, c) }
         return c
     }
     if (a.type == "json") return Perf.time("$nm · JSON okuma+işleme") { JsonSource.parse(readList(a.url)) }
