@@ -25,6 +25,25 @@ object Xmltv {
     private val urls = ConcurrentHashMap.newKeySet<String>()
     @Volatile private var byId: Map<String, List<Epg>> = emptyMap()
     @Volatile private var byName: Map<String, String> = emptyMap()
+    @Volatile private var icons: Map<String, String> = emptyMap()
+    @Volatile private var extra: List<String> = emptyList()
+    private fun all(): List<String> = (urls.toList() + extra).distinct()
+
+    /** Kullanıcının Ayarlar'a yazdığı ek rehber adresleri (satır, boşluk veya virgülle ayrılmış). */
+    fun setExtra(text: String) {
+        val l = text.split(Regex("[\\s,]+")).filter { it.startsWith("http") }
+        if (l == extra) return
+        extra = l; lastLoad = 0L; if (l.isNotEmpty()) refreshAsync()
+    }
+
+    /** Rehber dosyasındaki kanal simgesi (logosu olmayan kanallar için). */
+    fun logoFor(ch: Item): String {
+        val m = icons
+        if (m.isEmpty()) return ""
+        m[(ch.epgId as String?).orEmpty()]?.let { return it }
+        val id = byName[norm(ch.title)] ?: return ""
+        return m[id].orEmpty()
+    }
     @Volatile private var loading = false
     @Volatile private var lastLoad = 0L
 
@@ -40,7 +59,7 @@ object Xmltv {
     }
 
     fun forChannel(ch: Item): List<Epg> {
-        if (urls.isEmpty()) return emptyList()
+        if (all().isEmpty()) return emptyList()
         val map = byId
         val id = (ch.epgId as String?).orEmpty()
         map[id]?.let { return it }
@@ -50,13 +69,14 @@ object Xmltv {
 
     fun refreshAsync() {
         if (loading || System.currentTimeMillis() - lastLoad < 20 * 60_000L && byId.isNotEmpty()) return
+        if (all().isEmpty()) return
         loading = true
         Thread {
             try {
-                val ids = HashMap<String, MutableList<Epg>>(); val names = HashMap<String, String>()
-                for (u in urls.take(3)) try { load(u, ids, names) } catch (e: Exception) { Diag.log("rehber", "okunamadı ${Diag.safe(u)}: ${e.message}") }
+                val ids = HashMap<String, MutableList<Epg>>(); val names = HashMap<String, String>(); val ic = HashMap<String, String>()
+                for (u in all().take(5)) try { load(u, ids, names, ic) } catch (e: Exception) { Diag.log("rehber", "okunamadı ${Diag.safe(u)}: ${e.message}") }
                 ids.values.forEach { l -> l.sortBy { it.start } }
-                byId = ids; byName = names; lastLoad = System.currentTimeMillis()
+                byId = ids; byName = names; icons = ic; lastLoad = System.currentTimeMillis()
                 version++
             } finally { loading = false }
         }.apply { isDaemon = true }.start()
@@ -86,7 +106,7 @@ object Xmltv {
         (if (t.contains(' ')) fmtZ.get()!!.parse(t) else fmtN.get()!!.parse(t.take(14)))!!.time / 1000
     } catch (e: Exception) { 0L }
 
-    private fun load(u: String, ids: HashMap<String, MutableList<Epg>>, names: HashMap<String, String>) {
+    private fun load(u: String, ids: HashMap<String, MutableList<Epg>>, names: HashMap<String, String>, ic: HashMap<String, String>) {
         val now = System.currentTimeMillis() / 1000
         val from = now - 3600; val to = now + 36 * 3600
         open(u).use { ins ->
@@ -98,6 +118,7 @@ object Xmltv {
                     org.xmlpull.v1.XmlPullParser.START_TAG -> {
                         tag = p.name
                         when (tag) {
+                            "icon" -> if (chId.isNotEmpty()) p.getAttributeValue(null, "src")?.takeIf { it.startsWith("http") }?.let { ic.putIfAbsent(chId, it) }
                             "channel" -> chId = p.getAttributeValue(null, "id").orEmpty()
                             "programme" -> { progCh = p.getAttributeValue(null, "channel").orEmpty(); start = parseTime(p.getAttributeValue(null, "start").orEmpty()); stop = parseTime(p.getAttributeValue(null, "stop").orEmpty()); title = "" }
                         }
@@ -109,7 +130,7 @@ object Xmltv {
                     org.xmlpull.v1.XmlPullParser.END_TAG -> {
                         if (p.name == "programme" && stop > from && start < to && title.isNotEmpty()) ids.getOrPut(progCh) { mutableListOf() } += Epg(title, start, stop)
                         if (p.name == "channel") chId = ""
-                        tag = ""
+                        if (p.name != "icon") tag = ""
                     }
                 }
                 ev = p.next()

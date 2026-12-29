@@ -369,7 +369,8 @@ fun SettingsScreen(st: AppState, profile: Profile, cat: Catalog?, onSwitch: () -
                     SetSwitch(pf, "natRadio", true, "Ulusal radyolar", "Radyo sekmesine Türkiye radyolarını ekler (radio-browser.info dizini, internet gerekir)")
                     SetChoice(pf, "radioScene", 0, "Radyo ekranı sahnesi", RadioSceneNames, "Radyo çalarken video yerine gösterilir; oynatıcıda da değiştirilebilir")
                     SetChoice(pf, "ambient", 1, "Radyo ekranı ortam sesi", AmbientNames, "Çıtırtı, yağmur, rüzgâr, su sesi; radyonun arkasında kısık çalar (cihazda üretilir)")
-                    SetSwitch(pf, "showEpg", true, "EPG göster", "Kanal listesinde ve oynatıcıda şimdi / sonra program bilgisi (Xtream)")
+                    SetSwitch(pf, "showEpg", true, "EPG göster", "Kanal listesinde ve oynatıcıda şimdi / sonra program bilgisi (Xtream, M3U başlığı ve aşağıdaki adresler)")
+                    SetText(pf, "epgUrls", "Ek rehber adresleri (XMLTV)", "https://…/guide.xml  (birden çoksa virgülle ayır)")
                 }
                 Group("🔁 Bağlantı") {
                     SetSwitch(pf, "autoRetry", true, "Yayın kesilirse yeniden bağlan")

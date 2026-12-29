@@ -1,2 +1,2 @@
-• Hız: İşlenmiş liste sonucu diske kaydedilir; liste değişmediyse sonraki açılışlarda ayrıştırma tamamen atlanır
-• Yeni: Davet kodu ile erişim altyapısı (şimdilik kapalı; açıldığında yalnızca davet edilenler girebilir, kod iptal edilebilir)
+• Yeni: Ayarlar > Canlı TV içinde ek rehber (XMLTV) adresi; rehberi olmayan Xtream kanallarına da program bilgisi
+• Düzeltme: Logosu olmayan veya açılmayan kanallarda rehberdeki simge, o da yoksa kanal baş harfleri gösterilir
