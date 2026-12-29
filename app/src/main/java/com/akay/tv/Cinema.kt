@@ -112,7 +112,7 @@ fun SlideChips(labels: List<Pair<String, String>>, sel: String, onSel: (String) 
             if (aw.value > 0f) {
                 val r = CornerRadius(hpx / 2)
                 drawRoundRect(Color(0x558B5CF6), Offset(ax.value - 6f, -4f), Size(aw.value + 12f, hpx + 8f), r)   // dış parıltı
-                drawRoundRect(Brush.horizontalGradient(listOf(Color(0xFF8B5CF6), Color(0xFFEC4899))), Offset(ax.value, 0f), Size(aw.value, hpx), r)
+                drawRoundRect(Brush.horizontalGradient(listOf(Color(0xFF8B5CF6), Color(0xFFEC4899)), startX = ax.value, endX = ax.value + aw.value), Offset(ax.value, 0f), Size(aw.value, hpx), r)
             }
         }) {
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
