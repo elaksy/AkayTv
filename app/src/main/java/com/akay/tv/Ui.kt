@@ -275,6 +275,8 @@ fun MainScreen(st: AppState, profile0: Profile, onSwitch: () -> Unit) {
     LaunchedEffect(SearchBus.tick) { if (SearchBus.tick > 0 && play == null) { detail = null; tab = 0 } }
     LaunchedEffect(enabledKey, reload) {
         catalog = null; error = null
+        Perf.clear()
+        val perfT0 = System.nanoTime()
         var baseCat: Catalog? = null
         if (enabled.isNotEmpty()) {
             loading = true
@@ -287,8 +289,9 @@ fun MainScreen(st: AppState, profile0: Profile, onSwitch: () -> Unit) {
             if (ok.isEmpty()) error = bad.firstOrNull()?.third?.exceptionOrNull()?.message ?: "Yüklenemedi"
             else {
                 apis = tags.associate { (a, t) -> t to a.takeIf { it.type == "xtream" }?.let { XtreamApi(it) } }
-                baseCat = withContext(Dispatchers.Default) { mergeCatalogs(ok.map { Triple(it.first, it.second, it.third.getOrThrow()) }, enabled.size > 1) }
+                baseCat = withContext(Dispatchers.Default) { Perf.time("Listeleri birleştirme") { mergeCatalogs(ok.map { Triple(it.first, it.second, it.third.getOrThrow()) }, enabled.size > 1) } }
                 catalog = baseCat
+                Perf.add("Listeler birleştirildi, ekran hazır: ${(System.nanoTime() - perfT0) / 1_000_000} ms (açılıştan beri)")
                 if (bad.isNotEmpty()) android.widget.Toast.makeText(ctx, "Yüklenemeyen liste: " + bad.joinToString { it.second.name }, android.widget.Toast.LENGTH_LONG).show()
             }
             loading = false
