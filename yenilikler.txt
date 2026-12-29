@@ -1,2 +1,1 @@
-• Hız: M3U liste ayrıştırma hızlandırıldı (büyük listelerde açılış süresi kısalır)
-• Hız: Listeler 10 dakika içinde tekrar açılırsa sunucuya sormadan önbellekten yüklenir
+• Hız: İşlenmiş liste sonucu diske kaydedilir; liste değişmediyse sonraki açılışlarda ayrıştırma tamamen atlanır
