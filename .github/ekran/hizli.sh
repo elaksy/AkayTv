@@ -90,9 +90,11 @@ flash=0; got=0
 for i in $(seq 1 16); do dump; if grep -qi "Sonuç bulunamadı" tmp/u.xml; then flash=$((flash+1)); fi; if grep -qi "kart\|sonuç" tmp/u.xml && ! grep -qi "Sonuç bulunamadı" tmp/u.xml; then got=1; fi; sleep 0.5; done
 say "Diziler: 'Sonuç bulunamadı' görülme sayısı=$flash, içerik geldi=$got"
 shot diziler 0
-# --- 4) Ayarlar: TMDB alanı yazılamaz
-tab 5; sleep 2; tap_text "Hesap yönetimi" >/dev/null; for k in 1 2 3 4 5 6 7 8; do swipe_up; done; shot hesap-alt 0
-dump; if grep -qi "TMDB API anahtarı" tmp/u.xml; then say "YOK  TMDB giriş alanı hâlâ var"; else say "OK   TMDB giriş alanı yok"; fi
+# --- Sinema stili: Filmler ve Diziler
+tab 2; sleep 6; shot sinema-film1 0
+sleep 6; shot sinema-film2 0
+for k in 1 2 3; do swipe_up; done; sleep 1; shot sinema-film-kaydir 0
+tab 3; sleep 5; shot sinema-dizi 0
 crash_check hizli
 say "Süre: $(( $(date +%s) - $(cat tmp/t0) )) sn (betik)"
 if command -v convert >/dev/null; then for f in "$OUT"/*.png; do convert "$f" -resize 700x700\> "$f"; done; fi
