@@ -1,2 +1,1 @@
-• Yeni: Film ve Dizi ekranı "Sinema" stili: kaydırmalı büyük afişler, kategoriler arasında kayan parlak çentik, ekranın altına kadar uzayan afiş listesi
-• Ayarlar > Film/Dizi ekranı stili bölümünden eski (Klasik) görünüme dönebilirsin
+• Güncelleme: Otomatik kurulum geri geldi, "Güncelle"ye basınca indirilip kurulum ekranı doğrudan açılır
