@@ -41,16 +41,34 @@ object Access {
         data class Ok(val id: String) : Res()
         object Denied : Res()
         object Offline : Res()
+        data class Limit(val max: Int) : Res() // kod en fazla cihaz sayısına ulaştı
     }
 
-    fun check(codeHash: String): Res {
+    /** Bu kuruluma özel rastgele kimlik (cihaz bilgisi okunmaz). */
+    fun deviceId(pf: Prefs): String = pf.str("accessDev", "").ifEmpty { java.util.UUID.randomUUID().toString().also { pf.set("accessDev", it) } }
+
+    fun check(codeHash: String, dev: String = ""): Res {
         val j: JsonObject = try { JsonParser.parseString(Http.get(URL)).asJsonObject }
         catch (e: Exception) { return if (e.message.orEmpty().contains("404")) Res.Open else Res.Offline }
         if (j.get("enabled")?.let { it.isJsonPrimitive && it.asBoolean } != true) return Res.Open
         if (codeHash.isEmpty()) return Res.Denied
         val revoked = j.get("revoked")?.asJsonArray?.map { it.asString }?.toSet().orEmpty()
         for (o in j.get("codes")?.objs().orEmpty()) {
-            if (o.str("hash").equals(codeHash, true) && o.str("id") !in revoked) return Res.Ok(o.str("id"))
+            if (o.str("hash").equals(codeHash, true) && o.str("id") !in revoked) {
+                val id = o.str("id")
+                // Cihaz sınırı: access.json'da "server" adresi varsa sunucuya sorulur; ulaşılamazsa engellenmez.
+                val server = j.str("server").trimEnd('/')
+                if (server.startsWith("https://") && dev.isNotEmpty()) {
+                    try {
+                        val body = okhttp3.FormBody.Builder().add("id", id).add("hash", codeHash).add("dev", dev).build()
+                        Http.client.newCall(okhttp3.Request.Builder().url("$server/check").post(body).build()).execute().use { r ->
+                            val rj = JsonParser.parseString(r.body?.string().orEmpty()).asJsonObject
+                            if (rj.get("ok")?.asBoolean == false) return if (rj.str("reason") == "limit") Res.Limit(rj.get("max")?.asInt ?: 0) else Res.Denied
+                        }
+                    } catch (e: Exception) { Diag.log("erisim", "sunucuya ulaşılamadı: ${e.message}") }
+                }
+                return Res.Ok(id)
+            }
         }
         return Res.Denied
     }
@@ -73,13 +91,17 @@ fun AccessGate(st: AppState, content: @Composable () -> Unit) {
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) {
-        val r = withContext(Dispatchers.IO) { Access.check(storedHash) }
+        val r = withContext(Dispatchers.IO) { Access.check(storedHash, Access.deviceId(pf)) }
         val t = System.currentTimeMillis()
         when (r) {
             is Access.Res.Open -> { pf.set("accessOpenAt", t.toString()); mode = 1 }
             is Access.Res.Ok -> { pf.set("accessOkAt", t.toString()); pf.set("accessId", r.id); mode = 1 }
             is Access.Res.Denied -> {
                 if (storedHash.isNotEmpty()) msg = "Bu davet kodunun erişimi kaldırılmış. Seni davet eden kişiden yeni kod iste."
+                pf.set("accessHash", ""); pf.set("accessId", ""); pf.set("accessOkAt", "0"); mode = 2
+            }
+            is Access.Res.Limit -> {
+                msg = "Bu kod en fazla ${r.max} cihazda kullanılabilir ve sınıra ulaşıldı. Seni davet eden kişiden cihazını sıfırlamasını iste."
                 pf.set("accessHash", ""); pf.set("accessId", ""); pf.set("accessOkAt", "0"); mode = 2
             }
             is Access.Res.Offline -> {
@@ -108,12 +130,13 @@ fun AccessGate(st: AppState, content: @Composable () -> Unit) {
                     busy = true; msg = ""
                     scope.launch {
                         val h = Access.hash(code)
-                        val r = withContext(Dispatchers.IO) { Access.check(h) }
+                        val r = withContext(Dispatchers.IO) { Access.check(h, Access.deviceId(pf)) }
                         val t = System.currentTimeMillis()
                         when (r) {
                             is Access.Res.Open -> { pf.set("accessOpenAt", t.toString()); mode = 1 }
                             is Access.Res.Ok -> { pf.set("accessHash", h); pf.set("accessId", r.id); pf.set("accessOkAt", t.toString()); mode = 1 }
                             is Access.Res.Denied -> msg = "Kod geçersiz ya da erişimi kaldırılmış."
+                            is Access.Res.Limit -> msg = "Bu kod en fazla ${r.max} cihazda kullanılabilir ve sınıra ulaşıldı. Seni davet eden kişiden cihazını sıfırlamasını iste."
                             is Access.Res.Offline -> msg = "İnternete bağlanılamadı. Bağlantını kontrol edip tekrar dene."
                         }
                         busy = false

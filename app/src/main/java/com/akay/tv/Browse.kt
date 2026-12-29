@@ -370,12 +370,18 @@ private fun LiveRow(no: Int, ch: Item, fav: Boolean, api: XtreamApi?, showEpg: B
         Text(if (fav) "★" else "$no", Modifier.width(34.dp), fontSize = 14.sp, color = if (fav) Color(0xFFFFD54F) else Color.White.copy(alpha = 0.5f))
         if (showLogo) {
             Box(Modifier.width(78.dp).height(52.dp).clip(tile).background(Color(0xFF262A48)).border(1.dp, Color(0x44FFFFFF), tile).padding(6.dp), contentAlignment = Alignment.Center) {
-                val logoUrl = ch.image.ifEmpty { Xmltv.run { version; logoFor(ch) } }
-                var bad by remember(logoUrl) { mutableStateOf(false) }
-                if (logoUrl.isEmpty() || bad) {
+                Logos.ensure()
+                val dbFirst = LocalPrefs.current.int("logoSrc", 0) == 1
+                val cands = remember(ch.key, Logos.version, Xmltv.version, dbFirst) {
+                    val db = Logos.find(ch)
+                    (if (dbFirst) listOf(db, ch.image, Xmltv.logoFor(ch)) else listOf(ch.image, Xmltv.logoFor(ch), db)).filter { it.isNotEmpty() }.distinct()
+                }
+                var badN by remember(cands) { mutableIntStateOf(0) }
+                val logoUrl = cands.getOrNull(badN).orEmpty()
+                if (logoUrl.isEmpty()) {
                     val ini = ch.title.split(' ', '-', '.').filter { it.isNotEmpty() && it[0].isLetterOrDigit() }.take(2).joinToString("") { it.take(1) }.uppercase().ifEmpty { "TV" }
                     Text(ini, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.8f))
-                } else AsyncImage(logoUrl, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit, onError = { bad = true })
+                } else AsyncImage(logoUrl, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit, onError = { badN++ })
             }
             Spacer(Modifier.width(14.dp))
         }

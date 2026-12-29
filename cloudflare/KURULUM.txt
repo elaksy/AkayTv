@@ -1,0 +1,15 @@
+AkayTV cihaz sınırı: Cloudflare kurulumu (ücretsiz plan yeter)
+
+1) dash.cloudflare.com > Workers & Pages > Create > Worker > adı: akaytv-erisim > Deploy.
+2) "Edit code" ile açılan editörde her şeyi sil, cloudflare/erisim-worker.js dosyasının içeriğini yapıştır > Deploy.
+3) Workers & Pages > KV > Create namespace: adı AKAYTV_DEVICES.
+4) Worker > Settings > Bindings > Add > KV namespace: değişken adı DEVICES (tam böyle), namespace AKAYTV_DEVICES.
+5) Worker > Settings > Variables and Secrets:
+   - MAX_DEVICES = 2 (Text). Her kod en fazla bu kadar cihazda çalışır.
+   - ADMIN_KEY = uzun rastgele bir şifre (Secret). Bunu kimseyle paylaşma, depoya yazma.
+6) Worker adresin https://akaytv-erisim.KULLANICI.workers.dev gibi olur. Bana bu adresi yaz; access.json içine "server" olarak ben eklerim.
+7) Kullanım (telefon tarayıcısı):
+   - Durum: https://ADRES/admin?key=ŞİFRE
+   - Bir kodun cihazlarını sıfırla: https://ADRES/admin?key=ŞİFRE&reset=k03
+
+Notlar: Sunucuya ulaşılamazsa kimse engellenmez (kasıtlı). Eski APK kopyaları kontrole girmez.
