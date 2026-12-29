@@ -1,2 +1,1 @@
-• Hız: M3U liste ayrıştırma hızlandırıldı (büyük listelerde açılış süresi kısalır)
-• Hız: Listeler 10 dakika içinde tekrar açılırsa sunucuya sormadan önbellekten yüklenir
+• Yeni: Davet kodu ile erişim altyapısı (şimdilik kapalı; açıldığında yalnızca davet edilenler girebilir, kod iptal edilebilir)

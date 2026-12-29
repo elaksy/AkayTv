@@ -107,7 +107,7 @@ class MainActivity : AppCompatActivity() {
                     var splash by rememberSaveable { mutableStateOf(st.prefs.bool("splashAnim", true)) }
                     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                         Crossfade(splash, animationSpec = tween(400), label = "splash") { s ->
-                            if (s) AkaiSplash { splash = false } else AppRoot(st)
+                            if (s) AkaiSplash { splash = false } else AccessGate(st) { AppRoot(st) }
                         }
                     }
                 }
