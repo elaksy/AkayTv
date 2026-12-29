@@ -359,8 +359,9 @@ private fun LiveRow(no: Int, ch: Item, fav: Boolean, api: XtreamApi?, showEpg: B
     }
     val now = System.currentTimeMillis() / 1000
     // M3U listelerinde rehber XMLTV dosyasından gelir (Xtream'de API'den)
-    val xml = if (api == null && showEpg) { Xmltv.version; Xmltv.forChannel(ch) } else emptyList()
-    val cur = (if (api == null) xml else epg).firstOrNull { now >= it.start && now < it.stop }
+    Xmltv.setExtra(LocalPrefs.current.str("epgUrls"))
+    val xml = if (showEpg) { Xmltv.version; Xmltv.forChannel(ch) } else emptyList()
+    val cur = (if (api == null || epg.isEmpty()) xml else epg).firstOrNull { now >= it.start && now < it.stop }
     val tile = RoundedCornerShape(14.dp)
     Row(
         Modifier.fillMaxWidth().tvFocus(16.dp).combinedClickable(onClick = onClick, onLongClick = onLong).padding(vertical = 2.dp),
@@ -369,7 +370,12 @@ private fun LiveRow(no: Int, ch: Item, fav: Boolean, api: XtreamApi?, showEpg: B
         Text(if (fav) "★" else "$no", Modifier.width(34.dp), fontSize = 14.sp, color = if (fav) Color(0xFFFFD54F) else Color.White.copy(alpha = 0.5f))
         if (showLogo) {
             Box(Modifier.width(78.dp).height(52.dp).clip(tile).background(Color(0xFF262A48)).border(1.dp, Color(0x44FFFFFF), tile).padding(6.dp), contentAlignment = Alignment.Center) {
-                AsyncImage(ch.image.ifEmpty { null }, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                val logoUrl = ch.image.ifEmpty { Xmltv.run { version; logoFor(ch) } }
+                var bad by remember(logoUrl) { mutableStateOf(false) }
+                if (logoUrl.isEmpty() || bad) {
+                    val ini = ch.title.split(' ', '-', '.').filter { it.isNotEmpty() && it[0].isLetterOrDigit() }.take(2).joinToString("") { it.take(1) }.uppercase().ifEmpty { "TV" }
+                    Text(ini, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.8f))
+                } else AsyncImage(logoUrl, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit, onError = { bad = true })
             }
             Spacer(Modifier.width(14.dp))
         }
