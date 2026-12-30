@@ -152,15 +152,20 @@ object GenreCache {
 
 val genericGroups = setOf("diğer", "diger", "genel", "general", "other", "undefined", "tv", "live", "canlı", "canli", "canlı tv", "canli tv", "uncategorized", "tümü", "all")
 private val L = "(?<![\\p{L}\\p{N}])"
+/** Bozuk bir desen uygulamayı çökertmesin: derlenemezse hiçbir şeyle eşleşmeyen desen döner. */
+fun safeRx(p: String, ignoreCase: Boolean = false): Regex = try {
+    if (ignoreCase) Regex(p, RegexOption.IGNORE_CASE) else Regex(p)
+} catch (e: Throwable) { Regex("(?!x)x") }
+
 private val liveRules: List<Pair<String, Regex>> = listOf(
-    "Spor" to Regex("spor|sport|bein|eurosport|nba|lig\\s?tv|maç|mac tv|fb\\s?tv|gs\\s?tv|bjk\\s?tv|tjk|at yarışı", IC),
-    "Haber" to Regex("haber|news|ntv|cnn|tv\\s?100|halk\\s?tv|sözcü|sozcu|bloomberg|ülke\\s?tv|ulke\\s?tv|tele\\s?1|24\\s?tv|flash\\s?haber|euronews|al\\s?jazeera|france\\s?24|dw\\b", IC),
-    "Çocuk" to Regex("çocuk|cocuk|kids|cartoon|minika|disney|nick|baby|çizgi|cizgi|duck", IC),
-    "Müzik" to Regex("müzik|muzik|music|mtv|kral|number\\s?1|nr\\s?1|power\\s?(türk|turk|tv)|dream\\s?(türk|turk)|radyo\\s?tv", IC),
-    "Belgesel" to Regex("belgesel|discovery|nat(ional)?\\s?geo|history|dmax|animal\\s?planet|documentary|\\bviasat", IC),
-    "Sinema" to Regex("sinema|cinema|movie|film|hbo|yeşilçam|yesilcam|dizi", IC),
-    "Dini" to Regex("diyanet|dini|kuran|semerkand|lalegül|lalegul|hilal|mekke|medine|ilahi", IC),
-    "Ulusal" to Regex("${L}trt\\s?(1|2|3|4|türk|turk|world|belgesel)|^\\s*atv|^\\s*a2|show\\s?(tv|turk|max)?\\s*(hd|fhd)?\\s*$|^\\s*star|kanal\\s?d|^\\s*now|^\\s*fox|tv\\s?8|beyaz\\s?tv|kanal\\s?7|tgrt\\s?eu|teve\\s?2|tv\\s?4|kanal\\s?(3|5)|\\bcnn\\s?türk", IC),
+    "Spor" to safeRx("spor|sport|bein|eurosport|nba|lig\\s?tv|maç|mac tv|fb\\s?tv|gs\\s?tv|bjk\\s?tv|tjk|at yarışı", true),
+    "Haber" to safeRx("haber|news|ntv|cnn|tv\\s?100|halk\\s?tv|sözcü|sozcu|bloomberg|ülke\\s?tv|ulke\\s?tv|tele\\s?1|24\\s?tv|flash\\s?haber|euronews|al\\s?jazeera|france\\s?24|dw\\b", true),
+    "Çocuk" to safeRx("çocuk|cocuk|kids|cartoon|minika|disney|nick|baby|çizgi|cizgi|duck", true),
+    "Müzik" to safeRx("müzik|muzik|music|mtv|kral|number\\s?1|nr\\s?1|power\\s?(türk|turk|tv)|dream\\s?(türk|turk)|radyo\\s?tv", true),
+    "Belgesel" to safeRx("belgesel|discovery|nat(ional)?\\s?geo|history|dmax|animal\\s?planet|documentary|\\bviasat", true),
+    "Sinema" to safeRx("sinema|cinema|movie|film|hbo|yeşilçam|yesilcam|dizi", true),
+    "Dini" to safeRx("diyanet|dini|kuran|semerkand|lalegül|lalegul|hilal|mekke|medine|ilahi", true),
+    "Ulusal" to safeRx("${L}trt\\s?(1|2|3|4|türk|turk|world|belgesel)|^\\s*atv|^\\s*a2|show\\s?(tv|turk|max)?\\s*(hd|fhd)?\\s*$|^\\s*star|kanal\\s?d|^\\s*now|^\\s*fox|tv\\s?8|beyaz\\s?tv|kanal\\s?7|tgrt\\s?eu|teve\\s?2|tv\\s?4|kanal\\s?(3|5)|\\bcnn\\s?türk", true),
 )
 
 /** Kanal adından Canlı TV kategorisi; eşleşme yoksa null. */
