@@ -1,5 +1,6 @@
 {
   "enabled": true,
+  "server": "https://akaytv-erisim.elaksy.workers.dev",
   "codes": [
     {
       "id": "k00",
