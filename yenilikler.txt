@@ -1,2 +1,2 @@
-• Yeni: Logosu olmayan kanallara açık veritabanından (iptv-org) kanal adıyla logo bulunur; Ayarlar > Canlı TV > Logo kaynağı
-• Yeni: Davet kodu için cihaz sınırı altyapısı (sunucu adresi access.json içine eklenince çalışır)
+• Yeni: Ayarlar düğmesi (ikon + yazı) profil resminin yanında
+• Yeni: Alt çubukta Ayarlar yerine Eklentiler sekmesi (içi şimdilik boş)

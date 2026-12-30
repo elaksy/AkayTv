@@ -103,7 +103,7 @@ fun AkaiWordmark(size: TextUnit = 22.sp) {
 
 /** Her sekmenin üstündeki başlık şeridi: logo, sayfa adı, profil avatarı. */
 @Composable
-fun AkaiHeader(title: String, profileName: String, onBack: (() -> Unit)? = null, avatar: Int = 0, onProfile: () -> Unit) {
+fun AkaiHeader(title: String, profileName: String, onBack: (() -> Unit)? = null, avatar: Int = 0, onSettings: (() -> Unit)? = null, onProfile: () -> Unit) {
     val tv = compactUi()
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = if (tv) 4.dp else 10.dp), verticalAlignment = Alignment.CenterVertically) {
         if (onBack != null) {
@@ -114,6 +114,14 @@ fun AkaiHeader(title: String, profileName: String, onBack: (() -> Unit)? = null,
         Spacer(Modifier.weight(1f))
         ClockText(tv)
         Spacer(Modifier.width(10.dp))
+        if (onSettings != null) {
+            val pill = RoundedCornerShape(50)
+            Row(Modifier.clip(pill).border(1.dp, Color(0x33FFFFFF), pill).tvFocus(20.dp).clickable(onClick = onSettings).padding(horizontal = if (tv) 8.dp else 10.dp, vertical = if (tv) 3.dp else 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                NeonIcon(Ic.SETTINGS, LocalPrefs.current.int("iconSet", 2), if (tv) 16.dp else 20.dp)
+                if (!tv) { Spacer(Modifier.width(6.dp)); Text("Ayarlar", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Color.White.copy(alpha = 0.9f)) }
+            }
+            Spacer(Modifier.width(8.dp))
+        }
         Avatar(profileName, if (tv) 26.dp else 34.dp, Modifier.tvFocus().clickable(onClick = onProfile), avatar)
     }
 }
@@ -160,7 +168,7 @@ private val BarPalettes: List<List<Color>?> = listOf(
 @Composable
 fun AkaiBottomBar(selected: Int, onSelect: (Int) -> Unit) {
     val tv = compactUi()
-    val items = listOf("🏠" to "Ana Ekran", "📺" to "Canlı TV", "🎬" to "Filmler", "🎞" to "Diziler", "📻" to "Radyo", "⚙" to "Ayarlar")
+    val items = listOf("🏠" to "Ana Ekran", "📺" to "Canlı TV", "🎬" to "Filmler", "🎞" to "Diziler", "📻" to "Radyo", "🧩" to "Eklentiler")
     val iconStyle = LocalPrefs.current.int("iconSet", 2)
     val shape = RoundedCornerShape(28.dp)
     val style = LocalPrefs.current.int("barStyle", 0).coerceIn(0, BarPalettes.size - 1)
@@ -196,7 +204,7 @@ fun AkaiBottomBar(selected: Int, onSelect: (Int) -> Unit) {
                         .tvFocus().clickable { onSelect(i) }.padding(vertical = if (tv) 2.dp else 7.dp),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
                 ) {
-                    NeonIcon(i, iconStyle, if (tv) 14.dp else 24.dp, sel)
+                    NeonIcon(if (i == 5) Ic.ADDON else i, iconStyle, if (tv) 14.dp else 24.dp, sel)
                     Text(label, fontSize = if (tv) 8.sp else 9.sp, color = fg, fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
                 }
             }
