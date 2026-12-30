@@ -304,21 +304,23 @@ object M3u {
     fun parse(text: String): Catalog {
         val cats = Kind.values().associateWith { LinkedHashMap<String, Cat>() }
         val lists = Kind.values().associateWith { mutableListOf<Item>() }
-        var name = ""; var logo = ""; var group = ""; var tvgId = ""; var n = 0; var optUa = ""; var optRef = ""
+        var name = ""; var logo = ""; var group = ""; var tvgId = ""; var hadGrp = false; var n = 0; var optUa = ""; var optRef = ""
         val grpCache = HashMap<String, Pair<Boolean, Boolean>>()
         for (raw in text.lineSequence()) {
             val l = raw.trim()
             if (l.startsWith("#EXTINF")) {
                 name = l.substringAfterLast(',').trim()
-                logo = attrVal(l, "tvg-logo"); group = attrVal(l, "group-title").ifEmpty { "Diğer" }; tvgId = attrVal(l, "tvg-id")
+                logo = attrVal(l, "tvg-logo"); val gt = attrVal(l, "group-title"); hadGrp = gt.isNotEmpty(); group = gt.ifEmpty { "Diğer" }; tvgId = attrVal(l, "tvg-id")
             } else if (l.startsWith("#EXTVLCOPT:", true)) {
                 val kv = l.substringAfter(':'); val k = kv.substringBefore('=').trim().lowercase(); val v = kv.substringAfter('=', "").trim()
                 if (k == "http-user-agent") optUa = v else if (k == "http-referrer" || k == "http-referer") optRef = v
             } else if (l.isNotEmpty() && !l.startsWith("#") && name.isNotEmpty()) {
-                val cid = group.lowercase()
                 val gk = grpCache.getOrPut(group) { (serGroup.containsMatchIn(group) to movGroup.containsMatchIn(group)) }
                 val k = kindOf(name, group, l, gk.first, gk.second)
-                cats.getValue(k).getOrPut(cid) { Cat(cid, group) }
+                // Canlı kanalda grup yoksa (ya da "Diğer/Genel" gibi anlamsızsa) kanal adından Ulusal/Haber/Spor… çıkarılır
+                val g = if (k == Kind.LIVE && (!hadGrp || group.lowercase() in genericGroups)) liveGroupOf(name) ?: group else group
+                val cid = g.lowercase()
+                cats.getValue(k).getOrPut(cid) { Cat(cid, g) }
                 val hdr = buildList { if (optUa.isNotEmpty()) add("User-Agent=" + java.net.URLEncoder.encode(optUa, "UTF-8")); if (optRef.isNotEmpty()) add("Referer=" + java.net.URLEncoder.encode(optRef, "UTF-8")) }
                 val fullUrl = if (hdr.isNotEmpty() && !l.contains('|')) l + "|" + hdr.joinToString("&") else l
                 lists.getValue(k) += Item(k, "m${n++}", name, logo, cid, fullUrl, epgId = tvgId)

@@ -7,7 +7,7 @@ import java.io.*
  * Geçerlilik: ham liste dosyasının boyutu ve değişme zamanı kayıttakiyle aynı olmalı.
  */
 object ParsedCache {
-    private const val VER = 1
+    private const val VER = 2
 
     private fun file(url: String): File? = ListCache.dir?.let { File(it, ListCache.key(url) + ".cat") }
     private fun body(url: String): File? = ListCache.dir?.let { File(it, ListCache.key(url) + ".txt") }

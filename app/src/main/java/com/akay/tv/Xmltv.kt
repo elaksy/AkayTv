@@ -41,7 +41,7 @@ object Xmltv {
         val m = icons
         if (m.isEmpty()) return ""
         m[(ch.epgId as String?).orEmpty()]?.let { return it }
-        val id = byName[norm(ch.title)] ?: return ""
+        val id = Logos.keys(ch.title).firstNotNullOfOrNull { byName[it] } ?: byName[norm(ch.title)] ?: return ""
         return m[id].orEmpty()
     }
     @Volatile private var loading = false
@@ -63,7 +63,7 @@ object Xmltv {
         val map = byId
         val id = (ch.epgId as String?).orEmpty()
         map[id]?.let { return it }
-        val viaName = byName[norm(ch.title)] ?: return emptyList()
+        val viaName = Logos.keys(ch.title).firstNotNullOfOrNull { byName[it] } ?: byName[norm(ch.title)] ?: return emptyList()
         return map[viaName].orEmpty()
     }
 
