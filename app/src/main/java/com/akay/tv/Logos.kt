@@ -98,24 +98,33 @@ object Logos {
         return f
     }
 
-    private val suffix = Regex("(fhd|uhd|hd|sd|4k|hevc|h265|tr|türkiye|turkiye|turkey)$")
-    private val prefix = Regex("^(tr|turkey|turkiye|türkiye|ulusal|ulusalkanallar)(?=.{3})")
+    private const val NL = "(?<![\\p{L}\\p{N}])"; private const val NR = "(?![\\p{L}\\p{N}])"
+    private val brackets = Regex("\\[[^\\]]*]|\\([^)]*\\)|\\{[^}]*}|<[^>]*>")
+    private val noise = Regex("$NL(\\d{3,4}\\s?[pi]|fhd|uhd|hd|sd|4k|8k|hevc|h\\.?26[45]|hq|lq|\\d{2}\\s?fps|yedek|backup|alternatif|alt|canlı yayın|canli yayin|yayın akışı|yayin akisi|canlı|canli|yayın|yayin|izle|live|multi|ts|stream|server|sunucu)$NR", RegexOption.IGNORE_CASE)
+    private val lead = Regex("^\\s*(\\|?\\s*(tr|turkey|türkiye|turkiye|ulusal|tur)\\s*\\|?\\s*[:|\\-–]|\\|\\s*[a-z]{2}\\s*\\|)\\s*", RegexOption.IGNORE_CASE)
+    private val tail = Regex("\\s+(tr|tur|türkiye|turkiye)\\s*$", RegexOption.IGNORE_CASE)
+
+    /** Kanal adından eşleştirme anahtarları: kalite/ülke/köşeli parantez ekleri atılır; "Show" ↔ "Show TV" ikisi de denenir. */
+    fun keys(title: String): List<String> {
+        var s = title.replace(brackets, " ")
+        s = s.replace(lead, "")
+        s = s.replace(noise, " ").replace(tail, "")
+        val b = norm(s)
+        if (b.length < 2) return emptyList()
+        val out = LinkedHashSet<String>()
+        out += b
+        if (b.endsWith("tv") && b.length > 4) out += b.removeSuffix("tv") else if (!b.endsWith("tv")) out += b + "tv"
+        if (b.endsWith("turk") || b.endsWith("türk")) out += b.dropLast(4)
+        return out.filter { it.length >= 3 }
+    }
 
     /** Kanal için veritabanı logosu; yoksa boş. */
     fun find(ch: Item): String {
         val ids = byId
         if (ids.isEmpty()) return ""
         ids[(ch.epgId as String?).orEmpty()]?.let { return it }
-        var k = norm(ch.title)
         val names = byName
-        names[k]?.let { return it }
-        repeat(3) {
-            val k2 = k.replace(prefix, "").replace(suffix, "")
-            if (k2 == k) return ""
-            k = k2
-            if (k.length < 3) return ""
-            names[k]?.let { return it }
-        }
+        for (k in keys(ch.title)) names[k]?.let { return it }
         return ""
     }
 }

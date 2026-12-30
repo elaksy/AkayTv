@@ -148,3 +148,20 @@ object GenreCache {
     }
     private fun save() { try { file()?.writeText(map.entries.joinToString("\n") { "${it.key}\t${it.value}" }) } catch (_: Exception) { } }
 }
+
+
+val genericGroups = setOf("diğer", "diger", "genel", "general", "other", "undefined", "tv", "live", "canlı", "canli", "canlı tv", "canli tv", "uncategorized", "tümü", "all")
+private val L = "(?<![\\p{L}\\p{N}])"
+private val liveRules: List<Pair<String, Regex>> = listOf(
+    "Spor" to Regex("spor|sport|bein|eurosport|nba|lig\\s?tv|maç|mac tv|fb\\s?tv|gs\\s?tv|bjk\\s?tv|tjk|at yarışı", IC),
+    "Haber" to Regex("haber|news|ntv|cnn|tv\\s?100|halk\\s?tv|sözcü|sozcu|bloomberg|ülke\\s?tv|ulke\\s?tv|tele\\s?1|24\\s?tv|flash\\s?haber|euronews|al\\s?jazeera|france\\s?24|dw\\b", IC),
+    "Çocuk" to Regex("çocuk|cocuk|kids|cartoon|minika|disney|nick|baby|çizgi|cizgi|duck", IC),
+    "Müzik" to Regex("müzik|muzik|music|mtv|kral|number\\s?1|nr\\s?1|power\\s?(türk|turk|tv)|dream\\s?(türk|turk)|radyo\\s?tv", IC),
+    "Belgesel" to Regex("belgesel|discovery|nat(ional)?\\s?geo|history|dmax|animal\\s?planet|documentary|\\bviasat", IC),
+    "Sinema" to Regex("sinema|cinema|movie|film|hbo|yeşilçam|yesilcam|dizi", IC),
+    "Dini" to Regex("diyanet|dini|kuran|semerkand|lalegül|lalegul|hilal|mekke|medine|ilahi", IC),
+    "Ulusal" to Regex("${L}trt\\s?(1|2|3|4|türk|turk|world|belgesel)|^\\s*atv|^\\s*a2|show\\s?(tv|turk|max)?\\s*(hd|fhd)?\\s*$|^\\s*star|kanal\\s?d|^\\s*now|^\\s*fox|tv\\s?8|beyaz\\s?tv|kanal\\s?7|tgrt\\s?eu|teve\\s?2|tv\\s?4|kanal\\s?(3|5)|\\bcnn\\s?türk", IC),
+)
+
+/** Kanal adından Canlı TV kategorisi; eşleşme yoksa null. */
+fun liveGroupOf(name: String): String? = liveRules.firstOrNull { it.second.containsMatchIn(name) }?.first

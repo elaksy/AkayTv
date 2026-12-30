@@ -1,1 +1,2 @@
-• Düzeltme: Ayarlar düğmesi yalnızca ikon oldu; dar ekranda üst çubuk taşması giderildi
+• Yeni: Grubu olmayan canlı kanallar adından Ulusal, Haber, Spor, Çocuk, Müzik, Belgesel, Sinema, Dini kategorilerine ayrılır
+• Düzeltme: Logo ve rehber eşleştirmesi kanal adındaki kalite (720p, FHD…), ülke öneki ve köşeli parantez eklerini yok sayar; "Show" ile "Show TV" eşleşir
