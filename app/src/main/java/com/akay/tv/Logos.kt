@@ -99,13 +99,15 @@ object Logos {
     }
 
     private const val NL = "(?<![\\p{L}\\p{N}])"; private const val NR = "(?![\\p{L}\\p{N}])"
-    private val brackets = Regex("\\[[^\\]]*]|\\([^)]*\\)|\\{[^}]*}|<[^>]*>")
-    private val noise = Regex("$NL(\\d{3,4}\\s?[pi]|fhd|uhd|hd|sd|4k|8k|hevc|h\\.?26[45]|hq|lq|\\d{2}\\s?fps|yedek|backup|alternatif|alt|canlı yayın|canli yayin|yayın akışı|yayin akisi|canlı|canli|yayın|yayin|izle|live|multi|ts|stream|server|sunucu)$NR", RegexOption.IGNORE_CASE)
-    private val lead = Regex("^\\s*(\\|?\\s*(tr|turkey|türkiye|turkiye|ulusal|tur)\\s*\\|?\\s*[:|\\-–]|\\|\\s*[a-z]{2}\\s*\\|)\\s*", RegexOption.IGNORE_CASE)
-    private val tail = Regex("\\s+(tr|tur|türkiye|turkiye)\\s*$", RegexOption.IGNORE_CASE)
+    private val brackets = safeRx("\\[[^\\]]*\\]|\\([^)]*\\)|\\{[^}]*\\}|<[^>]*>")
+    private val noise = safeRx("$NL(\\d{3,4}\\s?[pi]|fhd|uhd|hd|sd|4k|8k|hevc|h\\.?26[45]|hq|lq|\\d{2}\\s?fps|yedek|backup|alternatif|alt|canlı yayın|canli yayin|yayın akışı|yayin akisi|canlı|canli|yayın|yayin|izle|live|multi|ts|stream|server|sunucu)$NR", true)
+    private val lead = safeRx("^\\s*(\\|?\\s*(tr|turkey|türkiye|turkiye|ulusal|tur)\\s*\\|?\\s*[:|\\-–]|\\|\\s*[a-z]{2}\\s*\\|)\\s*", true)
+    private val tail = safeRx("\\s+(tr|tur|türkiye|turkiye)\\s*$", true)
 
     /** Kanal adından eşleştirme anahtarları: kalite/ülke/köşeli parantez ekleri atılır; "Show" ↔ "Show TV" ikisi de denenir. */
-    fun keys(title: String): List<String> {
+    fun keys(title: String): List<String> = try { keys0(title) } catch (e: Throwable) { emptyList() }
+
+    private fun keys0(title: String): List<String> {
         var s = title.replace(brackets, " ")
         s = s.replace(lead, "")
         s = s.replace(noise, " ").replace(tail, "")
