@@ -1,2 +1,1 @@
-• Yeni: Ayarlar düğmesi (ikon + yazı) profil resminin yanında
-• Yeni: Alt çubukta Ayarlar yerine Eklentiler sekmesi (içi şimdilik boş)
+• Düzeltme: Ayarlar düğmesi yalnızca ikon oldu; dar ekranda üst çubuk taşması giderildi

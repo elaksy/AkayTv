@@ -105,24 +105,23 @@ fun AkaiWordmark(size: TextUnit = 22.sp) {
 @Composable
 fun AkaiHeader(title: String, profileName: String, onBack: (() -> Unit)? = null, avatar: Int = 0, onSettings: (() -> Unit)? = null, onProfile: () -> Unit) {
     val tv = compactUi()
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = if (tv) 4.dp else 10.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = if (tv) 4.dp else 10.dp), verticalAlignment = Alignment.CenterVertically) {
         if (onBack != null) {
             Text("←", Modifier.clip(androidx.compose.foundation.shape.CircleShape).tvFocus(20.dp).clickable(onClick = onBack).padding(horizontal = 10.dp, vertical = 4.dp), fontSize = 22.sp, color = Color.White)
             Spacer(Modifier.width(6.dp))
         }
         AkaiWordmark(if (tv) 16.sp else 22.sp)
         Spacer(Modifier.weight(1f))
-        ClockText(tv)
-        Spacer(Modifier.width(10.dp))
+        // dar ekranda (geri oku + logo + saat + ikonlar sığmaz) tarih gizlenir, yalnızca saat kalır
+        ClockText(tv, !(onBack != null && androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 420))
+        Spacer(Modifier.width(6.dp))
         if (onSettings != null) {
-            val pill = RoundedCornerShape(50)
-            Row(Modifier.clip(pill).border(1.dp, Color(0x33FFFFFF), pill).tvFocus(20.dp).clickable(onClick = onSettings).padding(horizontal = if (tv) 8.dp else 10.dp, vertical = if (tv) 3.dp else 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                NeonIcon(Ic.SETTINGS, LocalPrefs.current.int("iconSet", 2), if (tv) 16.dp else 20.dp)
-                if (!tv) { Spacer(Modifier.width(6.dp)); Text("Ayarlar", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Color.White.copy(alpha = 0.9f)) }
+            Box(Modifier.size(if (tv) 26.dp else 32.dp).clip(androidx.compose.foundation.shape.CircleShape).border(1.dp, Color(0x33FFFFFF), androidx.compose.foundation.shape.CircleShape).tvFocus(20.dp).clickable(onClick = onSettings), contentAlignment = Alignment.Center) {
+                NeonIcon(Ic.SETTINGS, LocalPrefs.current.int("iconSet", 2), if (tv) 14.dp else 18.dp)
             }
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(6.dp))
         }
-        Avatar(profileName, if (tv) 26.dp else 34.dp, Modifier.tvFocus().clickable(onClick = onProfile), avatar)
+        Avatar(profileName, if (tv) 26.dp else 32.dp, Modifier.tvFocus().clickable(onClick = onProfile), avatar)
     }
 }
 
@@ -249,13 +248,12 @@ fun tvMode(): Boolean { val pf = LocalPrefs.current; return isTvMode(pf, android
 
 /** Sağ üstte renkli tarih ve saat. */
 @Composable
-fun ClockText(small: Boolean) {
+fun ClockText(small: Boolean, showDate: Boolean = true) {
     val now by produceState(System.currentTimeMillis()) { while (true) { value = System.currentTimeMillis(); delay(15_000) } }
     val d = remember(now / 60000) { java.text.SimpleDateFormat("d MMM EEE", java.util.Locale("tr")).format(java.util.Date(now)) }
     val t = remember(now / 60000) { java.text.SimpleDateFormat("HH:mm", java.util.Locale("tr")).format(java.util.Date(now)) }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(d, color = Color(0xFFFFC857), fontSize = if (small) 11.sp else 13.sp, fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.width(8.dp))
+        if (showDate) { Text(d, color = Color(0xFFFFC857), fontSize = if (small) 11.sp else 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1); Spacer(Modifier.width(8.dp)) }
         Text(t, style = androidx.compose.ui.text.TextStyle(brush = AkaiGradient, fontSize = if (small) 15.sp else 18.sp, fontWeight = FontWeight.Black))
     }
 }
