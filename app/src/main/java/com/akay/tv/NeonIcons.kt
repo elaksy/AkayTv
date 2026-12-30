@@ -26,10 +26,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /** İkon kimlikleri */
-object Ic { const val HOME = 0; const val LIVE = 1; const val MOVIE = 2; const val SERIES = 3; const val RADIO = 4; const val SETTINGS = 5 }
+object Ic { const val HOME = 0; const val LIVE = 1; const val MOVIE = 2; const val SERIES = 3; const val RADIO = 4; const val SETTINGS = 5; const val ADDON = 6 }
 
 val IconSetNames = listOf("Neon çizgi", "Neon dolu", "Duotone", "Cam karo", "Emoji")
-private val Emojis = listOf("🏠", "📺", "🎬", "🎞", "📻", "⚙")
+private val Emojis = listOf("🏠", "📺", "🎬", "🎞", "📻", "⚙", "🧩")
 
 private fun rr(x: Float, y: Float, w: Float, h: Float, r: Float) = Path().apply { addRoundRect(RoundRect(Rect(x, y, x + w, y + h), CornerRadius(r, r))) }
 private fun circ(cx: Float, cy: Float, r: Float) = Path().apply { addOval(Rect(cx - r, cy - r, cx + r, cy + r)) }
@@ -45,6 +45,7 @@ private fun shapes(kind: Int): Pair<List<Path>, List<Path>> = when (kind) {
     Ic.MOVIE -> listOf(rr(3f, 8.5f, 18f, 11.5f, 2.5f), poly(3f, 8.5f, 5f, 4f, 21f, 4f, 19f, 8.5f), poly(8.5f, 4f, 6.5f, 8.5f), poly(14f, 4f, 12f, 8.5f), poly(10.5f, 12f, 15.5f, 14.3f, 10.5f, 16.6f, close = true)) to listOf(rr(3f, 8.5f, 18f, 11.5f, 2.5f))
     Ic.SERIES -> listOf(rr(3f, 6f, 18f, 11f, 2.5f), poly(6.5f, 20f, 17.5f, 20f), poly(9f, 3f, 15f, 3f), poly(10.5f, 9f, 14.5f, 11.5f, 10.5f, 14f, close = true)) to listOf(rr(3f, 6f, 18f, 11f, 2.5f))
     Ic.RADIO -> listOf(rr(3f, 9f, 18f, 11f, 3f), poly(7f, 9f, 17f, 3.5f), circ(9f, 14.5f, 2.6f), poly(14.5f, 12.5f, 18f, 12.5f), poly(14.5f, 16.5f, 18f, 16.5f)) to listOf(rr(3f, 9f, 18f, 11f, 3f))
+    Ic.ADDON -> listOf(rr(4f, 4f, 7f, 7f, 2f), rr(13f, 4f, 7f, 7f, 2f), rr(4f, 13f, 7f, 7f, 2f), poly(16.5f, 13f, 16.5f, 20f), poly(13f, 16.5f, 20f, 16.5f)) to listOf(rr(4f, 4f, 7f, 7f, 2f), rr(13f, 4f, 7f, 7f, 2f), rr(4f, 13f, 7f, 7f, 2f))
     else -> listOf(poly(4f, 6f, 20f, 6f), circ(9f, 6f, 2.2f), poly(4f, 12f, 20f, 12f), circ(15f, 12f, 2.2f), poly(4f, 18f, 20f, 18f), circ(8f, 18f, 2.2f)) to listOf(circ(9f, 6f, 2.2f), circ(15f, 12f, 2.2f), circ(8f, 18f, 2.2f))
 }
 
