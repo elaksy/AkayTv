@@ -1,0 +1,23 @@
+YOK  görünmedi: Kim izliyor
+YOK  ekranda yok: Nasıl kullanıyorsun
+YOK  ekranda yok: Devam et
+YOK  bulunamadı: Devam et
+YOK  görünmedi: Merhaba
+YOK  görünmedi: Kim izliyor
+OK   seçim tekrar sorulmadı
+YOK  bulunamadı: Deneme
+YOK  görünmedi: Merhaba
+Diziler: 'Sonuç bulunamadı' görülme sayısı=0, içerik geldi=0
+YOK  bulunamadı: Hesap yönetimi
+OK   TMDB giriş alanı yok
+YOK  görünmedi: Kim izliyor
+YOK  bulunamadı: Deneme
+YOK  görünmedi: Merhaba
+YOK  bulunamadı: Sıralama, EPG
+YOK  bulunamadı: Önce listenin logosu
+YOK  görünmedi: Kim izliyor
+YOK  bulunamadı: Deneme
+YOK  görünmedi: Merhaba
+YOK  bulunamadı: Sıralama, EPG
+YOK  bulunamadı: Önce listenin logosu
+Süre: 907 sn (betik)
