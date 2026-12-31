@@ -63,7 +63,7 @@ private fun SetSwitch(pf: Prefs, key: String, def: Boolean, title: String, sub: 
 private fun SetChoice(pf: Prefs, key: String, def: Int, title: String, options: List<String>, sub: String = "", onChange: (Int) -> Unit = {}) {
     var open by remember { mutableStateOf(false) }
     val v = pf.int(key, def).coerceIn(0, options.lastIndex)
-    RowBase(title, sub, { open = true }) { Text(options[v], color = Violet, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
+    RowBase(title, sub, { open = true }) { Text(options[v], Modifier.widthIn(max = 140.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End, color = Violet, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
     if (open) AlertDialog(
         onDismissRequest = { open = false }, title = { Text(title) },
         text = {

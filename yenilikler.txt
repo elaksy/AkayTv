@@ -1,1 +1,1 @@
-• Düzeltme: Canlı TV ekranını açınca uygulamanın kapanması giderildi (kanal adı eşleştirme deseni)
+• Düzeltme: Ayarlar › Canlı TV › "Logo kaynağı" satırında uzun seçenek yazısının ekranı bozması giderildi
