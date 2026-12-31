@@ -25,6 +25,14 @@ jobs:
       - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: 8.9 }
+      - name: Önceki sürüm (karşılaştırma)
+        run: |
+          git fetch --depth=2 origin ${GITHUB_SHA}
+          cp app/src/main/java/com/akay/tv/Settings.kt /tmp/yeni.kt
+          git show HEAD~2:app/src/main/java/com/akay/tv/Settings.kt > app/src/main/java/com/akay/tv/Settings.kt
+          gradle assembleDebug --no-daemon -Pabis=x86_64
+          cp app/build/outputs/apk/debug/*.apk /tmp/once.apk
+          cp /tmp/yeni.kt app/src/main/java/com/akay/tv/Settings.kt
       - run: gradle assembleDebug --no-daemon -Pabis=x86_64
       - name: KVM
         run: |

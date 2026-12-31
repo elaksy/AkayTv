@@ -94,5 +94,16 @@ shot diziler 0
 tab 5; sleep 2; tap_text "Hesap yönetimi" >/dev/null; for k in 1 2 3 4 5 6 7 8; do swipe_up; done; shot hesap-alt 0
 dump; if grep -qi "TMDB API anahtarı" tmp/u.xml; then say "YOK  TMDB giriş alanı hâlâ var"; else say "OK   TMDB giriş alanı yok"; fi
 crash_check hizli
+# --- 5) Logo kaynağı: önce (eski APK) / sonra
+logo() {
+  adb shell am force-stop $PKG; adb shell am start -n $PKG/.MainActivity
+  bekle "Kim izliyor" 60; tap_text "Deneme"; bekle "Merhaba" 70
+  tab 5; tap_text "Sıralama, EPG"; shot $1-satir
+  tap_text "Önce listenin logosu"; shot $1-pencere
+  key KEYCODE_BACK
+}
+adb install -r -t /tmp/once.apk; logo once
+adb install -r -t app/build/outputs/apk/debug/*.apk; logo sonra
+crash_check logo
 say "Süre: $(( $(date +%s) - $(cat tmp/t0) )) sn (betik)"
 if command -v convert >/dev/null; then for f in "$OUT"/*.png; do convert "$f" -resize 700x700\> "$f"; done; fi
