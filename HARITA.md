@@ -39,6 +39,10 @@ Veri yolu: `AppState.accounts` (State.kt) → her hesap için `loadCatalog` (Dat
 - Lisanssız kaynak çözen kod (embed sayfası çözücü, üçüncü taraf eklenti/scraper yükleyici) yazılmaz.
 - Emülatör yalnızca görsel değişikliklerde; Android'in regex motoru (ICU) Java'dan katı: köşeli/küme parantezi kaçır, yeni desenler `safeRx` ile kurulur.
 
+- Her teslim mesajında PR bağlantısı, Actions derleme bağlantısı ve Sürümler (`https://github.com/elaksy/AkayTv/releases`) bağlantısı bulunur. Commit mesajları `Co-Authored-By` ve oturum satırıyla biter. `yenilikler.txt` her PR'da yeniden yazılır (madde madde).
+- Yeni bir sohbete başlarken: `elaksy/AkayTv` deposu eklenir, önce bu dosya okunur. Önceki sohbetler okunmaz; süreklilik bu dosyadan, `git log` ve kapalı PR'lardan gelir.
+- Bash komutları 2 dakikada zaman aşımına uğrar; derleme beklerken en fazla ~110 sn'lik beklemelerle sorgulanır. GitHub'da dal/etiket/sürüm silemem, kullanıcı arayüzden siler.
+
 ## 5. "Şunu yapacağım, nereye bakayım?"
 - Kanal logosu/kategori/EPG: Logos.kt, Genre.kt (`liveRules`), Xmltv.kt, Browse.kt `LiveRow`.
 - Yükleme yavaş: Data.kt (`loadCatalogRaw`, `M3u.parse`, `Http.getCached`), ParsedCache.kt, Ui.kt (`catState`/merge), Perf.kt ölçümü.
@@ -47,3 +51,10 @@ Veri yolu: `AppState.accounts` (State.kt) → her hesap için `loadCatalog` (Dat
 - Ayar eklemek: Settings.kt.
 - Güncelleme/imza sorunu: Updater.kt, build.yml. Davet kodu/cihaz sınırı: Access.kt, access.json, cloudflare/.
 - Çökme: Ayarlar > tanılama raporundaki ilk `at com.akay.tv.…` satırı hangi dosyada ise oraya bak.
+
+## 6. Açık işler (güncel tut)
+- Diziler yükleme süresi: #86/#87 birleşti, etkisi ölçülmedi. Sıradakiler: arka plan ön yükleme, kategori önce gösterme, grup önbelleği.
+- Eklentiler sekmesi boş. Yalnızca yasal kaynaklarla, uygulamanın kendi modülleri olarak doldurulacak (YouTube, Internet Archive, Jellyfin/Plex, RSS…). Üçüncü taraf eklenti/scraper yükleyicisi yapılmaz.
+- Cihaz sınırı: Worker `akaytv-erisim.elaksy.workers.dev`, `MAX_DEVICES` Cloudflare'de, sıfırlama `/admin?key=…&reset=kNN`.
+- Uygulama bitince `lists/` içindeki üçüncü taraf listeler depodan kaldırılacak (kullanıcı yapacak ya da isteyecek).
+- Eski sürüme dönüş: Android daha düşük numaralı APK'yı kurmaz. Bozuk PR'ı GitHub'da **Revert** ile geri alan yeni PR → birleştir → yeni sürüm herkese otomatik gider.
