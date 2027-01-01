@@ -1,6 +1,13 @@
 package com.akay.tv
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
@@ -164,6 +171,46 @@ private val BarPalettes: List<List<Color>?> = listOf(
     emptyList()
 )
 
+val BarAnimNames = listOf("Neon dalga", "Spot ışığı", "Baloncuk", "Sıvı geçiş", "Kayan hap", "Sırayla")
+
+/** Seçili sekmenin arkasındaki kayan ışık. left/right sekme sırası cinsinden kenarlardır. */
+private fun DrawScope.barIndicator(anim: Int, left: Float, right: Float, n: Int, colors: List<Color>) {
+    val pad = 5.dp.toPx(); val cw = (size.width - 2 * pad) / n; val h = size.height
+    val cx = pad + cw * (left + right) / 2f
+    val c0 = colors.first(); val c1 = colors[colors.size / 2]
+    val br = Brush.horizontalGradient(listOf(c0, c1), cx - cw / 2, cx + cw / 2)
+    when (anim) {
+        0 -> { // alt çizgide yükselen dalga
+            val by = h - 4.dp.toPx(); val top = 4.dp.toPx()
+            val p = Path().apply {
+                moveTo(0f, by); lineTo(cx - cw * 0.8f, by)
+                cubicTo(cx - cw * 0.4f, by, cx - cw * 0.42f, top, cx, top)
+                cubicTo(cx + cw * 0.42f, top, cx + cw * 0.4f, by, cx + cw * 0.8f, by)
+                lineTo(size.width, by)
+            }
+            drawPath(p, Brush.verticalGradient(listOf(c0.copy(alpha = 0.35f), Color.Transparent), top, by))
+            drawPath(p, c0.copy(alpha = 0.25f), style = Stroke(7.dp.toPx()))
+            drawPath(p, br, style = Stroke(2.5.dp.toPx()))
+        }
+        1 -> { // yukarıdan vuran ışık konisi
+            val p = Path().apply { moveTo(cx - cw * 0.18f, 0f); lineTo(cx + cw * 0.18f, 0f); lineTo(cx + cw * 0.48f, h); lineTo(cx - cw * 0.48f, h); close() }
+            drawPath(p, Brush.verticalGradient(listOf(c0.copy(alpha = 0.6f), Color.Transparent)))
+            drawRoundRect(c0, Offset(cx - cw * 0.2f, 0f), Size(cw * 0.4f, 4.dp.toPx()), CornerRadius(2.dp.toPx()))
+        }
+        2 -> { // ikonun arkasında yaylanan cam baloncuk
+            val r = minOf(cw * 0.42f, h * 0.42f); val stretch = (right - left - 1f).coerceIn(0f, 1.5f)
+            val o = Offset(cx - r * (1f + stretch), h / 2 - r * (1f - stretch * 0.25f)); val sz = Size(2 * r * (1f + stretch), 2 * r * (1f - stretch * 0.25f))
+            drawOval(Brush.radialGradient(listOf(c0.copy(alpha = 0.55f), c1.copy(alpha = 0.18f)), Offset(cx, h / 2), r * 1.4f), o, sz)
+            drawOval(br, o, sz, style = Stroke(1.5.dp.toPx()))
+        }
+        else -> { // 3: uzayıp toplanan sıvı, 4: kayan hap
+            val x0 = pad + cw * left; val x1 = pad + cw * right
+            val squeeze = if (anim == 3) ((right - left - 1f).coerceIn(0f, 2f)) * h * 0.08f else 0f
+            drawRoundRect(Brush.horizontalGradient(listOf(c0, c1), x0, x1), Offset(x0, pad + squeeze), Size(x1 - x0, h - 2 * (pad + squeeze)), CornerRadius(22.dp.toPx()))
+        }
+    }
+}
+
 @Composable
 fun AkaiBottomBar(selected: Int, onSelect: (Int) -> Unit) {
     val tv = compactUi()
@@ -179,12 +226,29 @@ fun AkaiBottomBar(selected: Int, onSelect: (Int) -> Unit) {
         androidx.compose.animation.core.infiniteRepeatable(tween(6000, easing = androidx.compose.animation.core.LinearEasing)),
         label = "barShift"
     ) else remember { mutableStateOf(0f) }
-    val selBrush = if (neon) Brush.horizontalGradient(listOf(colors.first(), colors[colors.size / 2])) else AkaiGradient
+    val animPref = LocalPrefs.current.int("barAnim", 5).coerceIn(0, BarAnimNames.lastIndex)
+    // "Sırayla": her sekme değişiminde farklı bir geçiş
+    var turn by remember { mutableIntStateOf(0) }
+    var last by remember { mutableIntStateOf(selected) }
+    if (selected != last) { last = selected; turn++ }
+    val anim = if (animPref == BarAnimNames.lastIndex) turn % (BarAnimNames.size - 1) else animPref
+    val filled = anim >= 3
+    val indColors = if (neon) colors else listOf(Violet, Pink, Violet)
+    val target = selected.coerceAtLeast(0).toFloat()
+    // iki kenar farklı yay hızıyla gider: sıvı gibi uzayıp toplanır
+    var forward by remember { mutableStateOf(true) }
+    var prevTarget by remember { mutableFloatStateOf(target) }
+    if (target != prevTarget) { forward = target > prevTarget; prevTarget = target }
+    val fast = spring<Float>(dampingRatio = 0.75f, stiffness = 600f)
+    val slow = spring<Float>(dampingRatio = 0.75f, stiffness = if (anim == 4) 600f else 180f)
+    val l by animateFloatAsState(target, if (!animBar) androidx.compose.animation.core.snap() else if (forward) slow else fast, label = "barL")
+    val r by animateFloatAsState(target + 1f, if (!animBar) androidx.compose.animation.core.snap() else if (forward) fast else slow, label = "barR")
     Box(Modifier.fillMaxWidth().padding(horizontal = if (tvMode()) 48.dp else 12.dp, vertical = if (tv) 3.dp else 8.dp)) {
         Row(
             Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min)
                 .then(if (neon) Modifier.shadow(14.dp, shape, ambientColor = colors[colors.size / 2], spotColor = colors.first()) else Modifier)
-                .clip(shape).background(Color(0xFF12121F))
+                .clip(shape).background(Color(0xD912121F))
+                .drawBehind { if (selected >= 0) barIndicator(anim, l, r, items.size, indColors) }
                 .drawWithContent {
                     drawContent()
                     val w = (if (neon) 4.dp else 2.dp).toPx()
@@ -196,14 +260,13 @@ fun AkaiBottomBar(selected: Int, onSelect: (Int) -> Unit) {
         ) {
             items.forEachIndexed { i, (icon, label) ->
                 val sel = i == selected
-                val fg by animateColorAsState(if (sel) Ink else Color.White.copy(alpha = 0.75f), label = "fg")
+                val fg by animateColorAsState(if (sel) (if (filled) Ink else Color.White) else Color.White.copy(alpha = 0.75f), label = "fg")
                 Column(
                     Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(22.dp))
-                        .then(if (sel) Modifier.background(selBrush) else Modifier)
                         .tvFocus().clickable { onSelect(i) }.padding(vertical = if (tv) 2.dp else 7.dp),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
                 ) {
-                    NeonIcon(if (i == 5) Ic.ADDON else i, iconStyle, if (tv) 14.dp else 24.dp, sel)
+                    NeonIcon(if (i == 5) Ic.ADDON else i, iconStyle, if (tv) 14.dp else 24.dp, sel && filled)
                     Text(label, fontSize = if (tv) 8.sp else 9.sp, color = fg, fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
                 }
             }

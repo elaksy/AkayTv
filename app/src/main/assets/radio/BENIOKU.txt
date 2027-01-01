@@ -1,0 +1,8 @@
+Radyo arka planı için gerçek çekim dosyaları bu klasöre konur (yalnızca kullanım izni olan: CC0, Pexels, Pixabay vb.).
+
+Video (sessiz, 10-30 sn dikişsiz döngü, 720p H.264 MP4, mümkünse 5 MB altı):
+  somine.mp4   yagmur.mp4   selale.mp4   dalga.mp4
+Ses (isteğe bağlı, döngü; .ogg, .mp3 ya da .m4a):
+  somine.ogg   yagmur.ogg   selale.ogg   dalga.ogg
+
+Dosya yoksa uygulama çizim sahnesini ve kendi ürettiği sesi kullanır.

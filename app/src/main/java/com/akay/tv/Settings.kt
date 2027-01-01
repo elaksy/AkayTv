@@ -321,6 +321,7 @@ fun SettingsScreen(st: AppState, profile: Profile, cat: Catalog?, onSwitch: () -
                     }
                     SetChoice(pf, "iconSet", 2, "İkon seti", IconSetNames, "Alt menü ve kısayollardaki ikon stili")
                     SetChoice(pf, "barStyle", 0, "Alt menü çizgileri", BarStyleNames, "Alt menü çerçevesinin neon renkleri")
+                    SetChoice(pf, "barAnim", 5, "Alt menü geçiş animasyonu", BarAnimNames, "Sekme değişirken seçili ışığın hareketi")
                     SetChoice(pf, "cardStyle", 0, "Kart çerçevesi", listOf("Neon çerçeve", "Cam", "Düz"), "Poster, kanal ve ayar kartlarının görünümü")
                 }
                 Group("🎛 Oynatıcı düğmeleri") {

@@ -1,5 +1,19 @@
 package com.akay.tv
 
+import android.view.TextureView
+import androidx.annotation.OptIn
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.common.VideoSize
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -38,6 +52,46 @@ val AmbientNames = listOf("Kapalı", "Düşük", "Orta", "Yüksek")
 private val AmbientKinds = listOf(Ambient.CRACKLE, Ambient.RAIN, Ambient.WIND, Ambient.WIND, Ambient.WATER, Ambient.NONE, Ambient.SEA, Ambient.NONE, Ambient.NONE)
 private val AmbientVol = listOf(0f, 0.18f, 0.35f, 0.6f)
 
+/** Sahne sırası -> assets/radio içindeki dosya adı. Dosya yoksa çizim sahnesi ve üretilen ses kullanılır. */
+private val SceneFiles = mapOf(0 to "somine", 1 to "yagmur", 4 to "selale", 6 to "dalga")
+
+private fun loopPlayer(ctx: android.content.Context, file: String, volume: Float): ExoPlayer =
+    ExoPlayer.Builder(ctx).build().apply {
+        setMediaItem(MediaItem.fromUri("asset:///radio/$file"))
+        repeatMode = Player.REPEAT_MODE_ONE
+        this.volume = volume
+        prepare(); play()
+    }
+
+/** Sessiz, sonsuz döngülü gerçek çekim video; ekranı kırparak doldurur. */
+@OptIn(UnstableApi::class)
+@Composable
+private fun LoopVideo(file: String, modifier: Modifier) {
+    val ctx = LocalContext.current
+    key(file) {
+        val player = remember { loopPlayer(ctx, file, 0f) }
+        val owner = LocalLifecycleOwner.current
+        DisposableEffect(Unit) {
+            val obs = LifecycleEventObserver { _, e ->
+                if (e == Lifecycle.Event.ON_STOP) player.pause() else if (e == Lifecycle.Event.ON_START) player.play()
+            }
+            owner.lifecycle.addObserver(obs)
+            onDispose { owner.lifecycle.removeObserver(obs); player.release() }
+        }
+        AndroidView(modifier = modifier.clipToBounds(), factory = { c ->
+            AspectRatioFrameLayout(c).apply {
+                resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                val tex = TextureView(c)
+                addView(tex)
+                player.setVideoTextureView(tex)
+                player.addListener(object : Player.Listener {
+                    override fun onVideoSizeChanged(v: VideoSize) { if (v.height > 0) setAspectRatio(v.width * v.pixelWidthHeightRatio / v.height) }
+                })
+            }
+        })
+    }
+}
+
 private fun hs(i: Int, k: Int): Float { val x = sin(i * 12.9898f + k * 78.233f) * 43758.547f; return x - floor(x) }
 private fun lerpC(a: Color, b: Color, f: Float) = lerp(a, b, f.coerceIn(0f, 1f))
 
@@ -53,12 +107,21 @@ fun RadioScene(title: String, scene: Int, ambient: Int, modifier: Modifier = Mod
     }
     val sc = if (scene >= RadioSceneNames.lastIndex) ((t / 50f).toInt() % (RadioSceneNames.size - 1)) else scene
     val kind = AmbientKinds.getOrElse(sc) { Ambient.NONE }
-    DisposableEffect(kind, ambient) {
-        Ambient.start(kind, AmbientVol.getOrElse(ambient) { 0f })
-        onDispose { Ambient.stop() }
+    val ctx = LocalContext.current
+    val files = remember { try { ctx.assets.list("radio")?.toSet().orEmpty() } catch (e: Exception) { emptySet<String>() } }
+    val key = SceneFiles[sc]
+    val video = key?.let { k -> "$k.mp4".takeIf { it in files } }
+    val sound = key?.let { k -> listOf("$k.ogg", "$k.mp3", "$k.m4a").firstOrNull { it in files } }
+    val vol = AmbientVol.getOrElse(ambient) { 0f }
+    DisposableEffect(kind, sound, vol) {
+        var loop: ExoPlayer? = null
+        if (sound == null) Ambient.start(kind, vol)
+        else if (vol > 0f) loop = loopPlayer(ctx, sound, vol)
+        onDispose { Ambient.stop(); loop?.release() }
     }
     Box(modifier.background(Color.Black)) {
-        Canvas(Modifier.fillMaxSize()) {
+        if (video != null) LoopVideo(video, Modifier.fillMaxSize())
+        else Canvas(Modifier.fillMaxSize()) {
             when (sc) {
                 0 -> fire(t)
                 1 -> rainWindow(t)
