@@ -1,3 +1,2 @@
-• Yeni: Alt menüde 5 geçiş animasyonu (neon dalga, spot ışığı, baloncuk, sıvı geçiş, kayan hap) ve "Sırayla" seçeneği — Ayarlar › Görünüm
-• Yeni: Radyoda Şömine ve Yağmur sahneleri artık gerçek çekim video ile oynar
-• Değişiklik: Alt menü hafif saydam
+• Yeni: Profilim sayfası (favoriler, izleme listesi, izlemeye devam) — sağ üstteki avatara basın
+• Yeni (deneme): Maskotlu sesli asistan — Ayarlar’dan açılır, varsayılan kapalıdır
