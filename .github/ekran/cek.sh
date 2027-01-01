@@ -25,6 +25,7 @@ cat > akay_prefs.xml <<X
 <string name="uiMode">$MODE</string>
 <string name="splashAnim">false</string>
 <string name="autoUpdate">false</string>
+<string name="tvNew">true</string>
 </map>
 X
 adb push akay.xml /data/local/tmp/akay.xml; adb push akay_prefs.xml /data/local/tmp/akay_prefs.xml
@@ -41,6 +42,17 @@ adb shell am start -n $PKG/.MainActivity
 shot 01-profil-secimi 20
 key KEYCODE_DPAD_CENTER
 shot 02-ana-sayfa 25
+if [ "$MODE" = tv ]; then
+key KEYCODE_DPAD_DOWN; shot 03-odak-1 1
+key KEYCODE_DPAD_DOWN; shot 04-odak-2 1
+key KEYCODE_DPAD_DOWN; shot 05-odak-raf 1
+for i in 1 2 3 4 5; do key KEYCODE_DPAD_UP; done
+for i in 1 2 3 4 5; do key KEYCODE_DPAD_LEFT; done; shot 06-sol-menu 1
+key KEYCODE_DPAD_DOWN; key KEYCODE_DPAD_CENTER; shot 07-menuden-secim 6
+key KEYCODE_DPAD_RIGHT; shot 08-icerige-gecis 2
+for i in 1 2 3 4 5; do key KEYCODE_DPAD_LEFT; done
+for i in 1 2 3 4 5 6; do key KEYCODE_DPAD_DOWN; done; key KEYCODE_DPAD_CENTER; shot 09-ayarlar 5
+else
 tab 1; shot 03-canli-tv 3
 tab 2; shot 04-filmler 3
 tab 3; shot 05-diziler 3
@@ -61,6 +73,7 @@ key KEYCODE_BACK
 shot 12-geri 2
 key KEYCODE_BACK
 shot 13-geri-2 2
+fi
 adb shell dumpsys activity activities | grep -i "mResumedActivity\|topResumedActivity" > "$OUT/on-plan.txt" || true
 adb logcat -d | grep -i "akay\|FATAL\|AndroidRuntime" | tail -150 > "$OUT/krasalar.txt" || true
 if command -v convert >/dev/null; then for f in "$OUT"/*.png; do convert "$f" -resize 900x900\> "$f"; done; fi
