@@ -1,1 +1,1 @@
-• Yeni (deneme): TV modunda sol menü ve yeni ana sayfa — Ayarlar’daki "Yeni TV arayüzü" ile açılır, varsayılan kapalıdır
+• Yeni (deneme): TV için yeni ana ekran (neon görünüm, büyük ikonlar, profil paneli, canlı TV, öneriler, devam et, yenilikler, asistan) — Ayarlar’daki "Yeni TV arayüzü" ile açılır, varsayılan kapalıdır

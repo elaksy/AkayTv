@@ -20,7 +20,8 @@ Veri yolu: `AppState.accounts` (State.kt) → her hesap için `loadCatalog` (Dat
 | Liste ekranları | Browse.kt, Cinema.kt, Home.kt, Detail.kt | Kategori+liste, Sinema stili (hero, kayan çipler), ana sayfa rafları, ayrıntı |
 | Oynatıcı | Player.kt (1300+ satır) | Media3 oynatma, kontroller, altyazı, kayıtlar. **Yalnızca arayüz/düğme değişir; oynatma mantığına dokunma.** |
 | Radyo | RadioScene.kt, Ambient.kt | Radyo sahneleri ve ortam sesi |
-| Yeni TV arayüzü (deneme) | TvShell.kt | Sol menü, TV ana sayfası; `tvNew` ayarı kapalıyken hiç kullanılmaz |
+| Yeni TV arayüzü (deneme) | TvShell.kt, TvDashboard.kt | Sol menü, neon ana ekran, ikonlar `res/drawable-nodpi/tvi_*`; `tvNew` kapalıyken kullanılmaz |
+| Profil / asistan | ProfilePage.kt, Assistant.kt, AssistantParser.kt | Profilim (sekme 7), maskotlu sesli komut (`assistant` ayarı), komut kuralları |
 | Görünüm | Akai.kt, NeonIcons.kt, Prefs.kt (Theme/Power) | Üst/alt çubuk, düğmeler, neon ikonlar, tema renkleri |
 | Ayarlar | Settings.kt | Tüm ayar ekranı (`SetSwitch`/`SetChoice`/`SetText`…). Ayar eklemek = buraya satır + kullanan dosyada `pf.xxx("anahtar")` |
 | Eklentiler | Addons.kt | Şimdilik boş ekran |
