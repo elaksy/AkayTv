@@ -351,9 +351,11 @@ fun MainScreen(st: AppState, profile0: Profile, onSwitch: () -> Unit) {
         }
         else -> Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
-            bottomBar = { AkaiBottomBar(when (tab) { 6 -> 5; 5 -> -1; else -> tab }) { tab = if (it == 5) 6 else it } }
+            bottomBar = { if (!tvNewUi()) AkaiBottomBar(when (tab) { 6 -> 5; 5 -> -1; else -> tab }) { tab = if (it == 5) 6 else it } }
         ) { pad ->
-            Column(Modifier.padding(pad).fillMaxSize()) {
+            Row(Modifier.padding(pad).fillMaxSize()) {
+            if (tvNewUi()) TvSideMenu(tab) { tab = it }
+            Column(Modifier.weight(1f).fillMaxHeight()) {
                 AkaiHeader(listOf("Ana sayfa", "Canlı TV", "Filmler", "Diziler", "Radyo", "Ayarlar", "Eklentiler")[tab], profile.name, if (tab != 0) ({ tab = 0 }) else null, profile.avatar, if (tab != 5) ({ tab = 5 }) else null) { tab = 5 }
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     if (account == null && tab != 5 && tab != 6) {
@@ -391,6 +393,7 @@ fun MainScreen(st: AppState, profile0: Profile, onSwitch: () -> Unit) {
                         else -> SettingsScreen(st, profile, cat, onSwitch) { reload++ }
                     }
                 }
+            }
             }
         }
     }

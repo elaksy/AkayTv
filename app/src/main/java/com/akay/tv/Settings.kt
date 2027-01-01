@@ -211,6 +211,9 @@ fun SettingsScreen(st: AppState, profile: Profile, cat: Catalog?, onSwitch: () -
                     }
                 }
             }
+            if (curMode) AkayCard {
+                SetSwitch(pf, TV_NEW_KEY, false, "Yeni TV arayüzü (deneme)", "Sol menü ve yeni ana sayfa. Kapatınca eski görünüm geri gelir.")
+            }
             if (avDlg) AlertDialog(
                 onDismissRequest = { avDlg = false }, title = { Text("Avatar seç") },
                 text = {

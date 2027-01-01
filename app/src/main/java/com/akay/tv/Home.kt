@@ -78,6 +78,21 @@ fun HomeScreen(st: AppState, profile: Profile, cat: Catalog, account: Account?, 
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { row.forEach { PosterCard(it) { onOpen(it) } } }
             }
         }
+    } else if (tvNewUi()) {
+        TvHomeBody(featured.firstOrNull(), onOpen, onNav) {
+            if (recents.isNotEmpty() && pf.bool("sec_continue", true)) item { Shelf("▶ Devam et", recents, onOpen) { st.removeRecent(profile.id, it) } }
+            if (favs.isNotEmpty() && pf.bool("sec_fav", true)) item { Shelf("★ Favorilerim", favs, onOpen) }
+            if (watchList.isNotEmpty()) item { Shelf("📌 İzleme listem", watchList, onOpen) }
+            if (live.isNotEmpty() && pf.bool("sec_live", true)) item {
+                NeonBox("🔴 Şimdi canlıda") {
+                    LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(live, key = { it.key }) { ChannelTile(it) { onOpen(it) } }
+                    }
+                }
+            }
+            if (newMovies.isNotEmpty() && pf.bool("sec_newmovies", true)) item { Shelf("🎬 Yeni eklenen filmler", newMovies, onOpen) }
+            if (newSeries.isNotEmpty() && pf.bool("sec_newseries", true)) item { Shelf("🎞 Yeni eklenen diziler", newSeries, onOpen) }
+        }
     } else
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
         item {
