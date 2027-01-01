@@ -1,3 +1,3 @@
 • Yeni: Alt menüde 5 geçiş animasyonu (neon dalga, spot ışığı, baloncuk, sıvı geçiş, kayan hap) ve "Sırayla" seçeneği — Ayarlar › Görünüm
-• Yeni: Radyo sahnelerinde gerçek çekim video ve ses döngüsü desteği (dosyalar eklendiğinde çizimin yerine oynar)
+• Yeni: Radyoda Şömine ve Yağmur sahneleri artık gerçek çekim video ile oynar
 • Değişiklik: Alt menü hafif saydam
