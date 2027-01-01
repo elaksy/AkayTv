@@ -351,12 +351,12 @@ fun MainScreen(st: AppState, profile0: Profile, onSwitch: () -> Unit) {
         }
         else -> Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
-            bottomBar = { AkaiBottomBar(when (tab) { 6 -> 5; 5 -> -1; else -> tab }) { tab = if (it == 5) 6 else it } }
+            bottomBar = { AkaiBottomBar(when (tab) { 6 -> 5; 5, 7 -> -1; else -> tab }) { tab = if (it == 5) 6 else it } }
         ) { pad ->
             Column(Modifier.padding(pad).fillMaxSize()) {
-                AkaiHeader(listOf("Ana sayfa", "Canlı TV", "Filmler", "Diziler", "Radyo", "Ayarlar", "Eklentiler")[tab], profile.name, if (tab != 0) ({ tab = 0 }) else null, profile.avatar, if (tab != 5) ({ tab = 5 }) else null) { tab = 5 }
+                AkaiHeader(listOf("Ana sayfa", "Canlı TV", "Filmler", "Diziler", "Radyo", "Ayarlar", "Eklentiler", "Profilim")[tab], profile.name, if (tab != 0) ({ tab = 0 }) else null, profile.avatar, if (tab != 5) ({ tab = 5 }) else null) { tab = 7 }
                 Box(Modifier.weight(1f).fillMaxWidth()) {
-                    if (account == null && tab != 5 && tab != 6) {
+                    if (account == null && tab < 5) {
                         val (ic, ttl, sub) = when (tab) {
                             1 -> Triple("📺", "Canlı TV", "Kanallar burada listelenecek.")
                             2 -> Triple("🎬", "Filmler", "Filmler burada listelenecek.")
@@ -373,7 +373,7 @@ fun MainScreen(st: AppState, profile0: Profile, onSwitch: () -> Unit) {
                             Spacer(Modifier.height(16.dp))
                             GradButton("Liste ekle") { tab = 5 }
                         }
-                    } else if (tab != 5 && tab != 6 && (loading || cat == null)) {
+                    } else if (tab < 5 && (loading || cat == null)) {
                         Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                             if (error != null) {
                                 Text("Hata: $error", color = MaterialTheme.colorScheme.error)
@@ -388,8 +388,10 @@ fun MainScreen(st: AppState, profile0: Profile, onSwitch: () -> Unit) {
                         3 -> ContentScreen(Kind.SERIES, cat!!, st, profile, false, { apis[it.acc] }, ::open)
                         4 -> ContentScreen(Kind.LIVE, cat!!, st, profile, true, { apis[it.acc] }, ::open)
                         6 -> AddonsScreen()
+                        7 -> ProfilePage(st, profile, cat, ::open, onSwitch) { tab = 5 }
                         else -> SettingsScreen(st, profile, cat, onSwitch) { reload++ }
                     }
+                    if (tab != 5 && st.prefs.bool(ASSISTANT_KEY, false)) AssistantOverlay(cat, ::open, { tab = it }, Modifier.align(Alignment.BottomEnd))
                 }
             }
         }

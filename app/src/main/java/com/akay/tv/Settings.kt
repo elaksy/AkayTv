@@ -211,6 +211,9 @@ fun SettingsScreen(st: AppState, profile: Profile, cat: Catalog?, onSwitch: () -
                     }
                 }
             }
+            AkayCard {
+                SetSwitch(pf, ASSISTANT_KEY, false, "Sesli asistan (deneme)", "Sağ altta maskot: kanal açma, öneri, ses ve menü komutları")
+            }
             if (avDlg) AlertDialog(
                 onDismissRequest = { avDlg = false }, title = { Text("Avatar seç") },
                 text = {
