@@ -39,7 +39,7 @@ object DiagWatch {
         file = File(ctx.filesDir, "stalls.txt")
         val main = Handler(Looper.getMainLooper())
         Thread({
-            @Volatile var seq = 0
+            var seq = 0
             val done = java.util.concurrent.atomic.AtomicInteger(0)
             while (true) {
                 try {
