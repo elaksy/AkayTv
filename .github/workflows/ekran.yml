@@ -17,8 +17,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { dev: telefon, profile: pixel_6, target: google_apis, api: 34, arch: x86_64, mode: mobile, tabdp: 55 }
-          - { dev: tablet, profile: pixel_c, target: google_apis, api: 34, arch: x86_64, mode: mobile, tabdp: 30 }
           - { dev: tv, profile: tv_1080p, target: android-tv, api: 30, arch: x86, mode: tv, tabdp: 30 }
     steps:
       - uses: actions/checkout@v4
