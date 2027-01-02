@@ -274,7 +274,8 @@ fun MainScreen(st: AppState, profile0: Profile, onSwitch: () -> Unit) {
     var apis by remember { mutableStateOf<Map<String, XtreamApi?>>(emptyMap()) }
     val ctx = androidx.compose.ui.platform.LocalContext.current
 
-    LaunchedEffect(SearchBus.tick) { if (SearchBus.tick > 0 && play == null) { detail = null; tab = 0 } }
+    val searchTab = if (tvNewUi()) 8 else 0
+    LaunchedEffect(SearchBus.tick) { if (SearchBus.tick > 0 && play == null) { detail = null; tab = searchTab } }
     LaunchedEffect(enabledKey, reload) {
         catalog = null; error = null
         Perf.clear()
@@ -338,7 +339,7 @@ fun MainScreen(st: AppState, profile0: Profile, onSwitch: () -> Unit) {
         playApi = apis[item.acc]
         play = PlayReq(title, url, key, item.kind == Kind.LIVE, if (item.kind == Kind.LIVE && apis[item.acc] != null) item.id else null, item.title, q, pcats)
     }
-    fun open(item: Item) { if (item.kind == Kind.LIVE) startPlay(item, item.url, item.title) else detail = item }
+    fun open(item: Item) { addHistory(st.prefs, profile.id, item); if (item.kind == Kind.LIVE) startPlay(item, item.url, item.title) else detail = item }
 
     val p = play
     val d = detail
@@ -357,12 +358,12 @@ fun MainScreen(st: AppState, profile0: Profile, onSwitch: () -> Unit) {
         }
         else -> Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
-            bottomBar = { if (!tvNewUi()) AkaiBottomBar(when (tab) { 6 -> 5; 5, 7, 8, 9 -> -1; else -> tab }) { tab = if (it == 5) 6 else it } }
+            bottomBar = { if (!tvNewUi()) AkaiBottomBar(when (tab) { 6 -> 5; 5, 7, 8, 9, 10, 11, 12 -> -1; else -> tab }) { tab = if (it == 5) 6 else it } }
         ) { pad ->
             Row(Modifier.padding(pad).fillMaxSize()) {
             if (tvNewUi()) TvSideMenu(tab, catWord, cat, { tab = it }) { catWord = it; tab = 9 }
             Column(Modifier.weight(1f).fillMaxHeight()) {
-                AkaiHeader(listOf("Ana sayfa", "Canlı TV", "Filmler", "Diziler", "Radyo", "Ayarlar", "Eklentiler", "Profilim", "Arama", "Kategori")[tab], profile.name, if (tab != 0) ({ tab = 0 }) else null, profile.avatar, if (tab != 5) ({ tab = 5 }) else null) { tab = 7 }
+                AkaiHeader(listOf("Ana sayfa", "Canlı TV", "Filmler", "Diziler", "Radyo", "Ayarlar", "Eklentiler", "Profilim", "Arama", "Kategori", "Geçmiş", "Favoriler", "Tümü")[tab], profile.name, if (tab != 0) ({ tab = 0 }) else null, profile.avatar, if (tab != 5) ({ tab = 5 }) else null) { tab = 7 }
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     if (account == null && tab < 5) {
                         val (ic, ttl, sub) = when (tab) {
@@ -396,7 +397,10 @@ fun MainScreen(st: AppState, profile0: Profile, onSwitch: () -> Unit) {
                         3 -> ContentScreen(Kind.SERIES, cat!!, st, profile, false, { apis[it.acc] }, ::open)
                         4 -> ContentScreen(Kind.LIVE, cat!!, st, profile, true, { apis[it.acc] }, ::open)
                         6 -> AddonsScreen()
-                        8 -> HomeScreen(st, profile, cat!!, account, ::open) { tab = it }
+                        8 -> TvSearch(cat!!, ::open)
+                        10 -> TvHistory(st, profile, cat!!, ::open)
+                        11 -> TvFavorites(st, profile, cat!!, ::open)
+                        12 -> HomeScreen(st, profile, cat!!, account, ::open) { tab = it }
                         9 -> TvCategory(catWord, cat!!, ::open)
                         7 -> ProfilePage(st, profile, cat, ::open, onSwitch) { tab = 5 }
                         else -> SettingsScreen(st, profile, cat, onSwitch) { reload++ }

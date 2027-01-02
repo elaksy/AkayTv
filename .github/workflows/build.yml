@@ -46,6 +46,18 @@ jobs:
           set -o pipefail
           gradle assembleDebug --no-daemon --stacktrace 2>&1 | tee build.log
 
+      - name: Deneme için hızlı APK (main dışındaki dallar)
+        if: github.ref != 'refs/heads/main' && env.KEYSTORE_FILE != ''
+        env:
+          TMDB_KEY: ${{ secrets.TMDB_KEY }}
+        run: gradle assembleRelease --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        if: github.ref != 'refs/heads/main' && env.KEYSTORE_FILE != ''
+        with:
+          name: AkayTV-hizli-apk
+          path: app/build/outputs/apk/release/*.apk
+
       - name: Güncelleme sürümü yayınla (yalnızca main)
         if: github.ref == 'refs/heads/main' && env.KEYSTORE_FILE != ''
         env:

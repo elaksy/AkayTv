@@ -1,1 +1,3 @@
-• Yeni (deneme): TV için yeni ana ekran (neon görünüm, büyük ikonlar, profil paneli, canlı TV, öneriler, devam et, yenilikler, asistan) — Ayarlar’daki "Yeni TV arayüzü" ile açılır, varsayılan kapalıdır
+• Yeni (deneme): TV için yeni ana ekran — Ayarlar’daki "Yeni TV arayüzü" ile açılır, varsayılan kapalıdır
+• Yeni: TV arayüzünde Arama, Geçmiş ve türe ayrılmış Favoriler sayfaları
+• İyileştirme: ana ekran ve menü geçişlerinde listeler arka planda hazırlanır

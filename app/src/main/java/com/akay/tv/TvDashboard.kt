@@ -8,7 +8,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
@@ -49,7 +54,20 @@ private fun Head(icon: Int, title: String, live: Boolean = false) {
 }
 
 /** Koyu lacivert zemin; mor, pembe ve mavi ışık yalnız kenarlarda, altta neon dalgalar. */
-private fun Modifier.neonBackground(): Modifier = background(Color(0xFF03082A)).drawBehind {
+private fun Modifier.neonBackground(): Modifier = drawWithCache {
+    val half = Size(size.width / 2, size.height / 2)
+    val bitmap = neonBitmap ?.takeIf { it.width == half.width.toInt() && it.height == half.height.toInt() }
+        ?: ImageBitmap(half.width.toInt().coerceAtLeast(1), half.height.toInt().coerceAtLeast(1)).also { bmp ->
+            CanvasDrawScope().draw(this, layoutDirection, androidx.compose.ui.graphics.Canvas(bmp), half) { neonPaint() }
+            neonBitmap = bmp
+        }
+    onDrawBehind { drawImage(bitmap, dstSize = IntSize(size.width.toInt(), size.height.toInt())) }
+}
+
+private var neonBitmap: ImageBitmap? = null
+
+private fun DrawScope.neonPaint() {
+    drawRect(Color(0xFF03082A))
     fun light(c: Color, x: Float, y: Float, r: Float) =
         drawCircle(Brush.radialGradient(listOf(c, Color.Transparent), Offset(size.width * x, size.height * y), size.width * r), size.width * r, Offset(size.width * x, size.height * y))
     light(Color(0x6B145AFF), 0f, 0f, 0.4f); light(Color(0x579628FF), 1f, 0.05f, 0.4f)
@@ -68,28 +86,27 @@ fun TvDashboard(
     onGroup: (String) -> Unit, onAssistant: () -> Unit
 ) {
     val pf = st.prefs
-    val radioIds = remember(cat) { cat.cats[Kind.LIVE].orEmpty().filter { radioRx.containsMatchIn(it.name) }.map { it.id }.toSet() }
-    val movies = cat.items[Kind.MOVIE].orEmpty()
-    val series = cat.items[Kind.SERIES].orEmpty()
-    val allKeys = remember(cat) { cat.items.values.flatten().map { it.key }.toSet() }
-    // Çocuk profilinde süzülmüş katalogda olmayan içerik gösterilmez
-    val recents = st.recents[profile.id].orEmpty().filter { !profile.kids || it.key in allKeys }
+    // Listeyi tarayan işler arka planda ve katalog başına bir kez yapılır (TvIndex)
+    val index by rememberTvIndex(cat)
+    val radioIds = index?.radioIds.orEmpty()
+    val recents = st.recents[profile.id].orEmpty().let { r -> if (!profile.kids) r else r.filter { index?.byKey?.containsKey(it.key) == true } }
     val favKeys = st.favs[profile.id].orEmpty().toSet()
     val wl = pf.csv("wl_${profile.id}")
-    val channels = remember(cat, recents) {
-        (recents.filter { it.kind == Kind.LIVE && it.key in allKeys } + cat.items[Kind.LIVE].orEmpty())
-            .filter { it.catId !in radioIds }.distinctBy { it.key }.take(4)
+    val channels = remember(index, recents) {
+        val ix = index ?: return@remember emptyList<Item>()
+        (recents.filter { it.kind == Kind.LIVE && it.catId !in ix.radioIds }.mapNotNull { ix.byKey[it.key] } + ix.channels).distinctBy { it.key }.take(4)
     }
-    val news = remember(cat) { (movies.takeLast(2).reversed() + series.takeLast(2).reversed()).take(3) }
-    val picks = remember(cat, recents, favKeys) {
+    val news = index?.news.orEmpty()
+    val picks = remember(index, recents, favKeys) {
+        val ix = index ?: return@remember emptyList<Item>()
         val seen = recents.map { it.key }.toSet() + favKeys
-        val liked = (recents + cat.items.values.flatten().filter { it.key in favKeys }).filter { it.kind != Kind.LIVE }.map { it.catId }.toSet()
-        val pool = (movies.asReversed() + series.asReversed()).filter { it.image.isNotBlank() && it.key !in seen }
+        val liked = (recents + favKeys.mapNotNull { ix.byKey[it] }).filter { it.kind != Kind.LIVE }.map { it.catId }.toSet()
+        val pool = ix.newest.filter { it.key !in seen }
         (pool.filter { it.catId in liked }.shuffled() + pool.take(30).shuffled()).distinctBy { it.key }.take(3)
     }
-    val featured = remember(cat) { (movies.asReversed().take(20) + series.asReversed().take(10)).firstOrNull { it.image.isNotBlank() } }
+    val featured = index?.newest?.firstOrNull()
     val resume = recents.firstOrNull { it.kind != Kind.LIVE }
-    val groups = remember(cat) { TvGroups.filter { groupItems(cat, it).isNotEmpty() } }
+    val groups = TvGroups.filter { index?.groups?.containsKey(it.label) == true }
     var surprise by remember { mutableStateOf(false) }
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { try { first.requestFocus() } catch (e: Exception) { } }
@@ -167,7 +184,7 @@ fun TvDashboard(
                     Tile("Diziler", R.drawable.tvi_clap, Color(0xFF0A8FE8), Color(0xFF2A46D8)) { onNav(3) }
                 ) + groups.map { g -> Tile(g.label, g.icon, g.a, g.b) { onGroup(g.label) } } + listOf(
                     Tile("Radyo", R.drawable.tvi_note, Color(0xFF0CC4A0), Color(0xFF1668D0)) { onNav(4) },
-                    Tile("Diğer", R.drawable.tvi_apps, Color(0xFF48509C), Color(0xFF3A2470)) { onNav(8) }
+                    Tile("Diğer", R.drawable.tvi_apps, Color(0xFF48509C), Color(0xFF3A2470)) { onNav(12) }
                 )
                 Row(Modifier.at(182, 330, 1084, 88), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     tiles.forEachIndexed { i, t ->
@@ -268,9 +285,9 @@ fun TvDashboard(
                         }
                     }
                     dock(R.drawable.tvi_search, "Arama") { onNav(8) }
-                    dock(R.drawable.tvi_clock, "Geçmiş") { onNav(7) }
+                    dock(R.drawable.tvi_clock, "Geçmiş") { onNav(10) }
                     dock(R.drawable.tvi_dice, "Her Şey Senin İçin", 160.dp, true) { surprise = true }
-                    dock(R.drawable.tvi_heart, "Favoriler") { onNav(7) }
+                    dock(R.drawable.tvi_heart, "Favoriler") { onNav(11) }
                     dock(R.drawable.tvi_apps, "Kategoriler") { onNav(2) }
                 }
                 TvPress(Modifier.at(970, 638, 296, 70), 24.dp, fill = PanelFill, onClick = { surprise = true }) {

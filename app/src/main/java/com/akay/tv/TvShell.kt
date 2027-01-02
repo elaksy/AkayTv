@@ -55,11 +55,6 @@ val TvGroups = listOf(
     TvGroup("Animasyon", R.drawable.tvi_pad, Regex("animasyon|animation|çizgi"), Color(0xFFD02CB4), Color(0xFF4A2AD0))
 )
 
-fun groupItems(cat: Catalog, g: TvGroup): List<Item> = Kind.values().flatMap { k ->
-    val ids = cat.cats[k].orEmpty().filter { g.rx.containsMatchIn(CmdParser.clean(it.name)) }.map { it.id }.toSet()
-    if (ids.isEmpty()) emptyList() else cat.items[k].orEmpty().filter { it.catId in ids }
-}
-
 val SelectFill: Brush get() = Brush.linearGradient(listOf(Color(0xFFB80CF5), Color(0xFF7A06FE), Color(0xFF1C4FE0), Color(0xFF6A10D8)))
 val NeonEdge: Brush get() = Brush.linearGradient(listOf(Color(0xFFFF5CF0), Color(0xFFA64BFF), Color(0xFF3FA0FF), Color(0xFFE04BFF)))
 val PanelFill: Brush get() = Brush.linearGradient(listOf(Color(0xFF1B1F66), Color(0xFF0A0E39), Color(0xFF0A0B34), Color(0xFF1E0E52)))
@@ -67,9 +62,9 @@ val PanelEdge: Brush get() = Brush.linearGradient(listOf(Color(0xFFB45CFF), Colo
 
 /** Dışa taşan neon ışıması (eski cihazlarda da çalışır). */
 fun Modifier.glow(color: Color, radius: Dp, on: Boolean = true): Modifier = if (!on) this else drawBehind {
-    for (i in 6 downTo 1) {
-        val g = i * 2.5f * density
-        drawRoundRect(color.copy(alpha = 0.07f), Offset(-g, -g), Size(size.width + 2 * g, size.height + 2 * g), CornerRadius(radius.toPx() + g))
+    for (i in 3 downTo 1) {
+        val g = i * 5f * density
+        drawRoundRect(color.copy(alpha = 0.12f), Offset(-g, -g), Size(size.width + 2 * g, size.height + 2 * g), CornerRadius(radius.toPx() + g))
     }
 }
 
@@ -102,7 +97,8 @@ fun TvIcon(res: Int, size: Dp, modifier: Modifier = Modifier) =
 /** Sol menü listesi. Sekme numaraları MainScreen ile aynıdır. */
 @Composable
 fun TvNavList(selected: Int, word: String, cat: Catalog?, modifier: Modifier, onSelect: (Int) -> Unit, onGroup: (String) -> Unit) {
-    val groups = remember(cat) { if (cat == null) emptyList() else TvGroups.filter { groupItems(cat, it).isNotEmpty() } }
+    val index by rememberTvIndex(cat)
+    val groups = TvGroups.filter { index?.groups?.containsKey(it.label) == true }
     Column(modifier.verticalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         @Composable
         fun row(icon: Int, label: String, on: Boolean, live: Boolean = false, click: () -> Unit) {
@@ -136,7 +132,8 @@ fun TvSideMenu(selected: Int, word: String, cat: Catalog?, onSelect: (Int) -> Un
 /** Spor, Belgesel gibi kutuların açtığı liste. */
 @Composable
 fun TvCategory(word: String, cat: Catalog, onOpen: (Item) -> Unit) {
-    val list = remember(cat, word) { TvGroups.firstOrNull { it.label == word }?.let { groupItems(cat, it) }.orEmpty() }
+    val index by rememberTvIndex(cat)
+    val list = index?.groups?.get(word).orEmpty()
     LazyVerticalGrid(GridCells.Adaptive(LocalPrefs.current.int("posterW", 116).dp), Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         items(list, key = { it.key }) { PosterCard(it) { onOpen(it) } }
