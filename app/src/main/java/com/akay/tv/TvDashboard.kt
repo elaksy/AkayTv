@@ -102,7 +102,7 @@ fun TvDashboard(
             Box(Modifier.size(1280.dp, 720.dp)) {
                 // Üst şerit
                 Row(Modifier.at(24, 12, 260, 52), verticalAlignment = Alignment.CenterVertically) {
-                    TvIcon(R.drawable.tvi_play, 44.dp); Spacer(Modifier.width(10.dp))
+                    TvIcon(R.drawable.tvi_logo, 48.dp); Spacer(Modifier.width(10.dp))
                     Column {
                         Row { T("Akay ", 26.sp, weight = FontWeight.ExtraBold); T("TV", 26.sp, Color(0xFFFF6BC4), FontWeight.ExtraBold) }
                         T("Sınırsız Eğlence Dünyası", 13.sp, Soft)
@@ -192,6 +192,7 @@ fun TvDashboard(
                         Column(Modifier.width(176.dp)) {
                             if (ch != null) {
                                 TvPress(Modifier.fillMaxWidth().height(108.dp), 10.dp, fill = PanelFill, onClick = { onOpen(ch) }) {
+                                    TvIcon(R.drawable.tvi_tv, 56.dp, Modifier.align(Alignment.Center))
                                     AsyncImage(ch.image.ifEmpty { null }, null, Modifier.fillMaxSize().padding(16.dp), contentScale = ContentScale.Fit)
                                     TvIcon(R.drawable.tvi_play, 30.dp, Modifier.align(Alignment.BottomEnd).padding(4.dp))
                                 }
@@ -202,7 +203,7 @@ fun TvDashboard(
                             channels.forEach { c ->
                                 TvPress(Modifier.fillMaxWidth().height(34.dp), 9.dp, fill = PanelFill, edge = null, onClick = { onOpen(c) }) {
                                     Row(Modifier.fillMaxSize().padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        AsyncImage(c.image.ifEmpty { null }, null, Modifier.size(22.dp), contentScale = ContentScale.Fit)
+                                        Box(Modifier.size(22.dp)) { TvIcon(R.drawable.tvi_tv, 22.dp); AsyncImage(c.image.ifEmpty { null }, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit) }
                                         Spacer(Modifier.width(6.dp)); T(c.title, 13.sp)
                                     }
                                 }

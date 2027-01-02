@@ -103,10 +103,10 @@ fun TvIcon(res: Int, size: Dp, modifier: Modifier = Modifier) =
 @Composable
 fun TvNavList(selected: Int, word: String, cat: Catalog?, modifier: Modifier, onSelect: (Int) -> Unit, onGroup: (String) -> Unit) {
     val groups = remember(cat) { if (cat == null) emptyList() else TvGroups.filter { groupItems(cat, it).isNotEmpty() } }
-    Column(modifier.verticalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+    Column(modifier.verticalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         @Composable
         fun row(icon: Int, label: String, on: Boolean, live: Boolean = false, click: () -> Unit) {
-            TvPress(Modifier.fillMaxWidth().height(44.dp), 13.dp, on, edge = null, onClick = click) {
+            TvPress(Modifier.fillMaxWidth().height(40.dp), 13.dp, on, edge = null, onClick = click) {
                 Row(Modifier.fillMaxSize().padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     TvIcon(icon, 28.dp)
                     Spacer(Modifier.width(10.dp))
