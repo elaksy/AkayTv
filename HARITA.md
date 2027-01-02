@@ -20,13 +20,14 @@ Veri yolu: `AppState.accounts` (State.kt) → her hesap için `loadCatalog` (Dat
 | Liste ekranları | Browse.kt, Cinema.kt, Home.kt, Detail.kt | Kategori+liste, Sinema stili (hero, kayan çipler), ana sayfa rafları, ayrıntı |
 | Oynatıcı | Player.kt (1300+ satır) | Media3 oynatma, kontroller, altyazı, kayıtlar. **Yalnızca arayüz/düğme değişir; oynatma mantığına dokunma.** |
 | Radyo | RadioScene.kt, Ambient.kt | Radyo sahneleri ve ortam sesi |
+| Yeni TV arayüzü | TvShell.kt, TvDashboard.kt | Sol menü, neon ana ekran, ikonlar `res/drawable-nodpi/tvi_*`; TV modunda varsayılan açık (`tvNew`); Ayarlar ya da Geri tuşunu 3 sn basılı tutmak kapatır |
 | Profil / asistan | ProfilePage.kt, Assistant.kt, AssistantParser.kt | Profilim (sekme 7), maskotlu sesli komut (`assistant` ayarı), komut kuralları |
 | Görünüm | Akai.kt, NeonIcons.kt, Prefs.kt (Theme/Power) | Üst/alt çubuk, düğmeler, neon ikonlar, tema renkleri |
 | Ayarlar | Settings.kt | Tüm ayar ekranı (`SetSwitch`/`SetChoice`/`SetText`…). Ayar eklemek = buraya satır + kullanan dosyada `pf.xxx("anahtar")` |
 | Eklentiler | Addons.kt | Şimdilik boş ekran |
 | Durum | State.kt, Prefs.kt | Hesaplar, profiller, favoriler, izleme ilerlemesi; `Prefs` (metin olarak saklanan ayarlar) |
 | Güncelleme | Updater.kt | GitHub sürümünü kontrol, imza ve SHA-256 doğrulama, kurulum |
-| Tanılama | Diag.kt | Çökme/olay günlüğü (Ayarlar'daki tanılama raporu) |
+| Tanılama | Diag.kt, DiagWatch.kt | Çökme/olay günlüğü; donma anında kod satırı, ekran bazında yavaş kare aşaması (Ayarlar → Teşhisi göster) |
 
 ## 3. Depo kökü
 - `sources.json`: herkese açık yayıncı listesi (içinde kimlik bilgisi olmaz). `codes.json`: özel bölüm kodları (düz kod yerine hash). `access.json`: davet kodu özetleri, `enabled`, `revoked`, `server`.

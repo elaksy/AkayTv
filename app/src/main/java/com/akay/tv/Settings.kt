@@ -211,6 +211,9 @@ fun SettingsScreen(st: AppState, profile: Profile, cat: Catalog?, onSwitch: () -
                     }
                 }
             }
+            if (curMode) AkayCard {
+                SetSwitch(pf, TV_NEW_KEY, true, "Yeni TV arayüzü", "Kapatınca eski görünüm geri gelir. Kısayol: kumandada Geri tuşunu 3 saniye basılı tutun.")
+            }
             AkayCard {
                 SetSwitch(pf, ASSISTANT_KEY, false, "Sesli asistan (deneme)", "Sağ altta maskot: kanal açma, öneri, ses ve menü komutları")
             }
@@ -542,6 +545,12 @@ fun SettingsScreen(st: AppState, profile: Profile, cat: Catalog?, onSwitch: () -
                 Group("ℹ AkayTV") {
                     Text("Sürüm ${Updater.currentName(ctx)} (${Updater.currentCode(ctx)})", fontSize = 15.sp)
                     SetSwitch(pf, "autoUpdate", true, "Açılışta güncellemeyi denetle", "Yeni sürüm varsa indirip kurmayı önerir")
+                    var findings by remember { mutableStateOf<List<String>?>(null) }
+                    GhostButton("🔎  Teşhisi göster: donma, kasma, hata") { findings = DiagWatch.findings(ctx) }
+                    findings?.forEach { f ->
+                        Text(f, Modifier.fillMaxWidth().tvFocus(10.dp).focusable().padding(10.dp), fontSize = 13.sp)
+                    }
+                    if (findings != null) GhostButton("Ölçümleri sıfırla") { DiagWatch.clear(); Diag.clearCrash(); findings = DiagWatch.findings(ctx) }
                     GhostButton("🩺  Tanılama raporunu paylaş") { Diag.share(ctx) }
                     GhostButton("⟳  Güncellemeleri şimdi denetle") {
                         scope.launch {

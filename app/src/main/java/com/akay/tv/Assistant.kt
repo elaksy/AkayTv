@@ -58,9 +58,10 @@ fun Mascot(size: Dp, talking: Boolean) {
 
 /** Sağ altta duran maskot; dokununca (ya da OK ile) sesli komut penceresi açılır. */
 @Composable
-fun AssistantOverlay(cat: Catalog?, onOpen: (Item) -> Unit, onNav: (Int) -> Unit, modifier: Modifier = Modifier) {
+fun AssistantOverlay(cat: Catalog?, onOpen: (Item) -> Unit, onNav: (Int) -> Unit, modifier: Modifier = Modifier, external: MutableState<Boolean>? = null) {
     val ctx = LocalContext.current
-    var show by remember { mutableStateOf(false) }
+    val own = remember { mutableStateOf(false) }
+    var show by external ?: own
     var said by remember { mutableStateOf("Merhaba! Mikrofona bas ve söyle: “TRT 1 aç”, “komedi film öner”, “sesi kıs”.") }
     var talking by remember { mutableStateOf(false) }
     var ready by remember { mutableStateOf(false) }
@@ -121,7 +122,7 @@ fun AssistantOverlay(cat: Catalog?, onOpen: (Item) -> Unit, onNav: (Int) -> Unit
         } catch (e: Exception) { say("Bu cihazda sesli komut desteklenmiyor.") }
     }
 
-    Box(modifier.padding(12.dp).size(52.dp).clip(CircleShape).background(Color(0xDD0E0F1A)).border(1.dp, AkaiGradient, CircleShape)
+    if (external == null) Box(modifier.padding(12.dp).size(52.dp).clip(CircleShape).background(Color(0xDD0E0F1A)).border(1.dp, AkaiGradient, CircleShape)
         .tvFocus(26.dp).clickable { show = true }, contentAlignment = Alignment.Center) { Mascot(40.dp, false) }
 
     if (show) AlertDialog(
