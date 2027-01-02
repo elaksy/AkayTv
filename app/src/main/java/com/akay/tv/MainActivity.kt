@@ -53,7 +53,25 @@ class MainActivity : AppCompatActivity() {
         PipState.inPip = isInPictureInPictureMode
     }
 
-    override fun onResume() { super.onResume(); Power.refresh(this, st.prefs) }
+    override fun onResume() { super.onResume(); DiagWatch.resume(); Power.refresh(this, st.prefs) }
+
+    override fun onPause() { DiagWatch.pause(); super.onPause() }
+
+    /** Kumanda sorun çıkarırsa kaçış yolu: Geri tuşunu 3 saniye basılı tutmak yeni/eski TV görünümünü değiştirir. */
+    private var backHeld = false
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        if (event.keyCode == android.view.KeyEvent.KEYCODE_BACK && isTvMode(st.prefs, this)) {
+            if (event.action == android.view.KeyEvent.ACTION_DOWN && event.repeatCount == 0) backHeld = false
+            if (event.action == android.view.KeyEvent.ACTION_UP && event.eventTime - event.downTime >= 3000 && !backHeld) {
+                backHeld = true
+                val on = !st.prefs.bool(TV_NEW_KEY, true)
+                st.prefs.set(TV_NEW_KEY, on)
+                android.widget.Toast.makeText(this, if (on) "Yeni TV görünümü açıldı" else "Eski görünüme dönüldü", android.widget.Toast.LENGTH_LONG).show()
+                return true
+            }
+        }
+        return super.dispatchKeyEvent(event)
+    }
 
     override fun onKeyDown(keyCode: Int, event: android.view.KeyEvent?): Boolean {
         if ((keyCode == android.view.KeyEvent.KEYCODE_SEARCH || keyCode == android.view.KeyEvent.KEYCODE_VOICE_ASSIST) && !PipState.active) {
@@ -77,6 +95,7 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Diag.init(applicationContext)
+        DiagWatch.watchFrames(this)
         handleSearchIntent(intent)
         ListCache.init(applicationContext)
         Theme.idx = st.prefs.int("accent", 2)

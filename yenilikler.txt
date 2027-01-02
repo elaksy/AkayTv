@@ -1,3 +1,4 @@
-• Yeni (deneme): TV için yeni ana ekran — Ayarlar’daki "Yeni TV arayüzü" ile açılır, varsayılan kapalıdır
+• Yeni TV arayüzü artık TV modunda varsayılan; Ayarlar’dan ya da kumandada Geri tuşunu 3 saniye basılı tutarak eski görünüme dönülebilir
 • Yeni: TV arayüzünde Arama, Geçmiş ve türe ayrılmış Favoriler sayfaları
-• İyileştirme: ana ekran ve menü geçişlerinde listeler arka planda hazırlanır
+• Gelişmiş tanılama: donma ve kasmanın ekranını, nedenini ve yerini gösterir (Ayarlar → Hakkında)
+• İyileştirme: ana ekran ve menü geçişleri hızlandırıldı
