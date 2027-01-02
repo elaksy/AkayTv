@@ -6,9 +6,12 @@ import androidx.activity.compose.setContent
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 /** Yalnızca ekran testi: ana ekranı uydurma örnek veriyle çizer. */
 class PreviewActivity : ComponentActivity() {
+    private fun denemeDonmasi() { Thread.sleep(2500) }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val st = AppState(this)
@@ -26,10 +29,21 @@ class PreviewActivity : ComponentActivity() {
         st.addRecent(p.id, cat.items[Kind.MOVIE]!![1]); st.setProgress(p.id, cat.items[Kind.MOVIE]!![1].key, 1_080_000)
         if (st.favs[p.id].orEmpty().isEmpty()) st.toggleFav(p.id, cat.items[Kind.MOVIE]!![2])
         addHistory(st.prefs, p.id, cat.items[Kind.SERIES]!![0])
+        Diag.init(applicationContext); DiagWatch.clear(); DiagWatch.resume(); DiagWatch.screen = "Deneme"
         setContent {
             CompositionLocalProvider(LocalPrefs provides st.prefs) {
                 MaterialTheme(colorScheme = darkColorScheme()) {
                     when (intent.getStringExtra("page")) {
+                        "tani" -> {
+                            var text by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("ölçülüyor") }
+                            androidx.compose.runtime.LaunchedEffect(Unit) {
+                                kotlinx.coroutines.delay(2000)
+                                denemeDonmasi()
+                                kotlinx.coroutines.delay(1500)
+                                text = DiagWatch.findings(this@PreviewActivity).joinToString("\n\n")
+                            }
+                            androidx.compose.material3.Text(text, color = androidx.compose.ui.graphics.Color.White)
+                        }
                         "ara" -> { SearchBus.query = "örnek"; TvSearch(cat) {} }
                         "gecmis" -> TvHistory(st, p, cat) {}
                         "favori" -> TvFavorites(st, p, cat) {}
