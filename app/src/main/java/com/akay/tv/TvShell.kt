@@ -36,7 +36,7 @@ import androidx.compose.ui.unit.sp
 const val TV_NEW_KEY = "tvNew"
 
 @Composable
-fun tvNewUi(): Boolean = tvMode() && LocalPrefs.current.bool(TV_NEW_KEY, false)
+fun tvNewUi(): Boolean = tvMode() && LocalPrefs.current.bool(TV_NEW_KEY, true)
 
 /** Tasarım 1280x720 birim üzerinden çizildi; her ekran çözünürlüğünde aynı oranda görünür. */
 @Composable

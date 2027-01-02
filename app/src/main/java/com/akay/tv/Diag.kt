@@ -21,10 +21,11 @@ object Diag {
 
     fun init(ctx: Context) {
         dir = ctx.filesDir
+        DiagWatch.start(ctx)
         val prev = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { t, e ->
             try {
-                File(ctx.filesDir, "crash.txt").writeText("Zaman: ${Date()}\nİş parçacığı: ${t.name}\n${e.stackTraceToString().take(6000)}\n\nSon olaylar:\n${tail()}")
+                File(ctx.filesDir, "crash.txt").writeText(scrub("Zaman: ${Date()}\nEkran: ${DiagWatch.screen}\nİş parçacığı: ${t.name}\n${e.stackTraceToString().take(6000)}\n\nSon olaylar:\n${tail()}"))
             } catch (_: Throwable) {}
             prev?.uncaughtException(t, e)
         }
@@ -38,8 +39,18 @@ object Diag {
         "${uri.scheme}://${uri.host}${if (uri.port > 0) ":${uri.port}" else ""}/…${if (ext.isNotEmpty()) ".$ext" else ""}"
     } catch (e: Exception) { "?" }
 
+    /** Serbest metindeki adresleri ve şifre parçalarını temizler (hata iletileri adres içerebilir). */
+    fun scrub(text: String): String = text
+        .replace(Regex("(?i)\\b(https?|rtsp|rtmp)://[^\\s\"')\\]]+")) { safe(it.value) }
+        .replace(Regex("(?i)(username|password|token|api_key)=[^&\\s]+"), "$1=…")
+
+    /** Günlükteki oynatıcı hata kodları ve kaç kez görüldükleri. */
+    @Synchronized fun playerErrors(): List<Pair<String, Int>> =
+        buf.mapNotNull { Regex("\\[oynatıcı] hata (ERROR_CODE_\\w+)").find(it)?.groupValues?.get(1) }
+            .groupingBy { it }.eachCount().toList().sortedByDescending { it.second }.take(3)
+
     @Synchronized fun log(tag: String, msg: String) {
-        buf.addLast("${fmt.format(Date())} [$tag] ${msg.take(300)}")
+        buf.addLast("${fmt.format(Date())} [$tag] ${scrub(msg).take(300)}")
         while (buf.size > 300) buf.removeFirst()
     }
 
@@ -54,10 +65,13 @@ object Diag {
         appendLine("Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) · ${Build.MANUFACTURER} ${Build.MODEL} · ${Build.SUPPORTED_ABIS.firstOrNull()}")
         val c = ctx.resources.configuration
         appendLine("Ekran: ${c.screenWidthDp}x${c.screenHeightDp}dp")
+        appendLine("\n--- TEŞHİS ---")
+        DiagWatch.findings(ctx).forEach { appendLine(it); appendLine() }
+        Perf.lines().takeIf { it.isNotEmpty() }?.let { appendLine("--- YÜKLEME SÜRELERİ ---"); it.forEach { l -> appendLine(l) } }
         lastCrash()?.let { appendLine("\n--- SON ÇÖKME ---\n$it") }
         appendLine("\n--- SON OLAYLAR ---")
         appendLine(tail(200))
-    }.take(60000)
+    }.let { scrub(it) }.take(60000)
 
     fun share(ctx: Context) {
         val i = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, "AkayTV tanılama raporu").putExtra(Intent.EXTRA_TEXT, report(ctx))

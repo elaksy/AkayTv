@@ -343,6 +343,14 @@ fun MainScreen(st: AppState, profile0: Profile, onSwitch: () -> Unit) {
 
     val p = play
     val d = detail
+    // Tanılama kayıtları hangi ekranda olunduğunu bilsin
+    SideEffect {
+        DiagWatch.screen = when {
+            p != null -> "Oynatıcı"
+            d != null -> "İçerik ayrıntısı"
+            else -> listOf("Ana sayfa", "Canlı TV", "Filmler", "Diziler", "Radyo", "Ayarlar", "Eklentiler", "Profilim", "Arama", "Kategori", "Geçmiş", "Favoriler", "Tümü")[tab]
+        }
+    }
     BackHandler(enabled = p == null && d == null && tab != 0) { tab = 0 }
     when {
         p != null -> PlayerScreen(p, st, profile.id, playApi) { play = null }
