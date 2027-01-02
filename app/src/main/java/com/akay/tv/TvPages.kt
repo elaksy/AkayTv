@@ -46,7 +46,8 @@ private fun ResultRow(item: Item, note: String, onClick: () -> Unit) {
     TvPress(Modifier.fillMaxWidth().height(64.dp), 14.dp, fill = PanelFill, edge = null, onClick = onClick) {
         Row(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(46.dp, 54.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF23254F))) {
-                AsyncImage(item.image.ifEmpty { null }, null, Modifier.fillMaxSize(), contentScale = if (item.kind == Kind.LIVE) ContentScale.Fit else ContentScale.Crop)
+                if (item.image.isBlank()) TvIcon(R.drawable.tvi_tv, 30.dp, Modifier.align(Alignment.Center))
+                else AsyncImage(item.image, null, Modifier.fillMaxSize(), contentScale = if (item.kind == Kind.LIVE) ContentScale.Fit else ContentScale.Crop)
             }
             Spacer(Modifier.width(14.dp))
             Column {
@@ -127,7 +128,7 @@ fun TvSearch(cat: Catalog, onOpen: (Item) -> Unit) {
         when {
             r == null -> Text("En az iki harf yazın.", color = Color(0xFFCFCBFF), fontSize = 15.sp)
             r.isEmpty() -> Text("Sonuç bulunamadı.", color = Color(0xFFCFCBFF), fontSize = 15.sp)
-            else -> LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(8.dp)) {
+            else -> LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(horizontal = 28.dp, vertical = 8.dp)) {
                 items(r, key = { it.key }) { ResultRow(it, kindName(it.kind)) { onOpen(it) } }
             }
         }
@@ -158,7 +159,7 @@ fun TvHistory(st: AppState, profile: Profile, cat: Catalog, onOpen: (Item) -> Un
             rows.isEmpty() -> Text("Henüz bir şey izlemediniz.", color = Color(0xFFCFCBFF), fontSize = 15.sp)
             else -> {
                 Chip("Geçmişi temizle", false) { st.prefs.set("hist_${profile.id}", ""); st.clearRecents(profile.id) }
-                LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(8.dp)) {
+                LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(horizontal = 28.dp, vertical = 8.dp)) {
                     items(rows, key = { it.first.key }) { (item, note) -> ResultRow(item, note) { onOpen(item) } }
                 }
             }
@@ -189,7 +190,7 @@ fun TvFavorites(st: AppState, profile: Profile, cat: Catalog, onOpen: (Item) -> 
         when {
             list == null -> Text("Hazırlanıyor…", color = Color(0xFFCFCBFF), fontSize = 15.sp)
             list.isEmpty() -> Text("Bu bölümde favori yok.", color = Color(0xFFCFCBFF), fontSize = 15.sp)
-            else -> LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(8.dp)) {
+            else -> LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(horizontal = 28.dp, vertical = 8.dp)) {
                 items(list, key = { it.key }) { ResultRow(it, kindName(it.kind)) { onOpen(it) } }
             }
         }
