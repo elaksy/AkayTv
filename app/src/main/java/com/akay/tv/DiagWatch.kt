@@ -102,9 +102,13 @@ object DiagWatch {
     }
 
     fun category(st: Array<StackTraceElement>): String {
-        val names = st.joinToString(" ") { it.className + "." + it.methodName }
+        // Yalnızca o an çalışan kısım (kendi kodumuzdan yukarısı): alttaki çerçeve satırları nedeni yanıltmasın
+        val own = st.indexOfFirst { it.className.startsWith("com.akay.tv") && !it.className.contains("Diag") }
+        val top = if (own >= 0) st.take(own + 1) else st.take(12)
+        val names = top.joinToString(" ") { it.className + "." + it.methodName }
         fun has(vararg k: String) = k.any { names.contains(it) }
         return when {
+            has("java.lang.Thread.sleep", "java.lang.Object.wait", "Unsafe.park") -> "ana iş parçacığı bekletiliyor (bekleme/kilit)"
             has("com.google.gson") -> "büyük JSON verisi ana iş parçacığında okunuyor/yazılıyor"
             has("SharedPreferencesImpl", "QueuedWork", "java.io.File", "libcore.io", "android.database") -> "disk okuma/yazma beklemesi"
             has("java.net.", "okhttp3", "okio") -> "ağ beklemesi ana iş parçacığında"
@@ -114,7 +118,7 @@ object DiagWatch {
             has("androidx.compose.ui.text", "android.text") -> "metin ölçme"
             has("androidx.compose") -> "ekranın oluşturulması (aynı anda çok fazla öğe)"
             has("BinderProxy") -> "sistem servisi beklemesi"
-            else -> "diğer"
+            else -> if (own >= 0) "uygulama kodunda uzun süren işlem" else "sistem işlemi"
         }
     }
 
